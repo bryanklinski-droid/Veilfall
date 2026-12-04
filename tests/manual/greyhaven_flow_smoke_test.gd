@@ -5,6 +5,9 @@ extends Node
 const TITLE := "res://scenes/title/TitleScreen.tscn"
 const WORLD := "res://scenes/World/WorldMap.tscn"
 const GATEHOUSE := "res://scenes/World/GreyhavenGatehouse.tscn"
+const LEDGER := "goblin_caves_ledger_recovered"
+const CHAPTER_COMPLETE := "greyhaven_chapter_one_complete"
+const CHAPTER_POTIONS := "user://greyhaven_chapter_expected_potions.txt"
 const CAVES := "res://scenes/World/GoblinCaves.tscn"
 const CAVE_GUARD := "Gameplay/Encounter_goblin_caves_guard"
 const CAVE_CLEARED := "encounter_goblin_caves_guard"
@@ -44,7 +47,7 @@ func _ready() -> void:
 		tree.quit(1)
 		return
 	var mode := OS.get_cmdline_user_args()
-	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "gatehouse", "reported", "forest", "trace", "forest_return", "cave_trail", "cave_fight", "cave_return", "greyhaven_return", "approach_return", "back"]:
+	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "gatehouse", "reported", "forest", "trace", "forest_return", "cave_trail", "cave_fight", "cave_return", "ledger", "greyhaven_return", "chapter_complete", "approach_return", "back"]:
 		tree.quit(1)
 		return
 	if mode[0] == "play" and SaveManager.has_save_file():
@@ -94,8 +97,12 @@ func _ready() -> void:
 		await _verify_cave_fight(title)
 	elif mode[0] == "cave_return":
 		await _verify_cave_return(title)
+	elif mode[0] == "ledger":
+		await _verify_ledger_save(title)
 	elif mode[0] == "greyhaven_return":
 		await _verify_greyhaven_return(title)
+	elif mode[0] == "chapter_complete":
+		await _verify_chapter_complete(title)
 	elif mode[0] == "approach_return":
 		await _verify_approach_return(title)
 	else:
@@ -669,6 +676,7 @@ func _verify_cave_fight(title: Node) -> void:
 	var guard := caves.get_node_or_null(CAVE_GUARD)
 	if not _expect(guard != null and _has_no_overhead_text(guard), "The cave guard is available without a floating prompt"):
 		return
+	_expect(caves.get_node_or_null("Gameplay/LedgerCache") == null, "The ledger cannot be collected before defeating the guard")
 	player.position = Vector2(720, 522)
 	await _wait_for_physics()
 	var before_gold: int = GameState.party_gold
@@ -707,6 +715,28 @@ func _verify_cave_return(title: Node) -> void:
 	var player := caves.get_node("Gameplay/Player") as CharacterBody2D
 	_expect(player.position == Vector2(720, 522), "Continue restores the cave battle location")
 	_expect(caves.get_node_or_null(CAVE_GUARD) == null, "The guard does not respawn after restart")
+	var cache := caves.get_node_or_null("Gameplay/LedgerCache")
+	if not _expect(cache != null and _has_no_overhead_text(cache), "Victory unlocks the cave ledger without a floating prompt"):
+		return
+	_tap_key(KEY_Z)
+	_expect(not LEDGER in GameState.world_progress.completed_events, "The ledger is not automatically collected")
+	player.position = Vector2(720, 432)
+	await _wait_for_physics()
+	_tap_key(KEY_Z)
+	_tap_key(KEY_Z)
+	_expect(GameState.world_progress.completed_events.count(LEDGER) == 1, "Searching twice only collects the ledger once")
+	_expect("Return south" in (caves.get_node("HUD/Objective") as Label).text, "The objective points back to Blake")
+
+func _verify_ledger_save(title: Node) -> void:
+	(title.get("continue_button") as Button).pressed.emit()
+	await get_tree().scene_changed
+	var caves := get_tree().current_scene
+	if not _expect(caves.scene_file_path == CAVES, "Continue keeps the party in Goblin Caves after taking the ledger"):
+		return
+	var player := caves.get_node("Gameplay/Player") as CharacterBody2D
+	_expect(player.position == Vector2(720, 438), "The ledger records its own safe checkpoint")
+	_expect(GameState.world_progress.completed_events.count(LEDGER) == 1, "Continue keeps the cave evidence")
+	_expect(not CHAPTER_COMPLETE in GameState.world_progress.completed_events, "Collecting the evidence alone does not finish the chapter")
 	player.position = Vector2(720, 774)
 	await _wait_for_physics()
 	_tap_key(KEY_Z)
@@ -731,6 +761,35 @@ func _verify_greyhaven_return(title: Node) -> void:
 	if not _expect(gatehouse.scene_file_path == GATEHOUSE, "Backtracking from caves reaches Greyhaven"):
 		return
 	player = gatehouse.get_node("Gameplay/Player") as CharacterBody2D
+	_expect("Bring the cave ledger" in (gatehouse.get_node("HUD/Objective") as Label).text, "Greyhaven directs Aria to turn in the ledger")
+	player.position = Vector2(720, 410)
+	await _wait_for_physics()
+	var potions := InventoryManager.get_item_count(POTION)
+	_tap_key(KEY_Z)
+	var report := gatehouse.get_node("HUD/Report") as PanelContainer
+	_expect(report.visible and "Shadow Crypt" in (report.get_node("Lines/Body") as Label).text, "The chapter ending points to the Shadow Crypt")
+	_expect(GameState.world_progress.completed_events.count(CHAPTER_COMPLETE) == 1, "Turning in the ledger completes Chapter 1")
+	_expect(InventoryManager.get_item_count(POTION) == potions + 2, "The watch grants two potions for the turn-in")
+	_tap_key(KEY_Z)
+	_tap_key(KEY_Z)
+	_expect(InventoryManager.get_item_count(POTION) == potions + 2, "Repeated dialogue does not grant more supplies")
+	var f := FileAccess.open(CHAPTER_POTIONS, FileAccess.WRITE)
+	if _expect(f != null, "The test records the chapter reward total"):
+		f.store_string(str(potions + 2))
+		f.close()
+
+func _verify_chapter_complete(title: Node) -> void:
+	(title.get("continue_button") as Button).pressed.emit()
+	await get_tree().scene_changed
+	var gatehouse := get_tree().current_scene
+	if not _expect(gatehouse.scene_file_path == GATEHOUSE, "Continue restores Greyhaven after the chapter ending"):
+		return
+	var player := gatehouse.get_node("Gameplay/Player") as CharacterBody2D
+	_expect(player.position == Vector2(720, 431), "The chapter ending saves at the watch")
+	_expect(GameState.world_progress.completed_events.count(CHAPTER_COMPLETE) == 1, "Continue remembers the chapter ending")
+	_expect("Chapter 1 complete" in (gatehouse.get_node("HUD/Objective") as Label).text, "The completed chapter remains visible after reload")
+	var expected := FileAccess.get_file_as_string(CHAPTER_POTIONS)
+	_expect(expected.is_valid_int() and InventoryManager.get_item_count(POTION) == int(expected), "Continue keeps exactly the earned supplies")
 	player.position = Vector2(720, 774)
 	await _wait_for_physics()
 	_tap_key(KEY_Z)

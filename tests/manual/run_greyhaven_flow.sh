@@ -19,6 +19,6 @@ run_checked() {
 	fi
 }
 run_checked --editor --import
-for phase in play continue recruited surveyed approach checkpoint scout_retry scout_cleared gatehouse reported forest trace forest_return cave_trail cave_fight cave_return greyhaven_return approach_return back; do
+for phase in play continue recruited surveyed approach checkpoint scout_retry scout_cleared gatehouse reported forest trace forest_return cave_trail cave_fight cave_return ledger greyhaven_return chapter_complete approach_return back; do
 	run_checked --scene res://tests/manual/greyhaven_flow_smoke_test.tscn -- "$phase"
 done

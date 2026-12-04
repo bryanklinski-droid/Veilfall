@@ -3,6 +3,9 @@ extends Node2D
 const FOREST := "res://scenes/World/DarkForestTrail.tscn"
 const GUARD := "goblin_caves_guard"
 const CLEARED := "encounter_" + GUARD
+const LEDGER := "goblin_caves_ledger_recovered"
+const CHAPTER_COMPLETE := "greyhaven_chapter_one_complete"
+const LEDGER_CHECKPOINT := Vector2(720, 438)
 const WAYPOINT := preload("res://scenes/World/greyhaven_waypoint.gd")
 const ENCOUNTER := preload("res://scenes/World/battle_encounter.gd")
 
@@ -32,7 +35,27 @@ func _ready() -> void:
 		$Gameplay.add_child(guard)
 		$HUD/Objective.text = "Head north and press Z near the cave guard."
 	else:
-		$HUD/Objective.text = "The entrance is clear. Press Z at the south end to leave."
+		var cache := WAYPOINT.new()
+		cache.name = "LedgerCache"
+		cache.position = Vector2(749, 384)
+		cache.inspected.connect(_inspect_cache)
+		$Gameplay.add_child(cache)
+		_update_ledger_objective()
+
+func _inspect_cache(_key: String) -> void:
+	if CLEARED not in GameState.world_progress.completed_events or LEDGER in GameState.world_progress.completed_events:
+		return
+	GameState.world_progress["return_position"] = [LEDGER_CHECKPOINT.x, LEDGER_CHECKPOINT.y]
+	GameState.record_completed_event(LEDGER)
+	_update_ledger_objective()
+
+func _update_ledger_objective() -> void:
+	if CHAPTER_COMPLETE in GameState.world_progress.completed_events:
+		$HUD/Objective.text = "Blake has the ledger. Press Z at the south end to leave."
+	elif LEDGER in GameState.world_progress.completed_events:
+		$HUD/Objective.text = "Ledger recovered. Return south and report to Captain Blake."
+	else:
+		$HUD/Objective.text = "Guard defeated. Search the violet stone for evidence (Z)."
 
 func _return_to_forest(_key: String) -> void:
 	if get_tree().change_scene_to_file(FOREST) == OK:

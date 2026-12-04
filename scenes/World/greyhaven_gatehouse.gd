@@ -1,6 +1,9 @@
 extends Node2D
 
 const CAVES_CLEARED := "encounter_goblin_caves_guard"
+const LEDGER := "goblin_caves_ledger_recovered"
+const CHAPTER_COMPLETE := "greyhaven_chapter_one_complete"
+const WATCH_SUPPLIES := 2
 const FOREST := "res://scenes/World/DarkForestTrail.tscn"
 const FOREST_ARRIVAL := Vector2(720, 575)
 const FOREST_TRACE := "dark_forest_trace_found"
@@ -59,8 +62,15 @@ func _open_report() -> void:
 		line = "The same marks on the old trail stone? Then the chapel wasn't where this started. Take the marked fork to the Goblin Caves. See what they're guarding."
 		GameState.world_progress["return_position"] = [SAFE_CHECKPOINT.x, SAFE_CHECKPOINT.y]
 		GameState.record_completed_event(FOREST_REPORTED)
+	elif CHAPTER_COMPLETE in GameState.world_progress.completed_events:
+		line = "Your work kept Greyhaven safe. The next lead is the Shadow Crypt."
+	elif LEDGER in GameState.world_progress.completed_events:
+		line = "These shipments went to the Shadow Crypt. Now we know where to look. You've done Greyhaven a service. Take two potions from the watch supplies."
+		GameState.world_progress["return_position"] = [SAFE_CHECKPOINT.x, SAFE_CHECKPOINT.y]
+		InventoryManager.add_item("small_potion", WATCH_SUPPLIES)
+		GameState.record_completed_event(CHAPTER_COMPLETE)
 	elif CAVES_CLEARED in GameState.world_progress.completed_events:
-		line = "The cave approach is clear. I'll have the watch hold the trail."
+		line = "Good work clearing the approach. Search the violet stone in the caves before you come back."
 	elif FOREST_REPORTED in GameState.world_progress.completed_events:
 		line = "I've logged both reports. The cave fork is marked on the forest trail."
 	else:
@@ -83,8 +93,12 @@ func _input(event: InputEvent) -> void:
 		player.set_world_text_open(false)
 
 func _update_objective() -> void:
-	if CAVES_CLEARED in GameState.world_progress.completed_events:
-		objective.text = "Cave entrance secured. The east trail remains open."
+	if CHAPTER_COMPLETE in GameState.world_progress.completed_events:
+		objective.text = "Chapter 1 complete. Next lead: Shadow Crypt."
+	elif LEDGER in GameState.world_progress.completed_events:
+		objective.text = "Bring the cave ledger to Captain Blake."
+	elif CAVES_CLEARED in GameState.world_progress.completed_events:
+		objective.text = "Search the violet stone in Goblin Caves."
 	elif FOREST_REPORTED in GameState.world_progress.completed_events:
 		objective.text = "Find the Goblin Caves from the east trail."
 	elif FOREST_TRACE in GameState.world_progress.completed_events:

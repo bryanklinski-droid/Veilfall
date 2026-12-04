@@ -2,6 +2,8 @@ extends Node2D
 
 const CAVES := "res://scenes/World/GoblinCaves.tscn"
 const CAVES_CLEARED := "encounter_goblin_caves_guard"
+const LEDGER := "goblin_caves_ledger_recovered"
+const CHAPTER_COMPLETE := "greyhaven_chapter_one_complete"
 const GATEHOUSE := "res://scenes/World/GreyhavenGatehouse.tscn"
 const GATEHOUSE_ARRIVAL := Vector2(720, 575)
 const WAYPOINT := preload("res://scenes/World/greyhaven_waypoint.gd")
@@ -47,8 +49,12 @@ func _on_inspected(key: String) -> void:
 		GameState.world_progress["return_position"] = [GATEHOUSE_ARRIVAL.x, GATEHOUSE_ARRIVAL.y]
 
 func _update_objective() -> void:
-	if CAVES_CLEARED in GameState.world_progress.completed_events:
-		objective.text = "Cave guard defeated. Z at the south end returns to Greyhaven."
+	if CHAPTER_COMPLETE in GameState.world_progress.completed_events:
+		objective.text = "The cave is secure. Z at the south end returns to Greyhaven."
+	elif LEDGER in GameState.world_progress.completed_events:
+		objective.text = "Return south and bring the ledger to Captain Blake."
+	elif CAVES_CLEARED in GameState.world_progress.completed_events:
+		objective.text = "Cave guard defeated. Search the violet stone in the caves."
 	elif TRACE_REPORTED in GameState.world_progress.completed_events:
 		objective.text = "Find the Goblin Caves. Press Z at the lantern on the east edge."
 	elif TRACE in GameState.world_progress.completed_events:
