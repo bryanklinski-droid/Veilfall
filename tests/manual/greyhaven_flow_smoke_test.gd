@@ -1,7 +1,7 @@
 extends Node
 
 # Use run_greyhaven_flow.sh to create a throwaway save profile and exercise
-# New Game, an overworld encounter, victory, and Continue in two processes.
+# New Game, defeat, retry, victory, and Continue in two processes.
 const TITLE := "res://scenes/title/TitleScreen.tscn"
 const WORLD := "res://scenes/World/WorldMap.tscn"
 const BATTLE := "res://scenes/battle/Battle.tscn"
@@ -71,6 +71,30 @@ func _play(title: Node) -> void:
 	var manager := battle.get_node_or_null("BattleManager") as BattleManager
 	if not _expect(manager != null and manager.current_unit != null and manager.current_unit.is_player, "Battle reaches Aria's turn"):
 		return
+	# Force a one-hit loss without modifying the saved character or enemy assets.
+	var expected_hp := maxi(1, int(GameState.get_party_member("Aria").max_hp / 2))
+	manager.current_unit.current_hp = 1
+	manager.current_unit.grab_immunity_turns = 1
+	if not _expect(manager.execute_action("defend"), "Aria can take the opening turn"):
+		return
+	await get_tree().scene_changed
+	var recovery_world := get_tree().current_scene
+	_expect(recovery_world.scene_file_path == WORLD, "Defeat returns to Greyhaven")
+	_expect(int(GameState.player_stats["hp"]) == expected_hp, "Defeat restores Aria to half HP")
+	_expect(GameState.party_gold == old_gold and GameState.party_experience == old_xp, "Defeat awards no gold or XP")
+	_expect(not GameState.world_progress.completed_events.has(MARKER_ID), "Defeat does not clear the encounter")
+	_expect(not GameState.world_progress.has("pending_encounter"), "Defeat clears the pending encounter")
+	var retry_marker := recovery_world.get_node_or_null(GOBLIN)
+	if not _expect(retry_marker != null, "Goblin Scout remains available for retry"):
+		return
+	retry_marker.call("interact")
+	await get_tree().scene_changed
+	var retry_battle := get_tree().current_scene
+	_expect(retry_battle.scene_file_path == BATTLE, "Retry re-enters battle")
+	manager = retry_battle.get_node_or_null("BattleManager") as BattleManager
+	if not _expect(manager != null and manager.current_unit != null and manager.current_unit.is_player, "Retry reaches Aria's turn"):
+		return
+	_expect(manager.current_unit.current_hp == expected_hp, "Retry starts with recovered HP")
 	# Boost only the temporary combat unit to make the victory deterministic.
 	manager.current_unit.character_data.attack = 999
 	if not _expect(manager.execute_action("attack", manager.enemy_units[0]), "Aria's attack is accepted"):
