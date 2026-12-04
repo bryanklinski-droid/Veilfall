@@ -14,11 +14,12 @@ func _ready() -> void:
 	_test_item_usage()
 	_test_struggle()
 	_test_victory_and_rewards()
+	_test_grab_and_ally_rescue()
 	InventoryManager.items = original_inventory
 	print("Greyhaven battle smoke test: %d passed, %d failed" % [passed, failed])
 	get_tree().quit(0 if failed == 0 else 1)
 
-func _make_battle(powerful: bool = false) -> BattleManager:
+func _make_battle(powerful: bool = false, with_companion: bool = false) -> BattleManager:
 	var aria := (load("res://data/characters/aria.tres") as CharacterData).duplicate(true) as CharacterData
 	var goblin := (load("res://data/characters/goblin.tres") as CharacterData).duplicate(true) as CharacterData
 	aria.hp = aria.max_hp
@@ -26,6 +27,13 @@ func _make_battle(powerful: bool = false) -> BattleManager:
 	if powerful:
 		aria.attack = 999
 	var members: Array[CharacterData] = [aria]
+	if with_companion:
+		var elara := (load("res://data/characters/elara.tres") as CharacterData).duplicate(true) as CharacterData
+		elara.hp = elara.max_hp
+		# Guarantee turn order: Aria, goblin, then Elara.
+		goblin.speed = 500
+		elara.speed = 1
+		members.append(elara)
 	var enemies: Array[CharacterData] = [goblin]
 	var manager := BattleManager.new()
 	add_child(manager)
@@ -93,3 +101,37 @@ func _test_victory_and_rewards() -> void:
 	_check(result["ended"] and result["victory"], "defeating the enemy ends the battle in victory")
 	_check(result["xp"] > 0, "victory awards enemy XP")
 	manager.queue_free()
+
+
+func _test_grab_and_ally_rescue() -> void:
+	# Enemy targeting and grabs both use RNG. Try a bounded, repeatable set of
+	# seeds with fresh battles so this exercises the real enemy turn.
+	for trial_seed in range(64):
+		var manager := _make_battle(false, true)
+		var hero := manager.party_units[0]
+		var ally := manager.party_units[1]
+		var enemy := manager.enemy_units[0]
+		var grab_events: Array[CombatUnit] = []
+		manager.unit_acted.connect(func(unit: CombatUnit, action: String) -> void:
+			if action == "grab":
+				grab_events.append(unit)
+		)
+
+		seed(trial_seed)
+		if not manager.execute_action("defend"):
+			_check(false, "Aria can take the opening turn in the rescue test")
+			manager.queue_free()
+			return
+		if not hero.is_restrained:
+			manager.queue_free()
+			continue
+
+		_check(grab_events.has(enemy), "Goblin's turn emits a grab action and restrains Aria")
+		_check(manager.current_unit == ally and not ally.is_restrained, "Elara gets a turn while Aria is restrained")
+		_check(manager.execute_action("rescue", hero), "Elara can rescue Aria")
+		_check(not hero.is_restrained, "Rescue clears Aria's restraint")
+		_check(manager.current_unit == hero and manager.execute_action("defend"), "Aria can take a normal action after rescue")
+		manager.queue_free()
+		return
+
+	_check(false, "Goblin grabs Aria in at least one of the 64 seeded battles")
