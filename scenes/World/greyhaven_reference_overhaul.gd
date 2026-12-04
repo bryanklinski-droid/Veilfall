@@ -224,5 +224,5 @@ func _place_light(light_name: String, glow: Texture2D, at: Vector2, tint: Color,
 	light.color = tint
 	light.energy = intensity
 	light.range_z_min = -10
-	light.range_z_max = 2000 # Exclude world prompts; HUD is on a separate canvas.
+	light.range_z_max = 2000 # HUD and interaction text boxes are on a separate canvas.
 	add_child(light)

@@ -29,15 +29,6 @@ func _ready() -> void:
 	marker.color = Color(0.69, 0.22, 0.37, 0.85)
 	add_child(marker)
 
-	var label := Label.new()
-	label.z_index = 2001
-	label.text = encounter_name + "\nZ: Battle"
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.position = Vector2(-90, -58)
-	label.size = Vector2(180, 40)
-	label.add_theme_color_override("font_color", Color(1.0, 0.82, 0.89))
-	add_child(label)
-
 func interact() -> void:
 	if encounter_id.is_empty() or GameState.world_progress.completed_events.has("encounter_" + encounter_id):
 		return

@@ -157,18 +157,15 @@ func _add_elara() -> void:
 	gameplay.add_child(recruit)
 
 func _add_prologue_waypoints() -> void:
-	_add_waypoint("CrossroadsSign", "crossroads", "Crossroads Sign", "Read", CROSSROADS, -151.0)
-	_add_waypoint("WaysideWell", "well", "Wayside Well", "Examine", Vector2(1136, 884))
-	_add_waypoint("TravellersRest", "rest", "Travellers’ Rest", "Examine", Vector2(1404, 932))
-	_add_waypoint("ChapelThreshold", "chapel", "Ruined Chapel", "Survey", Vector2(1715, 582))
+	_add_waypoint("CrossroadsSign", "crossroads", CROSSROADS)
+	_add_waypoint("WaysideWell", "well", Vector2(1136, 884))
+	_add_waypoint("TravellersRest", "rest", Vector2(1404, 932))
+	_add_waypoint("ChapelThreshold", "chapel", Vector2(1715, 582))
 
-func _add_waypoint(node_name: String, id: String, title: String, verb: String, at: Vector2, prompt_y := -72.0) -> void:
+func _add_waypoint(node_name: String, id: String, at: Vector2) -> void:
 	var waypoint := WAYPOINT.new()
 	waypoint.name = node_name
 	waypoint.waypoint = id
-	waypoint.title = title
-	waypoint.verb = verb
-	waypoint.prompt_offset_y = prompt_y
 	waypoint.position = at
 	waypoint.inspected.connect(_on_waypoint_inspected)
 	$Gameplay.add_child(waypoint)

@@ -70,6 +70,12 @@ func _play(title: Node) -> void:
 	var player := world.get_node_or_null("Gameplay/Player") as CharacterBody2D
 	var chest := world.get_node_or_null(CHEST) as Area2D
 	_expect_no_enemies(world, "New Game spawns no enemy encounters")
+	var interactables := 0
+	for target in get_tree().get_nodes_in_group("interactable"):
+		if world.is_ancestor_of(target):
+			interactables += 1
+			_expect(_has_no_overhead_text(target), "%s has no floating interaction text" % target.name)
+	_expect(interactables == 7, "Elara, two chests, and four landmarks remain interactable")
 	if not _expect(player != null and chest != null, "Greyhaven contains Aria and a roadside chest"):
 		return
 	await _wait_for_physics()
@@ -227,15 +233,13 @@ func _continue_game(title: Node) -> void:
 		return
 	var sprite := recruit.get_node_or_null("ElaraSprite") as Sprite2D
 	_expect(sprite != null and sprite.texture != null, "Elara has an overworld sprite instead of a marker")
-	var prompt := recruit.get_node_or_null("RecruitPrompt") as Label
-	if not _expect(prompt != null, "Elara's sprite has a recruit prompt"):
-		return
 	player.global_position = recruit.global_position + Vector2(95, 0)
 	await _wait_for_physics()
-	_expect(not prompt.visible, "Elara's label stays hidden when passing at a distance")
+	_tap_key(KEY_Z)
+	_expect(not GameState.party.has("Elara"), "Z cannot recruit Elara out of range")
 	player.global_position = recruit.global_position
 	await _wait_for_physics()
-	_expect(prompt.visible, "Elara's label appears above the sprite within interaction range")
+	_expect(_has_no_overhead_text(recruit), "Elara has no floating label even within range")
 	_tap_key(KEY_Z)
 	_expect(GameState.party.count("Elara") == 1 and GameState.companions["Elara"]["recruited"], "Z recruits Elara")
 	await get_tree().process_frame
@@ -275,8 +279,8 @@ func _verify_crossroads_sign(world: Node, player: CharacterBody2D) -> void:
 		return
 	player.global_position = signpost.global_position + Vector2(0, 33)
 	await _wait_for_physics()
-	var prompt := signpost.get("prompt") as Label
-	_expect(prompt.visible, "The crossroads sign can be read from the road verge")
+	_expect(world.get_node_or_null("HUD/CrossroadsDirections") == null,
+		"Approaching the sign does not open its directions on its own")
 	_tap_key(KEY_Z)
 	var box := world.get_node_or_null("HUD/CrossroadsDirections") as PanelContainer
 	if not _expect(box != null and box.visible, "Z opens the sign's directions box"):
@@ -305,8 +309,7 @@ func _verify_waypoint(world: Node, player: CharacterBody2D, node_path: String, e
 		return
 	player.global_position = point.global_position
 	await _wait_for_physics()
-	var prompt := point.get("prompt") as Label
-	_expect(prompt.visible, "A nearby landmark shows its interaction prompt")
+	_expect(_has_no_overhead_text(point), "%s stays unlabelled when approached" % point.name)
 	_tap_key(KEY_Z)
 	var note := world.get("observation_label") as Label
 	_expect(note != null and expected_text in note.text, "Z reads %s" % point.name)
@@ -327,6 +330,10 @@ func _verify_survey_save(title: Node) -> void:
 	_expect("Prologue objectives complete" in objective.text, "Continue restores the completed prologue objective")
 	var balance := FileAccess.get_file_as_string(EXPECTED_GOLD)
 	_expect(balance.is_valid_int() and GameState.party_gold == int(balance), "The prologue preserves the prior balance")
+
+func _has_no_overhead_text(target: Node) -> bool:
+	return (target.find_children("*", "Label", true, false).is_empty()
+		and target.find_children("*", "RichTextLabel", true, false).is_empty())
 
 func _expect(condition: bool, message: String) -> bool:
 	if condition:
