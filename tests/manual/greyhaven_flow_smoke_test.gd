@@ -4,6 +4,8 @@ extends Node
 # New Game, defeat, retry, victory, recruitment, and Continue in isolated processes.
 const TITLE := "res://scenes/title/TitleScreen.tscn"
 const WORLD := "res://scenes/World/WorldMap.tscn"
+const GATEHOUSE := "res://scenes/World/GreyhavenGatehouse.tscn"
+const REPORT_EVENT := "greyhaven_watch_report_filed"
 const APPROACH := "res://scenes/World/GreyhavenApproach.tscn"
 const NORTH_EXIT := "Gameplay/NorthRoadToGreyhaven"
 const CHECKPOINT_EVENT := "greyhaven_north_checkpoint_checked"
@@ -36,7 +38,7 @@ func _ready() -> void:
 		tree.quit(1)
 		return
 	var mode := OS.get_cmdline_user_args()
-	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "back"]:
+	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "gatehouse", "reported", "approach_return", "back"]:
 		tree.quit(1)
 		return
 	if mode[0] == "play" and SaveManager.has_save_file():
@@ -70,6 +72,12 @@ func _ready() -> void:
 		await _retry_scout(title)
 	elif mode[0] == "scout_cleared":
 		await _verify_scout_cleared(title)
+	elif mode[0] == "gatehouse":
+		await _verify_gatehouse(title)
+	elif mode[0] == "reported":
+		await _verify_reported_save(title)
+	elif mode[0] == "approach_return":
+		await _verify_approach_return(title)
 	else:
 		await _verify_back_save(title)
 	print("Greyhaven flow (%s): %d failures" % [mode[0], failures])
@@ -389,6 +397,7 @@ func _verify_approach_save(title: Node) -> void:
 	var objective := approach.get_node("HUD/Objective") as Label
 	_expect("violet tracks" in objective.text, "The barricade gives a clear next objective")
 	_expect(approach.get_node_or_null(SCOUT) != null, "The tracks appear after checking the barricade")
+	_expect(get_tree().current_scene == approach, "The north barricade cannot be passed while the scout is active")
 	_tap_key(KEY_Z)
 	_expect(GameState.world_progress.completed_events.count(CHECKPOINT_EVENT) == 1, "Repeated checks cannot duplicate the checkpoint event")
 
@@ -483,6 +492,79 @@ func _verify_scout_cleared(title: Node) -> void:
 	_expect(approach.get_node_or_null(SCOUT) == null, "The defeated scout does not respawn after restart")
 	var balance := FileAccess.get_file_as_string(EXPECTED_GOLD)
 	_expect(balance.is_valid_int() and GameState.party_gold == int(balance), "Continuing cannot grant the scout reward again")
+	_expect("enter Greyhaven" in (approach.get_node("HUD/Objective") as Label).text, "Victory points Aria back to the north barricade")
+	player.position = Vector2(720, 336)
+	await _wait_for_physics()
+	_tap_key(KEY_Z)
+	await get_tree().scene_changed
+	var gatehouse := get_tree().current_scene
+	_expect(gatehouse.scene_file_path == GATEHOUSE, "Z at the cleared barricade enters Greyhaven Gatehouse")
+	_expect((gatehouse.get_node("Gameplay/Player") as Node2D).position == Vector2(720, 742), "The party arrives on the south side of the gatehouse")
+	_expect(GameState.party.count("Elara") == 1, "Elara crosses into Greyhaven with Aria")
+
+func _verify_gatehouse(title: Node) -> void:
+	(title.get("continue_button") as Button).pressed.emit()
+	await get_tree().scene_changed
+	var gatehouse := get_tree().current_scene
+	if not _expect(gatehouse.scene_file_path == GATEHOUSE, "Continue restores the newly entered gatehouse"):
+		return
+	var player := gatehouse.get_node("Gameplay/Player") as CharacterBody2D
+	var report := gatehouse.get_node("HUD/Report") as PanelContainer
+	_expect(player.position == Vector2(720, 742), "Continue loads the entrance before the report")
+	_expect("Captain Blake" in (gatehouse.get_node("HUD/Objective") as Label).text, "The gatehouse gives a clear objective")
+	_expect(_has_no_overhead_text(gatehouse.get_node("Gameplay/WatchDoor")), "The watch door has no floating label")
+	_expect_no_enemies(gatehouse, "The gatehouse is safe")
+	_tap_key(KEY_Z)
+	_expect(not report.visible, "The report cannot be filed out of range")
+	player.position = Vector2(720, 410)
+	await _wait_for_physics()
+	_tap_key(KEY_Z)
+	_expect(report.visible and (report.get_node("Lines/Speaker") as Label).text == "Captain Blake", "Z opens Captain Blake's dialogue")
+	_expect("Dark Forest" in (report.get_node("Lines/Body") as Label).text, "The watch links the chapel to the Dark Forest")
+	_expect(GameState.world_progress.completed_events.count(REPORT_EVENT) == 1, "Speaking to the watch records the report")
+	var at := player.position
+	_send_key(KEY_UP, true)
+	await _wait_for_physics()
+	_send_key(KEY_UP, false)
+	_expect(player.position == at, "Aria cannot move while talking to the watch")
+	_tap_key(KEY_Z)
+	_expect(not report.visible, "Z closes the gatehouse dialogue")
+	await _verify_arrow(player, KEY_DOWN, Vector2.DOWN, "Aria can walk again after reporting")
+
+func _verify_reported_save(title: Node) -> void:
+	(title.get("continue_button") as Button).pressed.emit()
+	await get_tree().scene_changed
+	var gatehouse := get_tree().current_scene
+	if not _expect(gatehouse.scene_file_path == GATEHOUSE, "Continue remains in Greyhaven after the report"):
+		return
+	var player := gatehouse.get_node("Gameplay/Player") as CharacterBody2D
+	_expect(player.position == Vector2(720, 431), "Continue respawns safely by the watch")
+	_expect(GameState.world_progress.completed_events.count(REPORT_EVENT) == 1, "Continue remembers the filed report")
+	player.position = Vector2(720, 407)
+	await _wait_for_physics()
+	_tap_key(KEY_Z)
+	var report := gatehouse.get_node("HUD/Report") as PanelContainer
+	_expect(report.visible and "logged your report" in (report.get_node("Lines/Body") as Label).text, "Blake acknowledges a previous report")
+	_expect(GameState.world_progress.completed_events.count(REPORT_EVENT) == 1, "Revisiting cannot file the same report twice")
+	_tap_key(KEY_X)
+	_expect(not report.visible and not bool(player.get("menu_open")), "X dismisses dialogue without opening the menu")
+	player.position = Vector2(720, 774)
+	await _wait_for_physics()
+	_tap_key(KEY_Z)
+	await get_tree().scene_changed
+	var approach := get_tree().current_scene
+	_expect(approach.scene_file_path == APPROACH, "Leaving the gatehouse returns to the Approach")
+	_expect((approach.get_node("Gameplay/Player") as Node2D).position == Vector2(720, 355), "Returning lands near the north barricade")
+
+func _verify_approach_return(title: Node) -> void:
+	(title.get("continue_button") as Button).pressed.emit()
+	await get_tree().scene_changed
+	var approach := get_tree().current_scene
+	if not _expect(approach.scene_file_path == APPROACH, "Continue restores the Approach after backing out of Greyhaven"):
+		return
+	var player := approach.get_node("Gameplay/Player") as CharacterBody2D
+	_expect(player.position == Vector2(720, 355), "Continue preserves the arrival from the gatehouse")
+	_expect(approach.get_node_or_null(SCOUT) == null, "Returning from town does not respawn the scout")
 	player.position = Vector2(720, 774)
 	await _wait_for_physics()
 	_tap_key(KEY_Z)
@@ -504,6 +586,7 @@ func _verify_back_save(title: Node) -> void:
 	_expect(GameState.world_progress.completed_events.count(CHECKPOINT_EVENT) == 1, "The checkpoint event survives travel back")
 	_expect(GameState.party.count("Elara") == 1, "Elara remains recruited after travelling back")
 	_expect(GameState.world_progress.opened_chests.has(CHEST_ID), "Loot history survives both map transitions")
+	_expect(GameState.world_progress.completed_events.count(REPORT_EVENT) == 1, "The watch report persists when returning to the prologue")
 
 func _has_no_overhead_text(target: Node) -> bool:
 	return (target.find_children("*", "Label", true, false).is_empty()

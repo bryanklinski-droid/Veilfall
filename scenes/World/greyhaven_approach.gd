@@ -1,5 +1,6 @@
 extends Node2D
 
+const GATEHOUSE := "res://scenes/World/GreyhavenGatehouse.tscn"
 const OUTSKIRTS := "res://scenes/World/WorldMap.tscn"
 const OUTSKIRTS_ARRIVAL := Vector2(1000, 175)
 const WAYPOINT := preload("res://scenes/World/greyhaven_waypoint.gd")
@@ -57,6 +58,10 @@ func _add_waypoint(node_name: String, id: String, at: Vector2) -> void:
 
 func _on_inspected(id: String) -> void:
 	if id == "checkpoint":
+		if SCOUT_CLEARED in GameState.world_progress.completed_events:
+			if get_tree().change_scene_to_file(GATEHOUSE) == OK:
+				GameState.world_progress.erase("return_position")
+			return
 		GameState.world_progress["return_position"] = [CHECKPOINT_ARRIVAL.x, CHECKPOINT_ARRIVAL.y]
 		if ROAD_CHECKED in GameState.world_progress.completed_events:
 			SaveManager.save_game()
@@ -69,7 +74,7 @@ func _on_inspected(id: String) -> void:
 
 func _update_objective() -> void:
 	if SCOUT_CLEARED in GameState.world_progress.completed_events:
-		objective.text = "Scout defeated. Press Z at the south end to return to the Outskirts."
+		objective.text = "Scout defeated. Return to the north barricade and press Z to enter Greyhaven."
 	elif ROAD_CHECKED in GameState.world_progress.completed_events:
 		objective.text = "Road blocked. Follow the violet tracks south and press Z."
 	else:
