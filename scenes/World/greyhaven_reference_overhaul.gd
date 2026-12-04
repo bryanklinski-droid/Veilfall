@@ -2,6 +2,7 @@ extends Node2D
 
 const PINE := preload("res://assets/art/world/greyhaven_pine.svg")
 const STONE := preload("res://assets/art/world/greyhaven_stone.svg")
+const VERGE_BED := preload("res://assets/art/world/greyhaven_verge_bed.svg")
 const FOLIAGE := preload("res://assets/art/world/greyhaven_foliage_cluster.svg")
 const FLOWERS := preload("res://assets/art/world/greyhaven_flower_bed.svg")
 const FENCE := preload("res://assets/art/world/greyhaven_fence.svg")
@@ -17,6 +18,7 @@ func _ready() -> void:
 	_add_east_corruption()
 	_add_landmarks()
 	_add_foreground()
+	_add_layered_verges()
 
 func _sprite(tex: Texture2D, pos: Vector2, sc: float, tint := Color.WHITE, rot := 0.0, zoff := 0) -> Sprite2D:
 	var s := Sprite2D.new()
@@ -89,3 +91,24 @@ func _add_foreground() -> void:
 
 	for d in [[Vector2(125,1190),1.22,-.04],[Vector2(330,1270),1.08,.03],[Vector2(1815,1210),1.20,.04],[Vector2(1990,1275),1.06,-.03]]:
 		_sprite(PINE,d[0],d[1],Color(0.25,0.36,0.28,0.94),d[2],260)
+
+func _add_layered_verges() -> void:
+	# The groups are hand-placed outside the road and encounter approach.
+	# Small plants stay below actors and have no collisions.
+	var groves := [
+		[Vector2(739, 845), Vector2(802, 850), Vector2(851, 821), Vector2(821, 922)],
+		[Vector2(1075, 682), Vector2(1146, 653), Vector2(1187, 677), Vector2(1110, 635)],
+		[Vector2(1317, 672), Vector2(1360, 644), Vector2(1424, 656), Vector2(1450, 709)],
+		[Vector2(1298, 850), Vector2(1376, 855), Vector2(1410, 828), Vector2(1442, 899)],
+		[Vector2(1497, 654), Vector2(1547, 623), Vector2(1610, 637), Vector2(1642, 592)]
+	]
+	for i in range(groves.size()):
+		var tint := Color(0.80, 0.57, 0.88) if i == groves.size() - 1 else Color(0.96, 0.97, 0.85)
+		for j in range(groves[i].size()):
+			var pos: Vector2 = groves[i][j]
+			var bed := _sprite(VERGE_BED, pos, 0.44 + float((i + j) % 3) * 0.16, tint, float(j - 1) * 0.12)
+			bed.z_index = 4
+	for d in [[Vector2(721, 944), 0.88], [Vector2(789, 973), 0.74],
+			[Vector2(1126, 584), 0.70], [Vector2(1170, 561), 0.81], [Vector2(1064, 530), 0.72]]:
+		var pine := _sprite(PINE, d[0], d[1], Color(0.74, 0.82, 0.67), 0.0, 12)
+		pine.offset.y = -57.0
