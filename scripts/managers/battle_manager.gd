@@ -217,18 +217,20 @@ func perform_skill(attacker: CombatUnit, skill: SkillData, target: CombatUnit) -
 			_check_battle_end()
 	return true
 
-func _use_item(user: CombatUnit, item_id: String, target: CombatUnit) -> bool:
-	if item_id.is_empty() or target == null or not target.is_player or target.is_defeated():
+func can_receive_item(item: ItemData, target: CombatUnit) -> bool:
+	if item == null or item.is_key_item or target == null or not target.is_player or target.is_defeated():
 		return false
-	if InventoryManager.get_item_count(item_id) <= 0:
+	return (item.hp_restore > 0 and target.current_hp < target.character_data.max_hp) \
+		or (item.mp_restore > 0 and target.current_mp < target.character_data.max_mp)
+
+func _use_item(user: CombatUnit, item_id: String, target: CombatUnit) -> bool:
+	if item_id.is_empty() or InventoryManager.get_item_count(item_id) <= 0:
 		return false
 	var item_path := "res://data/items/%s.tres" % item_id
 	if not ResourceLoader.exists(item_path):
 		return false
 	var item := load(item_path) as ItemData
-	if item == null or item.is_key_item or (item.hp_restore <= 0 and item.mp_restore <= 0):
-		return false
-	if (item.hp_restore <= 0 or target.current_hp >= target.character_data.max_hp) and (item.mp_restore <= 0 or target.current_mp >= target.character_data.max_mp):
+	if not can_receive_item(item, target):
 		return false
 	target.restore_hp(item.hp_restore)
 	target.restore_mp(item.mp_restore)

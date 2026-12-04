@@ -61,7 +61,7 @@ func _ready() -> void:
 		tree.quit(1)
 		return
 	var mode := OS.get_cmdline_user_args()
-	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "gatehouse", "tavern", "after_tavern", "briefing", "reported", "forest", "trace", "forest_return", "cave_trail", "cave_fight", "cave_cell", "cave_return", "ledger", "greyhaven_return", "chapter_complete", "crypt_trail", "crypt_west", "crypt_east", "crypt_open", "captain", "captain_orders", "crypt_return", "approach_return", "back", "bond_reload", "cave_legacy", "cave_respawn", "cave_rescue", "cave_rescue_reload", "cave_legacy_capture", "save_interrupted", "save_primary_continue", "save_backup_continue", "save_unreadable", "reward_settlement", "reward_continue", "reward_retry", "potion_quit", "potion_retry", "potion_continue", "no_grind_route"]:
+	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "gatehouse", "tavern", "after_tavern", "briefing", "reported", "forest", "trace", "forest_return", "cave_trail", "cave_fight", "cave_cell", "cave_return", "ledger", "greyhaven_return", "chapter_complete", "crypt_trail", "crypt_west", "crypt_east", "crypt_open", "captain", "captain_orders", "crypt_return", "approach_return", "back", "bond_reload", "cave_legacy", "cave_respawn", "cave_rescue", "cave_rescue_reload", "cave_legacy_capture", "save_interrupted", "save_primary_continue", "save_backup_continue", "save_unreadable", "reward_settlement", "reward_continue", "reward_retry", "potion_quit", "potion_retry", "potion_continue", "no_grind_route", "battle_keys"]:
 		tree.quit(1)
 		return
 	if mode[0] == "play" and SaveManager.has_save_file():
@@ -175,6 +175,8 @@ func _ready() -> void:
 		await _verify_potion_continue(title)
 	elif mode[0] == "no_grind_route":
 		await _verify_no_grind_route()
+	elif mode[0] == "battle_keys":
+		await _verify_battle_keyboard()
 	else:
 		await _verify_bond_reload(title)
 	print("Greyhaven flow (%s): %d failures" % [mode[0], failures])
@@ -1681,3 +1683,80 @@ func _use_world_z(world: Node, at: Vector2) -> void:
 	(world.get_node("Gameplay/Player") as Node2D).position = at
 	await _wait_for_physics()
 	_tap_key(KEY_Z)
+
+
+func _verify_battle_keyboard() -> void:
+	seed(5321)
+	TimeManager.pause_time()
+	SaveManager.delete_save()
+	GameState.reset_new_game()
+	InventoryManager.items.clear()
+	InventoryManager.add_item(POTION, 2)
+	GameState.recruit_companion("Elara")
+	GameState.player_stats["hp"] = 54
+	GameState.get_party_member("Aria").hp = 54
+	GameState.world_progress.completed_events.append("dungeon_tutorial_seen")
+	get_tree().change_scene_to_file(CAVES)
+	await get_tree().scene_changed
+	var manager := await _enter_first_cave_patrol()
+	if manager == null:
+		return
+	var ui := get_tree().current_scene.get_node("BattleUI") as BattleUI
+	var aria := manager.party_units[0]
+	var elara := manager.party_units[1]
+	var enemy := manager.enemy_units[0]
+	if not _expect(_battle_focus_text() == "Attack", "Keyboard focus starts on Attack when the party's turn begins"):
+		return
+	_expect("Z Confirm" in ui.keyboard_hint.text and "X Back" in ui.keyboard_hint.text, "The battle screen shows the same Z and X controls as exploration")
+	var mp := aria.current_mp
+	_tap_key(KEY_DOWN)
+	_expect(_battle_focus_text() == "Skill", "Down moves focus to Skill")
+	_tap_key(KEY_Z)
+	_expect("MP" in _battle_focus_text() and "Choose a skill" in ui.message_label.text, "Z opens the skill menu and focuses a usable skill")
+	_tap_key(KEY_Z)
+	_expect("Goblin Lookout" in _battle_focus_text() and "Choose a target" in ui.message_label.text, "Z opens the target picker without spending MP")
+	_tap_key(KEY_X)
+	_expect("MP" in _battle_focus_text() and aria.current_mp == mp and manager.current_unit == aria, "X from a skill target goes back to the skill list without taking a turn")
+	_tap_key(KEY_X)
+	_expect(_battle_focus_text() == "Attack", "Returning to actions restores keyboard focus")
+
+	_tap_key(KEY_DOWN)
+	_tap_key(KEY_DOWN)
+	_expect(_battle_focus_text() == "Item", "Arrows reach the Item menu")
+	_tap_key(KEY_Z)
+	_expect("Small Potion x2" == _battle_focus_text(), "Z opens the items list and shows the correct count")
+	_tap_key(KEY_Z)
+	_tap_key(KEY_DOWN)
+	_expect(_battle_focus_text() == "Back" and elara.current_hp == elara.character_data.max_hp, "Potion targeting skips a full-health ally")
+	_tap_key(KEY_X)
+	elara.current_hp = 100 # Add a second eligible target without spending anyone's turn.
+	_tap_key(KEY_Z)
+	_tap_key(KEY_DOWN)
+	_expect("Elara" in _battle_focus_text(), "Down selects Elara as the item target")
+	_tap_key(KEY_X)
+	_expect("Small Potion x2" == _battle_focus_text() and InventoryManager.get_item_count(POTION) == 2, "Canceling an item target does not consume it")
+	_tap_key(KEY_Z)
+	_tap_key(KEY_DOWN)
+	_tap_key(KEY_UP)
+	_expect("Aria" in _battle_focus_text(), "Up returns to the previous target")
+	_tap_key(KEY_DOWN)
+	_tap_key(KEY_Z)
+	_expect(InventoryManager.get_item_count(POTION) == 1 and elara.current_hp > 100 and aria.current_hp == 54, "Z uses one potion on the chosen ally")
+	_expect(manager.current_unit == elara and _battle_focus_text() == "Attack", "The next ally's turn gets working keyboard focus")
+
+	var enemy_hp := enemy.current_hp
+	_tap_key(KEY_Z)
+	_expect("Goblin Lookout" in _battle_focus_text(), "Keyboard opens the basic attack target picker")
+	_tap_key(KEY_X)
+	_expect(_battle_focus_text() == "Attack" and enemy.current_hp == enemy_hp, "Backing out of an attack leaves the enemy unharmed")
+	for _turn in range(14):
+		if manager.battle_over:
+			break
+		_tap_key(KEY_Z)
+	_expect(manager.battle_over and enemy.is_defeated() and not ui.keyboard_hint.visible, "The player can finish a real battle entirely by keyboard")
+	await get_tree().scene_changed
+	_expect(get_tree().current_scene.scene_file_path == CAVES, "Keyboard combat returns to the normal cave checkpoint")
+
+func _battle_focus_text() -> String:
+	var button := get_viewport().gui_get_focus_owner() as Button
+	return button.text if button != null else ""

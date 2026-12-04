@@ -9,6 +9,9 @@ var selected_item_id := ""
 var waiting_for_input := false
 var status_label: Label
 var message_label: Label
+var keyboard_hint: Label
+var _go_back := Callable()
+var _choice_focus: StyleBoxFlat
 var choices: VBoxContainer
 
 func _ready() -> void:
@@ -23,6 +26,12 @@ func _ready() -> void:
 	update_battle_display()
 
 func _build_ui() -> void:
+	_choice_focus = StyleBoxFlat.new()
+	_choice_focus.draw_center = false
+	_choice_focus.border_color = Color(0.86, 0.67, 1.0)
+	_choice_focus.set_border_width_all(2)
+	_choice_focus.set_corner_radius_all(3)
+
 	var root := Control.new()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(root)
@@ -48,6 +57,12 @@ func _build_ui() -> void:
 	heading.add_theme_color_override("font_color", Color(0.86, 0.67, 1.0))
 	column.add_child(heading)
 
+	keyboard_hint = Label.new()
+	keyboard_hint.text = "UP / DOWN Select    Z Confirm    X Back"
+	keyboard_hint.add_theme_font_size_override("font_size", 15)
+	keyboard_hint.add_theme_color_override("font_color", Color(0.81, 0.78, 0.89))
+	column.add_child(keyboard_hint)
+
 	status_label = Label.new()
 	status_label.add_theme_font_size_override("font_size", 19)
 	status_label.add_theme_color_override("font_color", Color(0.9, 0.89, 0.95))
@@ -62,6 +77,7 @@ func _build_ui() -> void:
 	column.add_child(message_label)
 
 	var scroll := ScrollContainer.new()
+	scroll.follow_focus = true
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(scroll)
 
@@ -69,6 +85,37 @@ func _build_ui() -> void:
 	choices.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	choices.add_theme_constant_override("separation", 8)
 	scroll.add_child(choices)
+
+func _input(event: InputEvent) -> void:
+	if not waiting_for_input or not event is InputEventKey or not event.pressed:
+		return
+	match event.physical_keycode:
+		KEY_UP, KEY_DOWN:
+			get_viewport().set_input_as_handled()
+			_move_choice_focus(1 if event.physical_keycode == KEY_DOWN else -1)
+		KEY_Z:
+			get_viewport().set_input_as_handled()
+			if event.echo:
+				return
+			var button := get_viewport().gui_get_focus_owner() as Button
+			if button != null and button.get_parent() == choices and not button.disabled:
+				button.pressed.emit()
+		KEY_X, KEY_ESCAPE:
+			get_viewport().set_input_as_handled()
+			if not event.echo and _go_back.is_valid():
+				_go_back.call()
+
+func _move_choice_focus(direction: int) -> void:
+	var buttons: Array[Button] = []
+	for child in choices.get_children():
+		if child is Button and child.visible and not child.disabled:
+			buttons.append(child)
+	if buttons.is_empty():
+		return
+	var focused := get_viewport().gui_get_focus_owner() as Button
+	var selected := buttons.find(focused)
+	var next := 0 if selected < 0 else clampi(selected + direction, 0, buttons.size() - 1)
+	buttons[next].grab_focus()
 
 func update_battle_display() -> void:
 	if battle_manager == null or status_label == null:
@@ -126,6 +173,7 @@ func _choose_action(action: String) -> void:
 
 func _show_skills() -> void:
 	_clear_choices()
+	show_message("Choose a skill.")
 	var available := 0
 	for skill in battle_manager.current_unit.character_data.get_available_skills():
 		if skill != null and battle_manager.current_unit.current_mp >= skill.mp_cost:
@@ -133,7 +181,7 @@ func _show_skills() -> void:
 			available += 1
 	if available == 0:
 		show_message("No usable skills right now.")
-	_add_choice("Back", Callable(self, "_show_actions"))
+	_add_back(_show_actions)
 
 func _choose_skill(skill: SkillData) -> void:
 	selected_skill = skill
@@ -152,6 +200,7 @@ func _choose_skill(skill: SkillData) -> void:
 
 func _show_items() -> void:
 	_clear_choices()
+	show_message("Choose an item.")
 	var count := 0
 	for key in InventoryManager.items:
 		var item_id := str(key)
@@ -166,25 +215,31 @@ func _show_items() -> void:
 			count += 1
 	if count == 0:
 		show_message("No usable consumables in your inventory.")
-	_add_choice("Back", Callable(self, "_show_actions"))
+	_add_back(_show_actions)
 
 func _choose_item(item_id: String) -> void:
 	selected_item_id = item_id
+	var item := load("res://data/items/%s.tres" % item_id) as ItemData
 	var targets: Array[CombatUnit] = []
 	for unit in battle_manager.party_units:
-		if not unit.is_defeated():
+		if battle_manager.can_receive_item(item, unit):
 			targets.append(unit)
 	_choose_target("item", targets)
 
 func _choose_target(action: String, targets: Array[CombatUnit]) -> void:
 	_clear_choices()
+	var previous := Callable(self, "_show_actions")
+	if action == "skill":
+		previous = _show_skills
+	elif action == "item":
+		previous = _show_items
 	if targets.is_empty():
-		show_message("No valid targets.")
-		_add_choice("Back", Callable(self, "_show_actions"))
-		return
-	for target in targets:
-		_add_choice("%s  (%d HP)" % [target.character_data.display_name, target.current_hp], Callable(self, "_confirm_target").bind(action, target))
-	_add_choice("Back", Callable(self, "_show_actions"))
+		show_message("No one can use this item right now." if action == "item" else "No valid targets.")
+	else:
+		show_message("Choose a target.")
+		for target in targets:
+			_add_choice("%s  (%d HP)" % [target.character_data.display_name, target.current_hp], Callable(self, "_confirm_target").bind(action, target))
+	_add_back(previous)
 
 func _confirm_target(action: String, target: CombatUnit) -> void:
 	if not waiting_for_input:
@@ -201,10 +256,18 @@ func _add_choice(text_value: String, callback: Callable) -> void:
 	button.text = text_value
 	button.custom_minimum_size = Vector2(360, 42)
 	button.add_theme_font_size_override("font_size", 18)
+	button.add_theme_stylebox_override("focus", _choice_focus)
 	choices.add_child(button)
 	button.pressed.connect(callback)
+	if choices.get_child_count() == 1:
+		button.grab_focus()
+
+func _add_back(callback: Callable) -> void:
+	_go_back = callback
+	_add_choice("Back", callback)
 
 func _clear_choices() -> void:
+	_go_back = Callable()
 	for child in choices.get_children():
 		choices.remove_child(child)
 		child.queue_free()
@@ -215,6 +278,7 @@ func show_message(message: String) -> void:
 
 func show_result(message: String) -> void:
 	waiting_for_input = false
+	keyboard_hint.hide()
 	_clear_choices()
 	show_message(message)
 	update_battle_display()

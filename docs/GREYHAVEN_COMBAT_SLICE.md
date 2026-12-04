@@ -14,3 +14,5 @@ Older saves keep their inventory, earned rewards and completed-event history. An
 **Save recovery:** Continue uses the newest complete save and falls back to the previous checkpoint if that file is unreadable. It ignores unfinished writes. If neither copy can be read, it stays on the title screen without replacing either file. Battle rewards, companion bond, encounter completion, patrol deadlines, and the destination are committed together. An interruption before the result is saved leaves the fight available to retry without partial rewards.
 
 Closing the game during a fight resumes from before that encounter, with its starting HP, MP, and consumables. Ending the fight saves item use together with the result.
+
+**Battle controls:** Use Up/Down to choose an action or target, Z to confirm, and X to return one menu at a time. Canceling a target does not use a turn, MP, or an item. Healing items only offer allies who can benefit.
