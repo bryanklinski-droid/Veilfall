@@ -17,7 +17,7 @@ Branch: dev/veilfall-playable (based on art-overhaul). The core defeat, retry, v
 ## Tests to run in Godot 4.7
 
 - Import on art-overhaul and resolve ANY parse/resource warnings before playing.
-- Run the end-to-end smoke test on Linux: `sh tests/manual/run_greyhaven_flow.sh`. It uses a temporary save profile and separate Godot processes to verify New Game, one-time chest loot, Goblin Scout defeat and retry, victory, XP/gold, and Continue preserving the cleared encounter. It invokes the relevant buttons and interaction handlers directly, not keyboard input.
+- Run the end-to-end smoke test on Linux: `sh tests/manual/run_greyhaven_flow.sh`. It uses a temporary save profile and separate Godot processes to verify New Game, one-time chest loot, Goblin Scout defeat and retry, victory, XP/gold, and Continue preserving the cleared encounter. It injects key events to verify all four movement directions, X menu toggling, and Z chest interaction with range and menu gating. Title buttons and battle actions are invoked directly.
 - Run: godot --headless --path . --scene res://tests/manual/greyhaven_battle_smoke_test.tscn
 - Run existing shop test: godot --headless --path . --scene res://tests/manual/shop_sell_smoke_test.tscn
 - New Game → loot roadside chest → fight Goblin Scout → win → verify XP/gold and marker gone.

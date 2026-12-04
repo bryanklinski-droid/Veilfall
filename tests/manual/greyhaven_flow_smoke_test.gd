@@ -54,13 +54,14 @@ func _play(title: Node) -> void:
 	await get_tree().scene_changed
 	var world := get_tree().current_scene
 	_expect(world.scene_file_path == WORLD, "New Game enters Greyhaven")
-	var chest := world.get_node_or_null(CHEST)
+	var player := world.get_node_or_null("Gameplay/Player") as CharacterBody2D
+	var chest := world.get_node_or_null(CHEST) as Area2D
 	var marker := world.get_node_or_null(GOBLIN)
-	if not _expect(chest != null and marker != null, "Greyhaven contains a chest and Goblin Scout"):
+	if not _expect(player != null and chest != null and marker != null, "Greyhaven contains Aria, a chest, and Goblin Scout"):
 		return
-	chest.call("interact")
+	await _verify_controls(player, chest)
 	_expect(InventoryManager.get_item_count(POTION) == 3, "Roadside chest grants three potions")
-	chest.call("interact")
+	_tap_key(KEY_Z)
 	_expect(InventoryManager.get_item_count(POTION) == 3, "Roadside chest pays out only once")
 	var old_gold: int = GameState.party_gold
 	var old_xp: int = GameState.party_experience
@@ -105,6 +106,55 @@ func _play(title: Node) -> void:
 	_expect(returned.get_node_or_null(GOBLIN) == null, "Victory clears the Goblin Scout marker")
 	_expect(GameState.party_gold > old_gold and GameState.party_experience > old_xp, "Victory grants gold and XP")
 	_expect(SaveManager.has_save_file(), "The game wrote a save")
+
+func _verify_controls(player: CharacterBody2D, chest: Area2D) -> void:
+	await _verify_arrow(player, KEY_RIGHT, Vector2.RIGHT, "Right arrow moves Aria east")
+	await _verify_arrow(player, KEY_LEFT, Vector2.LEFT, "Left arrow moves Aria west")
+	await _verify_arrow(player, KEY_UP, Vector2.UP, "Up arrow moves Aria north")
+	await _verify_arrow(player, KEY_DOWN, Vector2.DOWN, "Down arrow moves Aria south")
+
+	_tap_key(KEY_Z)
+	_expect(InventoryManager.get_item_count(POTION) == 0, "Z cannot open a chest out of range")
+	player.global_position = chest.global_position
+	await _wait_for_physics()
+
+	var menu := player.get("menu_panel") as Panel
+	_tap_key(KEY_X)
+	_expect(menu.visible, "X opens the world menu")
+	var start := player.global_position
+	_send_key(KEY_RIGHT, true)
+	await _wait_for_physics()
+	_send_key(KEY_RIGHT, false)
+	_expect(player.global_position.is_equal_approx(start), "The open menu blocks movement")
+	_tap_key(KEY_Z)
+	_expect(InventoryManager.get_item_count(POTION) == 0, "The open menu blocks world interactions")
+	_tap_key(KEY_X)
+	_expect(not menu.visible, "X closes the world menu")
+	_tap_key(KEY_Z)
+
+func _verify_arrow(player: CharacterBody2D, key: Key, direction: Vector2, message: String) -> void:
+	var start := player.global_position
+	_send_key(key, true)
+	await _wait_for_physics()
+	_send_key(key, false)
+	var movement := player.global_position - start
+	_expect(movement.dot(direction) > 0.0 and is_zero_approx(movement.cross(direction)), message)
+
+func _wait_for_physics() -> void:
+	for frame in range(5):
+		await get_tree().physics_frame
+
+func _tap_key(key: Key) -> void:
+	_send_key(key, true)
+	_send_key(key, false)
+
+func _send_key(key: Key, pressed: bool) -> void:
+	var event := InputEventKey.new()
+	event.keycode = key
+	event.physical_keycode = key
+	event.pressed = pressed
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
 
 func _continue_game(title: Node) -> void:
 	var continue_button := title.get("continue_button") as Button
