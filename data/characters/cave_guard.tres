@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Script" uid="uid://dkfx3y4noj0nc" path="res://scripts/characters/enemy_data.gd" id="1_v2rt5"]
+[ext_resource type="Script" uid="uid://covnkmy3qoabc" path="res://scripts/resources/skill_data.gd" id="2_luk4o"]
+
+[resource]
+script = ExtResource("1_v2rt5")
+experience_reward = 120
+gold_reward = 55
+loot_table = Array[String](["small_potion"])
+loot_chances = Array[float]([0.3])
+display_name = "Cave Guard"
+max_hp = 48
+hp = 48
+max_mp = 5
+mp = 5
+attack = 13
+defense = 4
+magic = 2
+speed = 6

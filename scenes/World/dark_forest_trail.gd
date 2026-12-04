@@ -1,5 +1,7 @@
 extends Node2D
 
+const CAVES := "res://scenes/World/GoblinCaves.tscn"
+const CAVES_CLEARED := "encounter_goblin_caves_guard"
 const GATEHOUSE := "res://scenes/World/GreyhavenGatehouse.tscn"
 const GATEHOUSE_ARRIVAL := Vector2(720, 575)
 const WAYPOINT := preload("res://scenes/World/greyhaven_waypoint.gd")
@@ -13,10 +15,16 @@ func _ready() -> void:
 	GameState.world_progress.current_scene = scene_file_path
 	if "dark_forest" not in GameState.world_progress.visited_areas:
 		GameState.world_progress.visited_areas.append("dark_forest")
-	if GameState.world_progress.get("return_position", []) == [CHECKPOINT.x, CHECKPOINT.y]:
+	var saved: Variant = GameState.world_progress.get("return_position", [])
+	if saved == [CHECKPOINT.x, CHECKPOINT.y]:
 		$Gameplay/Player.position = CHECKPOINT
+	elif saved == [720.0, 529.0]:
+		$Gameplay/Player.position = Vector2(720, 529)
 	_add_waypoint("OldTrailStone", "trace", Vector2(743, 377))
 	_add_waypoint("BackToGatehouse", "return", Vector2(720, 814))
+	if TRACE_REPORTED in GameState.world_progress.completed_events:
+		_add_waypoint("CaveEntrance", "caves", Vector2(795, 529))
+		$CaveLantern.show()
 	_update_objective()
 
 func _add_waypoint(node_name: String, key: String, at: Vector2) -> void:
@@ -32,12 +40,17 @@ func _on_inspected(key: String) -> void:
 		GameState.world_progress["return_position"] = [CHECKPOINT.x, CHECKPOINT.y]
 		GameState.record_completed_event(TRACE)
 		_update_objective()
+	elif key == "caves" and TRACE_REPORTED in GameState.world_progress.completed_events:
+		if get_tree().change_scene_to_file(CAVES) == OK:
+			GameState.world_progress.erase("return_position")
 	elif key == "return" and get_tree().change_scene_to_file(GATEHOUSE) == OK:
 		GameState.world_progress["return_position"] = [GATEHOUSE_ARRIVAL.x, GATEHOUSE_ARRIVAL.y]
 
 func _update_objective() -> void:
-	if TRACE_REPORTED in GameState.world_progress.completed_events:
-		objective.text = "Trail surveyed. Press Z at the south end to return to Greyhaven."
+	if CAVES_CLEARED in GameState.world_progress.completed_events:
+		objective.text = "Cave guard defeated. Z at the south end returns to Greyhaven."
+	elif TRACE_REPORTED in GameState.world_progress.completed_events:
+		objective.text = "Find the Goblin Caves. Press Z at the lantern on the east edge."
 	elif TRACE in GameState.world_progress.completed_events:
 		objective.text = "The violet veins match the chapel. Return south and report to Blake."
 	else:

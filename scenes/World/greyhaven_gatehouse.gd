@@ -1,5 +1,6 @@
 extends Node2D
 
+const CAVES_CLEARED := "encounter_goblin_caves_guard"
 const FOREST := "res://scenes/World/DarkForestTrail.tscn"
 const FOREST_ARRIVAL := Vector2(720, 575)
 const FOREST_TRACE := "dark_forest_trace_found"
@@ -55,11 +56,13 @@ func _open_report() -> void:
 		GameState.world_progress["return_position"] = [SAFE_CHECKPOINT.x, SAFE_CHECKPOINT.y]
 		GameState.record_completed_event(REPORTED)
 	elif FOREST_TRACE in GameState.world_progress.completed_events and FOREST_REPORTED not in GameState.world_progress.completed_events:
-		line = "The same marks on the old trail stone? Then the chapel wasn't where this started. I'll send the watch to secure the trail."
+		line = "The same marks on the old trail stone? Then the chapel wasn't where this started. Take the marked fork to the Goblin Caves. See what they're guarding."
 		GameState.world_progress["return_position"] = [SAFE_CHECKPOINT.x, SAFE_CHECKPOINT.y]
 		GameState.record_completed_event(FOREST_REPORTED)
+	elif CAVES_CLEARED in GameState.world_progress.completed_events:
+		line = "The cave approach is clear. I'll have the watch hold the trail."
 	elif FOREST_REPORTED in GameState.world_progress.completed_events:
-		line = "I've logged both reports. The watch will keep the road open."
+		line = "I've logged both reports. The cave fork is marked on the forest trail."
 	else:
 		line = "I've logged your report. Check the Dark Forest from the east trail."
 	_update_objective()
@@ -80,8 +83,10 @@ func _input(event: InputEvent) -> void:
 		player.set_world_text_open(false)
 
 func _update_objective() -> void:
-	if FOREST_REPORTED in GameState.world_progress.completed_events:
-		objective.text = "Investigation complete. The east trail remains open."
+	if CAVES_CLEARED in GameState.world_progress.completed_events:
+		objective.text = "Cave entrance secured. The east trail remains open."
+	elif FOREST_REPORTED in GameState.world_progress.completed_events:
+		objective.text = "Find the Goblin Caves from the east trail."
 	elif FOREST_TRACE in GameState.world_progress.completed_events:
 		objective.text = "Tell Captain Blake what you found in the Dark Forest."
 	elif REPORTED in GameState.world_progress.completed_events:

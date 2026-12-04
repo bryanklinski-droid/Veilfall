@@ -5,6 +5,9 @@ extends Node
 const TITLE := "res://scenes/title/TitleScreen.tscn"
 const WORLD := "res://scenes/World/WorldMap.tscn"
 const GATEHOUSE := "res://scenes/World/GreyhavenGatehouse.tscn"
+const CAVES := "res://scenes/World/GoblinCaves.tscn"
+const CAVE_GUARD := "Gameplay/Encounter_goblin_caves_guard"
+const CAVE_CLEARED := "encounter_goblin_caves_guard"
 const FOREST := "res://scenes/World/DarkForestTrail.tscn"
 const TRACE := "dark_forest_trace_found"
 const TRACE_REPORTED := "dark_forest_trace_reported"
@@ -41,7 +44,7 @@ func _ready() -> void:
 		tree.quit(1)
 		return
 	var mode := OS.get_cmdline_user_args()
-	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "gatehouse", "reported", "forest", "trace", "forest_return", "approach_return", "back"]:
+	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "gatehouse", "reported", "forest", "trace", "forest_return", "cave_trail", "cave_fight", "cave_return", "greyhaven_return", "approach_return", "back"]:
 		tree.quit(1)
 		return
 	if mode[0] == "play" and SaveManager.has_save_file():
@@ -85,6 +88,14 @@ func _ready() -> void:
 		await _verify_trace_save(title)
 	elif mode[0] == "forest_return":
 		await _verify_forest_return(title)
+	elif mode[0] == "cave_trail":
+		await _verify_cave_trail(title)
+	elif mode[0] == "cave_fight":
+		await _verify_cave_fight(title)
+	elif mode[0] == "cave_return":
+		await _verify_cave_return(title)
+	elif mode[0] == "greyhaven_return":
+		await _verify_greyhaven_return(title)
 	elif mode[0] == "approach_return":
 		await _verify_approach_return(title)
 	else:
@@ -579,6 +590,7 @@ func _verify_forest(title: Node) -> void:
 		return
 	var player := forest.get_node("Gameplay/Player") as CharacterBody2D
 	_expect(player.position == Vector2(720, 742), "The briefing spawn does not bleed into forest coordinates")
+	_expect(forest.get_node_or_null("Gameplay/CaveEntrance") == null, "The cave fork is unavailable before the watch gets the report")
 	var stone := forest.get_node("Gameplay/OldTrailStone") as Area2D
 	_expect(_has_no_overhead_text(stone), "No floating prompt appears at the trail stone")
 	player.position = Vector2(720, 422)
@@ -623,6 +635,102 @@ func _verify_forest_return(title: Node) -> void:
 	_tap_key(KEY_Z)
 	_expect(GameState.world_progress.completed_events.count(TRACE_REPORTED) == 1, "Blake cannot repeat the same turn-in")
 	_tap_key(KEY_Z)
+	player.position = Vector2(747, 575)
+	await _wait_for_physics()
+	_tap_key(KEY_Z)
+	await get_tree().scene_changed
+	_expect(get_tree().current_scene.scene_file_path == FOREST, "The party can head back to the forest after turning in the report")
+
+func _verify_cave_trail(title: Node) -> void:
+	(title.get("continue_button") as Button).pressed.emit()
+	await get_tree().scene_changed
+	var forest := get_tree().current_scene
+	if not _expect(forest.scene_file_path == FOREST, "Continue restores the forest after the turn-in"):
+		return
+	var entrance := forest.get_node_or_null("Gameplay/CaveEntrance")
+	if not _expect(entrance != null and _has_no_overhead_text(entrance), "The report opens the cave fork without floating prompts"):
+		return
+	var player := forest.get_node("Gameplay/Player") as CharacterBody2D
+	player.position = Vector2(745, 529)
+	await _wait_for_physics()
+	_tap_key(KEY_Z)
+	await get_tree().scene_changed
+	var caves := get_tree().current_scene
+	_expect(caves.scene_file_path == CAVES, "Z at the marked fork enters Goblin Caves")
+	_expect((caves.get_node("Gameplay/Player") as Node2D).position == Vector2(720, 742), "The party starts at the cave entrance")
+
+func _verify_cave_fight(title: Node) -> void:
+	(title.get("continue_button") as Button).pressed.emit()
+	await get_tree().scene_changed
+	var caves := get_tree().current_scene
+	if not _expect(caves.scene_file_path == CAVES, "Continue loads the cave entrance"):
+		return
+	var player := caves.get_node("Gameplay/Player") as CharacterBody2D
+	var guard := caves.get_node_or_null(CAVE_GUARD)
+	if not _expect(guard != null and _has_no_overhead_text(guard), "The cave guard is available without a floating prompt"):
+		return
+	player.position = Vector2(720, 522)
+	await _wait_for_physics()
+	var before_gold: int = GameState.party_gold
+	var before_xp: int = GameState.party_experience
+	_tap_key(KEY_Z)
+	await get_tree().scene_changed
+	var battle := get_tree().current_scene
+	if not _expect(battle.scene_file_path == BATTLE, "Z starts the actual cave guard battle"):
+		return
+	var manager := battle.get_node("BattleManager") as BattleManager
+	_expect(manager.enemy_units[0].character_data.display_name == "Cave Guard", "The new fight loads its own enemy resource")
+	for i in range(16):
+		if manager.battle_over:
+			break
+		var unit := manager.current_unit
+		if unit == null or not unit.is_player:
+			break
+		if unit.is_restrained:
+			manager.execute_action("struggle")
+		else:
+			manager.execute_action("attack", manager.enemy_units[0])
+	if not _expect(manager.battle_over, "Normal party actions finish the cave guard fight"):
+		return
+	await get_tree().scene_changed
+	caves = get_tree().current_scene
+	_expect(caves.scene_file_path == CAVES, "The battle returns the party to the dungeon")
+	_expect(GameState.world_progress.completed_events.count(CAVE_CLEARED) == 1, "Winning clears the cave guard")
+	_expect(GameState.party_gold == before_gold + 55 and GameState.party_experience == before_xp + 120, "The guard pays its own one-time rewards")
+
+func _verify_cave_return(title: Node) -> void:
+	(title.get("continue_button") as Button).pressed.emit()
+	await get_tree().scene_changed
+	var caves := get_tree().current_scene
+	if not _expect(caves.scene_file_path == CAVES, "Continue keeps the party in Goblin Caves after victory"):
+		return
+	var player := caves.get_node("Gameplay/Player") as CharacterBody2D
+	_expect(player.position == Vector2(720, 522), "Continue restores the cave battle location")
+	_expect(caves.get_node_or_null(CAVE_GUARD) == null, "The guard does not respawn after restart")
+	player.position = Vector2(720, 774)
+	await _wait_for_physics()
+	_tap_key(KEY_Z)
+	await get_tree().scene_changed
+	var forest := get_tree().current_scene
+	_expect(forest.scene_file_path == FOREST, "Leaving the caves returns to the forest trail")
+	_expect((forest.get_node("Gameplay/Player") as Node2D).position == Vector2(720, 529), "Backtracking returns to the cave fork")
+
+func _verify_greyhaven_return(title: Node) -> void:
+	(title.get("continue_button") as Button).pressed.emit()
+	await get_tree().scene_changed
+	var forest := get_tree().current_scene
+	if not _expect(forest.scene_file_path == FOREST, "Continue restores the forest after leaving the cave"):
+		return
+	var player := forest.get_node("Gameplay/Player") as CharacterBody2D
+	_expect(player.position == Vector2(720, 529), "Continue restores the cave fork")
+	player.position = Vector2(720, 774)
+	await _wait_for_physics()
+	_tap_key(KEY_Z)
+	await get_tree().scene_changed
+	var gatehouse := get_tree().current_scene
+	if not _expect(gatehouse.scene_file_path == GATEHOUSE, "Backtracking from caves reaches Greyhaven"):
+		return
+	player = gatehouse.get_node("Gameplay/Player") as CharacterBody2D
 	player.position = Vector2(720, 774)
 	await _wait_for_physics()
 	_tap_key(KEY_Z)

@@ -7,7 +7,10 @@ var battle_ui: BattleUI
 @export var show_debug := false
 
 const WORLD_SCENE := "res://scenes/World/WorldMap.tscn"
-const APPROACH_SCENE := "res://scenes/World/GreyhavenApproach.tscn"
+const BATTLE_ORIGINS := [
+	"res://scenes/World/GreyhavenApproach.tscn",
+	"res://scenes/World/GoblinCaves.tscn",
+]
 
 func _ready() -> void:
 	battle_manager = BattleManager.new()
@@ -62,7 +65,7 @@ func _on_battle_ended(victory: bool, rewards: Dictionary) -> void:
 	var pending: Dictionary = GameState.world_progress.get("pending_encounter", {})
 	var origin: String = str(pending.get("return_scene", WORLD_SCENE))
 	# Legacy battles have no origin; never use an arbitrary scene from a save.
-	var destination := APPROACH_SCENE if origin == APPROACH_SCENE else WORLD_SCENE
+	var destination := origin if origin in BATTLE_ORIGINS else WORLD_SCENE
 	if victory:
 		var encounter_id := str(pending.get("id", ""))
 		if not encounter_id.is_empty():
@@ -74,9 +77,9 @@ func _on_battle_ended(victory: bool, rewards: Dictionary) -> void:
 	SaveManager.save_game()
 
 	if victory:
-		battle_ui.show_result("VICTORY!  +%d XP  +%d gold\nReturning to the road..." % [int(rewards.get("experience", 0)), int(rewards.get("gold", 0))])
+		battle_ui.show_result("VICTORY!  +%d XP  +%d gold\nReturning to the last area..." % [int(rewards.get("experience", 0)), int(rewards.get("gold", 0))])
 	else:
-		battle_ui.show_result("DEFEAT.  The party regroups on the road.")
+		battle_ui.show_result("DEFEAT.  The party regroups.")
 	await get_tree().create_timer(1.8).timeout
 	get_tree().change_scene_to_file(destination)
 
