@@ -7,10 +7,10 @@ const WAYPOINT := preload("res://scenes/World/greyhaven_waypoint.gd")
 const CHAPEL_SURVEY := "greyhaven_chapel_surveyed"
 const CROSSROADS := Vector2(1090, 697)
 const CROSSROADS_ROADS := [
-	["NORTH", "Old North Road", "Toward the gates of Greyhaven."],
-	["EAST", "Chapel Road", "Follow the lanterns to the ruined chapel."],
-	["SOUTH", "Woodland Road", "Past the wayside well and into the woods."],
-	["WEST", "Cottage Lane", "The stone walls lead to the roadside cottage."]
+	["North", "Greyhaven"],
+	["East", "Ruined Chapel"],
+	["South", "Woodlands"],
+	["West", "Roadside Cottage"]
 ]
 const RETIRED_PATROLS := ["road_goblin", "forest_wolf", "ruin_bandit"]
 
@@ -157,7 +157,7 @@ func _add_elara() -> void:
 	gameplay.add_child(recruit)
 
 func _add_prologue_waypoints() -> void:
-	_add_waypoint("CrossroadsSign", "crossroads", "Crossroads Sign", "Read", CROSSROADS, -132.0)
+	_add_waypoint("CrossroadsSign", "crossroads", "Crossroads Sign", "Read", CROSSROADS, -115.0)
 	_add_waypoint("WaysideWell", "well", "Wayside Well", "Examine", Vector2(1136, 884))
 	_add_waypoint("TravellersRest", "rest", "Travellers’ Rest", "Examine", Vector2(1404, 932))
 	_add_waypoint("ChapelThreshold", "chapel", "Ruined Chapel", "Survey", Vector2(1715, 582))
@@ -211,9 +211,9 @@ func _build_crossroads_panel() -> void:
 	crossroads_panel.name = "CrossroadsDirections"
 	$HUD.add_child(crossroads_panel)
 	crossroads_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	crossroads_panel.offset_left = -310
-	crossroads_panel.offset_right = 310
-	crossroads_panel.offset_top = -258
+	crossroads_panel.offset_left = -180
+	crossroads_panel.offset_right = 180
+	crossroads_panel.offset_top = -245
 	crossroads_panel.offset_bottom = -18
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.054, 0.046, 0.041, 0.97)
@@ -239,22 +239,11 @@ func _build_crossroads_panel() -> void:
 	rows.add_child(title)
 	rows.add_child(HSeparator.new())
 	for road in CROSSROADS_ROADS:
-		var row := HBoxContainer.new()
-		row.name = str(road[0]).capitalize()
-		row.add_theme_constant_override("separation", 10)
-		rows.add_child(row)
-		var direction := Label.new()
-		direction.text = road[0]
-		direction.custom_minimum_size.x = 64
-		direction.add_theme_color_override("font_color", Color(0.87, 0.70, 0.43))
-		row.add_child(direction)
-		var description := Label.new()
-		description.name = "Destination"
-		description.text = "%s · %s" % [road[1], road[2]]
-		description.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		description.add_theme_color_override("font_color", Color(0.96, 0.91, 0.81))
-		row.add_child(description)
+		var destination := Label.new()
+		destination.name = road[0]
+		destination.text = "%s - %s" % [road[0], road[1]]
+		destination.add_theme_color_override("font_color", Color(0.96, 0.91, 0.81))
+		rows.add_child(destination)
 	var close_hint := Label.new()
 	close_hint.text = "Z: Close"
 	close_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT

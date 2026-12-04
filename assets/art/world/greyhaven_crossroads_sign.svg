@@ -17,8 +17,47 @@
  <path d="M66 21l25-11 20 10M38 53l17-4 66 7 21 2M25 99l15-12 53 6 39 3m-65 31 39 3" fill="none" stroke="#d4ac75" stroke-opacity=".74" stroke-width="2.1" stroke-linecap="round"/>
  <path d="M42 67l16 2 11-1 14 3m22 2 34 5m-93 19 19 2 13-1m33 11 24 2m-64 20 14 3" fill="none" stroke="#5c4530" stroke-opacity=".8" stroke-width="1.8" stroke-linecap="round"/>
  <g fill="#d7c19e" stroke="#3e3b31" stroke-width="1.3">
-  <circle cx="95" cy="27" r="3"/><circle cx="92" cy="63" r="3"/><circle cx="95" cy="103" r="3"/><circle cx="93" cy="138" r="3"/>
+  <circle cx="88" cy="15" r="2"/><circle cx="132" cy="64" r="2.4"/><circle cx="40" cy="100" r="2.1"/><circle cx="92" cy="147" r="1.9"/>
  </g>
- <path d="M116 62l22 2m-15-1-4 5m11-4-3 3m-78 24 22 3m-11-1-4 5m18-4-4 5" fill="none" stroke="#e0ccaa" opacity=".63" stroke-width="1.6" stroke-linecap="round"/>
+ <!-- Exposed grain, split ends and a little lichen on the shaded edges. -->
+ <path d="M35 57l9-5 19 2m44 3 20 4 16-1m4 9 12 3m-30 8 9-3 8 1m-109-9 12 4 10-1 10 3m-43 24 9-6 8 1m7-5 18 2m39 4 8 4 14-1 9 4m-21 9 13-1 9 3m-52 13 1 13m-2 4 1 11m3-10-1 14m2-5 1 9" fill="none" stroke="#473627" stroke-width="1.25" opacity=".66" stroke-linecap="round"/>
+ <path d="M39 70l8 1m17 3 7 1m78-2 7-1m-16 5 4-1m-106 17 7 1m86 16 9 1m-52 56v3m9-17-1 13" fill="none" stroke="#cfac76" opacity=".59" stroke-width="1.05" stroke-linecap="round"/>
+ <path d="M30 56l8-4 8 2-7 3-6 1ZM141 75l8-2 3 1-7 5-6 1ZM25 101l7-2 2 3 6 1 2 3-8-1ZM134 114l6-2 9 1-5 4ZM84 165l4-2 2 4-4 5ZM97 175l2-7 5 2-1 6-4 2Z" fill="#627150" opacity=".84"/>
  <path d="M70 179l8-6 4 6 3-2 5 8-16 1Zm20 5 8-7 14 1 7 6-8 5Z" fill="#727953"/>
+ <!-- Lettering uses small vector strokes so it survives Godot’s SVG import. -->
+ <g transform="translate(67 23) rotate(-0.8) scale(0.99)" fill="none" stroke="#dec9a0" stroke-opacity=".88" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round">
+  <path transform="translate(0 0)" d="M4 1L3 0H1L0 1v4l1 1h3V3H2.5"/>
+  <path transform="translate(5.6 0)" d="M0 6V0h3l1 1v1L3 3H0m2 0 2 3"/>
+  <path transform="translate(11.2 0)" d="M4 0H0v6h4M0 3h3"/>
+  <path transform="translate(16.8 0)" d="M0 0l2 3 2-3M2 3v3"/>
+  <path transform="translate(22.4 0)" d="M0 0v6M4 0v6M0 3h4"/>
+  <path transform="translate(28 0)" d="M0 6L2 0 4 6M.9 3.5h2.2"/>
+  <path transform="translate(33.6 0)" d="M0 0l2 6 2-6"/>
+  <path transform="translate(39.2 0)" d="M4 0H0v6h4M0 3h3"/>
+  <path transform="translate(44.8 0)" d="M0 6V0l4 6V0"/>
+ </g>
+ <g transform="translate(73 59) rotate(5) scale(1.31)" fill="none" stroke="#dec9a0" stroke-opacity=".88" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round">
+  <path transform="translate(0 0)" d="M4 1L3 0H1L0 1v4l1 1h2l1-1"/>
+  <path transform="translate(5.6 0)" d="M0 0v6M4 0v6M0 3h4"/>
+  <path transform="translate(11.2 0)" d="M0 6L2 0 4 6M.9 3.5h2.2"/>
+  <path transform="translate(16.8 0)" d="M0 6V0h3l1 1v1L3 3H0"/>
+  <path transform="translate(22.4 0)" d="M4 0H0v6h4M0 3h3"/>
+  <path transform="translate(28 0)" d="M0 0v6h4"/>
+ </g>
+ <g transform="translate(58 94) rotate(6) scale(1.31)" fill="none" stroke="#dec9a0" stroke-opacity=".88" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round">
+  <path transform="translate(0 0)" d="M4 1L3 0H1L0 1v4l1 1h2l1-1"/>
+  <path transform="translate(5.6 0)" d="M1 0h2l1 1v4L3 6H1L0 5V1Z"/>
+  <path transform="translate(11.2 0)" d="M0 0h4M2 0v6"/>
+  <path transform="translate(16.8 0)" d="M0 0h4M2 0v6"/>
+  <path transform="translate(22.4 0)" d="M0 6L2 0 4 6M.9 3.5h2.2"/>
+  <path transform="translate(28 0)" d="M4 1L3 0H1L0 1v4l1 1h3V3H2.5"/>
+  <path transform="translate(33.6 0)" d="M4 0H0v6h4M0 3h3"/>
+ </g>
+ <g transform="translate(77 130) rotate(6) scale(1.02)" fill="none" stroke="#dec9a0" stroke-opacity=".88" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round">
+  <path transform="translate(0 0)" d="M0 0l.7 6L2 3l1.3 3L4 0"/>
+  <path transform="translate(5.6 0)" d="M1 0h2l1 1v4L3 6H1L0 5V1Z"/>
+  <path transform="translate(11.2 0)" d="M1 0h2l1 1v4L3 6H1L0 5V1Z"/>
+  <path transform="translate(16.8 0)" d="M0 0h2l2 2v2L2 6H0Z"/>
+  <path transform="translate(22.4 0)" d="M4 0H1L0 1v1l1 1h2l1 1v1L3 6H0"/>
+ </g>
 </svg>

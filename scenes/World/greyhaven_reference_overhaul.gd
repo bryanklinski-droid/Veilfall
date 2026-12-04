@@ -68,10 +68,10 @@ func _add_east_corruption() -> void:
 func _add_landmarks() -> void:
 	# The sign's foot sits on the verge, clear of the four-way road.
 	var sign_foot: Vector2 = get_parent().CROSSROADS
-	var signpost := _sprite(SIGN, sign_foot, .64, Color(0.98, 0.95, 0.86), -.025, 2)
+	var signpost := _sprite(SIGN, sign_foot, .55, Color(0.90, 0.88, 0.78), -.025, 2)
 	signpost.name = "CrossroadsSignArt"
 	signpost.offset.y = -84.0
-	_ellipse(sign_foot, Vector2(26, 9), Color(0.02, 0.026, 0.018, 0.36), 1)
+	_ellipse(sign_foot, Vector2(22, 8), Color(0.02, 0.026, 0.018, 0.36), 1)
 
 	_sprite(CHAPEL,Vector2(1715,480),.38,Color(0.72,0.72,0.70,0.96),0.01,58)
 	_ellipse(Vector2(1715,575),Vector2(82,22),Color(0.01,0.01,0.015,0.34),-1)

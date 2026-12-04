@@ -267,9 +267,11 @@ func _verify_crossroads_sign(world: Node, player: CharacterBody2D) -> void:
 	var box := world.get_node_or_null("HUD/CrossroadsDirections") as PanelContainer
 	if not _expect(box != null and box.visible, "Z opens the sign's directions box"):
 		return
-	for direction in ["North", "East", "South", "West"]:
-		var destination := box.get_node_or_null("Roads/%s/Destination" % direction) as Label
-		_expect(destination != null and not destination.text.is_empty(), "The sign gives a destination for %s" % direction)
+	var lines := ["North - Greyhaven", "East - Ruined Chapel", "South - Woodlands", "West - Roadside Cottage"]
+	for expected in lines:
+		var direction: String = expected.get_slice(" ", 0)
+		var destination := box.get_node_or_null("Roads/" + direction) as Label
+		_expect(destination != null and destination.text == expected, "The sign reads: " + expected)
 	var before := player.global_position
 	_send_key(KEY_RIGHT, true)
 	await _wait_for_physics()
