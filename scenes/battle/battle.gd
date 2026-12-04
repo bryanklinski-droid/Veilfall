@@ -10,6 +10,7 @@ const WORLD_SCENE := "res://scenes/World/WorldMap.tscn"
 const BATTLE_ORIGINS := [
 	"res://scenes/World/GreyhavenApproach.tscn",
 	"res://scenes/World/GoblinCaves.tscn",
+	"res://scenes/World/ShadowCrypt.tscn",
 ]
 
 func _ready() -> void:
@@ -39,6 +40,7 @@ func _ready() -> void:
 
 	var enemies: Array[CharacterData] = []
 	var pending: Dictionary = GameState.world_progress.get("pending_encounter", {})
+	battle_manager.standard_recovery = bool(pending.get("standard_recovery", false))
 	var enemy_path := str(pending.get("enemy_path", ""))
 	if enemy_path.begins_with("res://data/characters/") and enemy_path.ends_with(".tres") and ResourceLoader.exists(enemy_path):
 		var encounter_enemy := load(enemy_path) as CharacterData

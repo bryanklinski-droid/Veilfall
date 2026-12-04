@@ -5,6 +5,8 @@ extends EnemyData
 
 @export var phase_thresholds: Array[int] = [100, 50]  # HP thresholds for phase changes
 @export var phase_abilities: Array = []  # Per-phase skill arrays; Godot does not export nested typed arrays
+@export var telegraphed_skill: SkillData
+@export_range(1, 99) var telegraph_below_percent := 55
 @export var is_story_boss: bool = false  # Affects story progression
 @export var boss_rewards: Dictionary = {
 	"experience": 500,

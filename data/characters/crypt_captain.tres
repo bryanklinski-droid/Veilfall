@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="BossData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/characters/boss_data.gd" id="1"]
+[ext_resource type="Resource" path="res://data/skills/arcane_strike.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+character_id = "crypt_captain"
+display_name = "Crimson Captain"
+level = 3
+max_hp = 86
+hp = 86
+max_mp = 15
+mp = 15
+attack = 14
+defense = 6
+magic = 6
+speed = 6
+experience_reward = 220
+gold_reward = 120
+telegraphed_skill = ExtResource("2")
+telegraph_below_percent = 55
+is_story_boss = true

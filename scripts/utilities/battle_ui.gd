@@ -81,6 +81,8 @@ func update_battle_display() -> void:
 	lines.append("ENEMIES")
 	for unit in battle_manager.enemy_units:
 		var tag := " [DEFEATED]" if unit.is_defeated() else ""
+		if not unit.is_defeated() and unit.charged_skill != null and unit.marked_target != null:
+			tag = "  [CHARGING %s at %s. Defend!]" % [unit.charged_skill.skill_name, unit.marked_target.character_data.display_name]
 		lines.append("  %s    HP %d/%d%s" % [unit.character_data.display_name, maxi(0, unit.current_hp), unit.character_data.max_hp, tag])
 	status_label.text = "\n".join(PackedStringArray(lines))
 

@@ -9,6 +9,10 @@ const LEDGER := "goblin_caves_ledger_recovered"
 const CHAPTER_COMPLETE := "greyhaven_chapter_one_complete"
 const CHAPTER_POTIONS := "user://greyhaven_chapter_expected_potions.txt"
 const CRYPT := "res://scenes/World/ShadowCrypt.tscn"
+const CAPTAIN := "Gameplay/Encounter_shadow_crypt_captain"
+const CAPTAIN_CLEARED := "encounter_shadow_crypt_captain"
+const CAPTAIN_ENTRY := Vector2(720, 365)
+const ORDERS := "shadow_crypt_orders_read"
 const WEST_WARD := "shadow_crypt_west_ward"
 const EAST_WARD := "shadow_crypt_east_ward"
 const CRYPT_OPEN := "shadow_crypt_gate_open"
@@ -51,7 +55,7 @@ func _ready() -> void:
 		tree.quit(1)
 		return
 	var mode := OS.get_cmdline_user_args()
-	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "gatehouse", "reported", "forest", "trace", "forest_return", "cave_trail", "cave_fight", "cave_return", "ledger", "greyhaven_return", "chapter_complete", "crypt_trail", "crypt_west", "crypt_east", "crypt_open", "crypt_return", "approach_return", "back"]:
+	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "gatehouse", "reported", "forest", "trace", "forest_return", "cave_trail", "cave_fight", "cave_return", "ledger", "greyhaven_return", "chapter_complete", "crypt_trail", "crypt_west", "crypt_east", "crypt_open", "captain", "captain_orders", "crypt_return", "approach_return", "back"]:
 		tree.quit(1)
 		return
 	if mode[0] == "play" and SaveManager.has_save_file():
@@ -115,6 +119,10 @@ func _ready() -> void:
 		await _verify_crypt_east(title)
 	elif mode[0] == "crypt_open":
 		await _verify_crypt_open(title)
+	elif mode[0] == "captain":
+		await _verify_captain(title)
+	elif mode[0] == "captain_orders":
+		await _verify_captain_orders(title)
 	elif mode[0] == "crypt_return":
 		await _verify_crypt_return(title)
 	elif mode[0] == "approach_return":
@@ -882,6 +890,106 @@ func _verify_crypt_open(title: Node) -> void:
 	_expect(player.position == Vector2(720, 486), "The seal records its own approach checkpoint")
 	await _wait_for_physics()
 	_expect((crypt.get_node("Bounds/Seal") as CollisionShape2D).disabled, "The opened route stays unlocked after restart")
+	_expect(crypt.get_node_or_null("Gameplay/NorthSeal") == null, "The inactive seal does not intercept the boss interaction")
+	var captain := crypt.get_node_or_null(CAPTAIN)
+	if not _expect(captain != null and _has_no_overhead_text(captain), "The captain awaits beyond the seal without a floating prompt"):
+		return
+	player.position = CAPTAIN_ENTRY
+	await _wait_for_physics()
+	_tap_key(KEY_Z)
+	await get_tree().scene_changed
+	_expect(get_tree().current_scene.scene_file_path == BATTLE, "Z starts the boss battle")
+
+func _verify_captain(title: Node) -> void:
+	seed(1717)
+	(title.get("continue_button") as Button).pressed.emit()
+	await get_tree().scene_changed
+	var crypt := get_tree().current_scene
+	if not _expect(crypt.scene_file_path == CRYPT and not GameState.world_progress.has("pending_encounter"), "Continue after quitting the boss resumes in the chamber"):
+		return
+	var player := crypt.get_node("Gameplay/Player") as CharacterBody2D
+	_expect(player.position == CAPTAIN_ENTRY, "Continue restores the approach to the boss")
+	var gold: int = GameState.party_gold
+	var xp: int = GameState.party_experience
+	var corruption: int = GameState.corruption_level
+	await _wait_for_physics()
+	_tap_key(KEY_Z)
+	await get_tree().scene_changed
+	var battle := get_tree().current_scene
+	var manager := battle.get_node("BattleManager") as BattleManager
+	_expect(manager.standard_recovery, "The boss uses standard combat recovery")
+	for unit in manager.party_units:
+		unit.current_hp = 1
+		unit.grab_immunity_turns = 20
+	for i in range(6):
+		if manager.battle_over:
+			break
+		manager.execute_action("defend")
+	if not _expect(manager.battle_over, "The fight can resolve in defeat"):
+		return
+	await get_tree().scene_changed
+	crypt = get_tree().current_scene
+	if not _expect(crypt.scene_file_path == CRYPT and crypt.get_node_or_null(CAPTAIN) != null, "Defeat returns to the chamber and leaves the fight retryable"):
+		return
+	_expect(GameState.corruption_level == corruption and GameState.party_gold == gold, "Defeat neither changes corruption nor pays rewards")
+	_expect(GameState.world_progress.completed_events.count(CRYPT_OPEN) == 1, "Defeat leaves the wards and seal open")
+	seed(1717)
+	await _wait_for_physics()
+	_tap_key(KEY_Z)
+	await get_tree().scene_changed
+	battle = get_tree().current_scene
+	manager = battle.get_node("BattleManager") as BattleManager
+	var ui := battle.get_node("BattleUI") as BattleUI
+	var enemy := manager.enemy_units[0]
+	_expect(enemy.character_data.display_name == "Crimson Captain", "The actual captain resource is loaded")
+	var saw_warning := false
+	var defended := false
+	for i in range(26):
+		if manager.battle_over:
+			break
+		var unit := manager.current_unit
+		if unit == null or not unit.is_player:
+			break
+		if enemy.charged_skill != null:
+			saw_warning = "CHARGING" in ui.status_label.text
+			if unit.is_restrained:
+				manager.execute_action("struggle")
+			elif enemy.marked_target == unit:
+				defended = manager.execute_action("defend")
+			elif enemy.marked_target.is_restrained:
+				manager.execute_action("rescue", enemy.marked_target)
+			else:
+				manager.execute_action("defend")
+		elif unit.is_restrained:
+			manager.execute_action("struggle")
+		elif unit.current_hp < 25 and InventoryManager.has_item(POTION):
+			manager.execute_action("item", unit, null, POTION)
+		else:
+			manager.execute_action("attack", enemy)
+	_expect(saw_warning and defended and enemy.current_mp == 0, "The warning sticks through player turns and the marked hero can Defend before impact")
+	if not _expect(manager.battle_over, "Normal party actions resolve the boss fight"):
+		return
+	await get_tree().scene_changed
+	crypt = get_tree().current_scene
+	_expect(crypt.scene_file_path == CRYPT, "Victory returns to the crypt")
+	_expect(GameState.world_progress.completed_events.count(CAPTAIN_CLEARED) == 1, "Victory clears the captain")
+	_expect(GameState.party_gold == gold + 120 and GameState.party_experience == xp + 220, "The boss grants one set of rewards")
+
+func _verify_captain_orders(title: Node) -> void:
+	(title.get("continue_button") as Button).pressed.emit()
+	await get_tree().scene_changed
+	var crypt := get_tree().current_scene
+	if not _expect(crypt.scene_file_path == CRYPT, "Continue restores the crypt after the boss"):
+		return
+	_expect(crypt.get_node_or_null(CAPTAIN) == null, "The captain does not respawn")
+	_expect(crypt.get_node_or_null("Gameplay/CaptainOrders") != null, "Victory unlocks the captain's orders")
+	var player := crypt.get_node("Gameplay/Player") as CharacterBody2D
+	player.position = Vector2(720, 353)
+	await _wait_for_physics()
+	_tap_key(KEY_Z)
+	_tap_key(KEY_Z)
+	_expect(GameState.world_progress.completed_events.count(ORDERS) == 1, "The stronghold clue is read once")
+	_expect("stronghold" in (crypt.get_node("HUD/Objective") as Label).text, "The victory points toward the stronghold")
 	player.position = Vector2(720, 835)
 	await _wait_for_physics()
 	_tap_key(KEY_Z)
@@ -898,6 +1006,7 @@ func _verify_crypt_return(title: Node) -> void:
 		return
 	var player := forest.get_node("Gameplay/Player") as CharacterBody2D
 	_expect(player.position == Vector2(720, 462), "The west fork persists across restart")
+	_expect(GameState.world_progress.completed_events.count(ORDERS) == 1, "The evidence survives backtracking and restart")
 	player.position = Vector2(720, 774)
 	await _wait_for_physics()
 	_tap_key(KEY_Z)

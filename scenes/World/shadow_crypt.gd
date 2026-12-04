@@ -1,5 +1,10 @@
 extends Node2D
 
+const CAPTAIN := "shadow_crypt_captain"
+const CAPTAIN_CLEARED := "encounter_" + CAPTAIN
+const ORDERS := "shadow_crypt_orders_read"
+const ORDERS_CHECKPOINT := Vector2(720, 357)
+const ENCOUNTER := preload("res://scenes/World/battle_encounter.gd")
 const WAYPOINT := preload("res://scenes/World/greyhaven_waypoint.gd")
 const FOREST := "res://scenes/World/DarkForestTrail.tscn"
 const WEST := "shadow_crypt_west_ward"
@@ -15,14 +20,23 @@ func _ready() -> void:
 	GameState.world_progress.current_scene = scene_file_path
 	if "shadow_crypt" not in GameState.world_progress.visited_areas:
 		GameState.world_progress.visited_areas.append("shadow_crypt")
+	var pending: Variant = GameState.world_progress.get("pending_encounter")
+	if pending is Dictionary and pending.get("id") == CAPTAIN:
+		GameState.world_progress.erase("pending_encounter")
 	var saved: Variant = GameState.world_progress.get("return_position", [])
 	for point in [WEST_CHECKPOINT, EAST_CHECKPOINT, GATE_CHECKPOINT]:
 		if saved == [point.x, point.y]:
 			$Gameplay/Player.position = point
 			break
+	if OPEN in GameState.world_progress.completed_events and saved is Array and saved.size() == 2:
+		if (saved[0] is int or saved[0] is float) and (saved[1] is int or saved[1] is float):
+			var at := Vector2(float(saved[0]), float(saved[1]))
+			if Rect2(635, 247, 170, 187).has_point(at):
+				$Gameplay/Player.position = at
 	_add_point("WestWard", WEST, Vector2(478, 531))
 	_add_point("EastWard", EAST, Vector2(962, 531))
-	_add_point("NorthSeal", OPEN, Vector2(720, 422))
+	if OPEN not in GameState.world_progress.completed_events:
+		_add_point("NorthSeal", OPEN, Vector2(720, 422))
 	_add_point("BackToForest", "return", Vector2(720, 867))
 	_refresh()
 
@@ -43,6 +57,9 @@ func _inspect(key: String) -> void:
 		OPEN:
 			if WEST in events and EAST in events and OPEN not in events:
 				_mark(OPEN, GATE_CHECKPOINT)
+		ORDERS:
+			if CAPTAIN_CLEARED in events and ORDERS not in events:
+				_mark(ORDERS, ORDERS_CHECKPOINT)
 		"return":
 			if get_tree().change_scene_to_file(FOREST) == OK:
 				GameState.world_progress["return_position"] = [720.0, 462.0]
@@ -59,7 +76,26 @@ func _refresh() -> void:
 	$Gate.visible = OPEN not in events
 	$Bounds/Seal.set_deferred("disabled", OPEN in events)
 	if OPEN in events:
-		objective.text = "Seal lifted. The Crimson Captain's banner marks the chamber."
+		var seal := $Gameplay.get_node_or_null("NorthSeal")
+		if seal != null:
+			seal.remove_from_group("interactable")
+			seal.queue_free()
+	if ORDERS in events:
+		objective.text = "The orders name a stronghold. Return south with the evidence."
+	elif CAPTAIN_CLEARED in events:
+		if not $Gameplay.has_node("CaptainOrders"):
+			_add_point("CaptainOrders", ORDERS, Vector2(720, 305))
+		objective.text = "Captain defeated. Press Z at the banner to read his orders."
+	elif OPEN in events:
+		if not $Gameplay.has_node("Encounter_" + CAPTAIN):
+			var captain := ENCOUNTER.new()
+			captain.name = "Encounter_" + CAPTAIN
+			captain.encounter_id = CAPTAIN
+			captain.enemy_path = "res://data/characters/crypt_captain.tres"
+			captain.standard_recovery = true
+			captain.position = Vector2(772, 328)
+			$Gameplay.add_child(captain)
+		objective.text = "Seal lifted. Press Z near the Crimson Captain to challenge him."
 	elif WEST in events and EAST in events:
 		objective.text = "Both wards are quiet. Press Z at the north seal."
 	elif WEST in events:

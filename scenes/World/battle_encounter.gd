@@ -4,6 +4,7 @@ extends Area2D
 # existing world_progress dictionary; no new autoload is required.
 @export var encounter_id := ""
 @export var encounter_name := "Hostile presence"
+@export var standard_recovery := false
 @export var enemy_path := "res://data/characters/goblin.tres"
 
 func _ready() -> void:
@@ -47,5 +48,6 @@ func interact() -> void:
 		"id": encounter_id,
 		"enemy_path": enemy_path,
 		"return_scene": origin,
+		"standard_recovery": standard_recovery,
 	}
 	SaveManager.save_game()
