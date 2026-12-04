@@ -3,6 +3,9 @@ extends Node2D
 const GREYHAVEN_LANDMARK := preload("res://scenes/World/greyhaven_landmark.gd")
 const GREYHAVEN_REFERENCE_OVERHAUL := preload("res://scenes/World/greyhaven_reference_overhaul.gd")
 const BATTLE_ENCOUNTER := preload("res://scenes/World/battle_encounter.gd")
+const ELARA_RECRUIT := preload("res://scenes/World/greyhaven_elara.gd")
+
+var objective_label: Label
 
 func _ready() -> void:
 	GameState.world_progress.current_scene = "res://scenes/World/WorldMap.tscn"
@@ -13,6 +16,7 @@ func _ready() -> void:
 	_add_cottage_world_collision()
 	_restore_player_position()
 	_add_encounters()
+	_add_elara()
 	_update_objective()
 	SaveManager.save_game()
 
@@ -142,6 +146,19 @@ func _add_encounters() -> void:
 		marker.position = info["position"]
 		gameplay.add_child(marker)
 
+func _add_elara() -> void:
+	if GameState.party.has("Elara"):
+		return
+	var gameplay := get_node_or_null("Gameplay")
+	if gameplay == null:
+		return
+	var recruit := ELARA_RECRUIT.new()
+	recruit.name = "ElaraRecruit"
+	# Stand just south of Greyhaven's notice board.
+	recruit.position = Vector2(1260, 710)
+	recruit.recruited.connect(_update_objective)
+	gameplay.add_child(recruit)
+
 func _update_objective() -> void:
 	var hud := get_node_or_null("HUD")
 	if hud == null:
@@ -150,9 +167,15 @@ func _update_objective() -> void:
 	for encounter_id in ["road_goblin", "forest_wolf", "ruin_bandit"]:
 		if GameState.world_progress.completed_events.has("encounter_" + encounter_id):
 			cleared += 1
-	var objective := Label.new()
-	objective.position = Vector2(39, 124)
-	objective.add_theme_font_size_override("font_size", 16)
-	objective.add_theme_color_override("font_color", Color(0.95, 0.85, 0.65))
-	objective.text = "Greyhaven patrols: %d/3 cleared" % cleared if cleared < 3 else "Greyhaven patrols cleared! Return to the road."
-	hud.add_child(objective)
+	if objective_label == null:
+		objective_label = Label.new()
+		objective_label.position = Vector2(39, 124)
+		objective_label.add_theme_font_size_override("font_size", 16)
+		objective_label.add_theme_color_override("font_color", Color(0.95, 0.85, 0.65))
+		hud.add_child(objective_label)
+	if not GameState.party.has("Elara"):
+		objective_label.text = "Find Elara at the notice board, northeast of the crossroads."
+	elif cleared < 3:
+		objective_label.text = "Elara joined the party. Greyhaven patrols: %d/3 cleared." % cleared
+	else:
+		objective_label.text = "Greyhaven patrols cleared! Return to the road."

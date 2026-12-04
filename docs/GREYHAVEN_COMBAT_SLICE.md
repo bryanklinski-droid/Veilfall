@@ -5,7 +5,7 @@ Branch: dev/veilfall-playable (based on art-overhaul). The core defeat, retry, v
 ## Current player loop
 
 1. New Game launches Greyhaven. Move with arrows, Z to interact, X for world status.
-2. Take the roadside chest (3 small potions). Approach red markers on the east road:
+2. Follow the opening objective to the notice board and press Z beside Elara's teal marker to recruit her. You can still explore or fight solo. Take the roadside chest (3 small potions), then approach red markers on the east road:
    - Goblin Scout (1180, 945)
    - Forest Wolf (1345, 1090)
    - Bandit Guard (1510, 770)
@@ -17,7 +17,7 @@ Branch: dev/veilfall-playable (based on art-overhaul). The core defeat, retry, v
 ## Tests to run in Godot 4.7
 
 - Import on art-overhaul and resolve ANY parse/resource warnings before playing.
-- Run the end-to-end smoke test on Linux: `sh tests/manual/run_greyhaven_flow.sh`. It uses a temporary save profile and separate Godot processes to verify New Game, one-time chest loot, Goblin Scout defeat and retry, victory, XP/gold, and Continue preserving the cleared encounter. It injects key events to verify all four movement directions, X menu toggling, and Z chest interaction with range and menu gating. Title buttons and battle actions are invoked directly.
+- Run the end-to-end smoke test on Linux: `sh tests/manual/run_greyhaven_flow.sh`. It uses a temporary save profile and separate Godot processes to verify New Game, one-time chest loot, Goblin Scout defeat and retry, victory, XP/gold, and Continue preserving the cleared encounter and Elara's recruitment. It injects key events to verify all four movement directions, X menu toggling, and Z chest interaction with range and menu gating. Title buttons and battle actions are invoked directly.
 - Run: godot --headless --path . --scene res://tests/manual/greyhaven_battle_smoke_test.tscn
 - Run existing shop test: godot --headless --path . --scene res://tests/manual/shop_sell_smoke_test.tscn
 - New Game → loot roadside chest → fight Goblin Scout → win → verify XP/gold and marker gone.
@@ -32,4 +32,4 @@ Branch: dev/veilfall-playable (based on art-overhaul). The core defeat, retry, v
 
 ## Explicit limits / remaining gates
 
-This is a first battle/overworld integration, not a completed 15–30-minute vertical slice. It currently has three single-enemy markers and lacks an NPC-directed quest, dialogue/companion onboarding, full capture outcomes, enemy-specific grab AI, encounter art, battle animations, and polished encounter pacing. Grab is a reversible in-battle restraint state, not a full story capture. The old README/test report cannot substitute for running the game. The headless smoke tests are not a replacement for an interactive movement, collision, and UI playtest.
+This is a first battle/overworld integration, not a completed 15–30-minute vertical slice. It currently has three single-enemy markers and has a simple Elara recruitment objective, but still lacks a fuller quest and dialogue onboarding, dedicated Elara overworld art, full capture outcomes, enemy-specific grab AI, encounter art, battle animations, and polished encounter pacing. Grab is a reversible in-battle restraint state, not a full story capture. The old README/test report cannot substitute for running the game. The headless smoke tests are not a replacement for an interactive movement, collision, and UI playtest.

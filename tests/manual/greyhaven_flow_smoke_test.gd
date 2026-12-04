@@ -1,7 +1,7 @@
 extends Node
 
 # Use run_greyhaven_flow.sh to create a throwaway save profile and exercise
-# New Game, defeat, retry, victory, and Continue in two processes.
+# New Game, defeat, retry, victory, recruitment, and Continue in isolated processes.
 const TITLE := "res://scenes/title/TitleScreen.tscn"
 const WORLD := "res://scenes/World/WorldMap.tscn"
 const BATTLE := "res://scenes/battle/Battle.tscn"
@@ -10,6 +10,8 @@ const GOBLIN := "Gameplay/Encounter_road_goblin"
 const POTION := "small_potion"
 const CHEST_ID := "worldmap_potions_1"
 const MARKER_ID := "encounter_road_goblin"
+const ELARA := "Gameplay/ElaraRecruit"
+const EXPECTED_POTIONS := "user://greyhaven_flow_expected_potions.txt"
 
 var failures := 0
 
@@ -21,7 +23,7 @@ func _ready() -> void:
 		tree.quit(1)
 		return
 	var mode := OS.get_cmdline_user_args()
-	if mode.size() != 1 or mode[0] not in ["play", "continue"]:
+	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited"]:
 		tree.quit(1)
 		return
 	if mode[0] == "play" and SaveManager.has_save_file():
@@ -41,8 +43,10 @@ func _ready() -> void:
 	_expect(title.scene_file_path == TITLE, "Title scene loaded")
 	if mode[0] == "play":
 		await _play(title)
-	else:
+	elif mode[0] == "continue":
 		await _continue_game(title)
+	else:
+		await _verify_recruited_save(title)
 	print("Greyhaven flow (%s): %d failures" % [mode[0], failures])
 	tree.quit(0 if failures == 0 else 1)
 
@@ -54,6 +58,7 @@ func _play(title: Node) -> void:
 	await get_tree().scene_changed
 	var world := get_tree().current_scene
 	_expect(world.scene_file_path == WORLD, "New Game enters Greyhaven")
+	_expect(GameState.party.size() == 1 and GameState.party[0] == "Aria", "New Game starts with Aria alone")
 	var player := world.get_node_or_null("Gameplay/Player") as CharacterBody2D
 	var chest := world.get_node_or_null(CHEST) as Area2D
 	var marker := world.get_node_or_null(GOBLIN)
@@ -106,6 +111,12 @@ func _play(title: Node) -> void:
 	_expect(returned.get_node_or_null(GOBLIN) == null, "Victory clears the Goblin Scout marker")
 	_expect(GameState.party_gold > old_gold and GameState.party_experience > old_xp, "Victory grants gold and XP")
 	_expect(SaveManager.has_save_file(), "The game wrote a save")
+	# The goblin may drop an extra potion. Record the live count instead of
+	# assuming that the saved inventory still matches the chest payout.
+	var snapshot := FileAccess.open(EXPECTED_POTIONS, FileAccess.WRITE)
+	if _expect(snapshot != null, "The smoke test can record the final potion count"):
+		snapshot.store_string(str(InventoryManager.get_item_count(POTION)))
+		snapshot.close()
 
 func _verify_controls(player: CharacterBody2D, chest: Area2D) -> void:
 	await _verify_arrow(player, KEY_RIGHT, Vector2.RIGHT, "Right arrow moves Aria east")
@@ -165,9 +176,40 @@ func _continue_game(title: Node) -> void:
 	var world := get_tree().current_scene
 	_expect(world.scene_file_path == WORLD, "Continue returns to Greyhaven")
 	_expect(GameState.is_chest_open(CHEST_ID), "Continue restores the opened chest")
-	_expect(InventoryManager.get_item_count(POTION) == 3, "Continue restores inventory")
+	var expected_potions := FileAccess.get_file_as_string(EXPECTED_POTIONS)
+	_expect(expected_potions.is_valid_int() and InventoryManager.get_item_count(POTION) == int(expected_potions), "Continue restores the exact potion count after possible loot")
 	_expect(GameState.world_progress.completed_events.has(MARKER_ID) and world.get_node_or_null(GOBLIN) == null, "Continue preserves the cleared encounter")
 	_expect(not GameState.world_progress.has("pending_encounter"), "Continue has no stale active encounter")
+	var player := world.get_node_or_null("Gameplay/Player") as CharacterBody2D
+	var recruit := world.get_node_or_null(ELARA) as Area2D
+	if not _expect(player != null and recruit != null, "Elara is available to recruit near the notice board"):
+		return
+	player.global_position = recruit.global_position
+	await _wait_for_physics()
+	_tap_key(KEY_Z)
+	_expect(GameState.party.count("Elara") == 1 and GameState.companions["Elara"]["recruited"], "Z recruits Elara")
+	await get_tree().process_frame
+	_tap_key(KEY_Z)
+	_expect(world.get_node_or_null(ELARA) == null and GameState.party.count("Elara") == 1, "Recruitment cannot be repeated")
+
+func _verify_recruited_save(title: Node) -> void:
+	var continue_button := title.get("continue_button") as Button
+	if not _expect(not continue_button.disabled, "The recruited party has a save"):
+		return
+	continue_button.pressed.emit()
+	await get_tree().scene_changed
+	var world := get_tree().current_scene
+	_expect(GameState.party.count("Elara") == 1 and GameState.companions["Elara"]["recruited"], "Continue restores Elara to the party")
+	_expect(world.get_node_or_null(ELARA) == null, "The recruit marker stays gone after restart")
+	var wolf := world.get_node_or_null("Gameplay/Encounter_forest_wolf")
+	if not _expect(wolf != null, "Forest Wolf is available to test the new party"):
+		return
+	wolf.call("interact")
+	await get_tree().scene_changed
+	var manager := get_tree().current_scene.get_node_or_null("BattleManager") as BattleManager
+	if not _expect(manager != null and manager.party_units.size() == 2, "Both party members enter the next battle"):
+		return
+	_expect(manager.party_units[1].character_data.display_name == "Elara", "Elara is the second playable party member")
 
 func _expect(condition: bool, message: String) -> bool:
 	if condition:
