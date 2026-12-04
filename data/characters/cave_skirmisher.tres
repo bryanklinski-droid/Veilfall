@@ -14,5 +14,5 @@ attack = 8
 defense = 2
 magic = 1
 speed = 5
-experience_reward = 38
-gold_reward = 14
+experience_reward = 14
+gold_reward = 6

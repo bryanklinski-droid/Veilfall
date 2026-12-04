@@ -19,7 +19,8 @@ const CRYPT_OPEN := "shadow_crypt_gate_open"
 const CELL := "res://scenes/World/DungeonHoldingCell.tscn"
 const TAVERN := "res://scenes/World/GreyhavenTavern.tscn"
 const CAVES := "res://scenes/World/GoblinCaves.tscn"
-const CAVE_GUARD := "Gameplay/Encounter_goblin_caves_guard"
+const CAVE_GUARD := "Gameplay/Encounter_goblin_caves_elite_03"
+const CAVE_LOOT := "goblin_caves_vault_loot"
 const CAVE_CLEARED := "encounter_goblin_caves_guard"
 const FOREST := "res://scenes/World/DarkForestTrail.tscn"
 const TRACE := "dark_forest_trace_found"
@@ -57,7 +58,7 @@ func _ready() -> void:
 		tree.quit(1)
 		return
 	var mode := OS.get_cmdline_user_args()
-	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "gatehouse", "tavern", "after_tavern", "briefing", "reported", "forest", "trace", "forest_return", "cave_trail", "cave_fight", "cave_cell", "cave_return", "ledger", "greyhaven_return", "chapter_complete", "crypt_trail", "crypt_west", "crypt_east", "crypt_open", "captain", "captain_orders", "crypt_return", "approach_return", "back", "bond_reload"]:
+	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "gatehouse", "tavern", "after_tavern", "briefing", "reported", "forest", "trace", "forest_return", "cave_trail", "cave_fight", "cave_cell", "cave_return", "ledger", "greyhaven_return", "chapter_complete", "crypt_trail", "crypt_west", "crypt_east", "crypt_open", "captain", "captain_orders", "crypt_return", "approach_return", "back", "bond_reload", "cave_legacy"]:
 		tree.quit(1)
 		return
 	if mode[0] == "play" and SaveManager.has_save_file():
@@ -67,7 +68,7 @@ func _ready() -> void:
 
 	# Keep the runner alive while the game replaces its current scene.
 	reparent(tree.root)
-	tree.create_timer(18.0).timeout.connect(func() -> void:
+	tree.create_timer(100.0 if mode[0] == "cave_cell" else 18.0).timeout.connect(func() -> void:
 		push_error("Greyhaven flow timed out waiting for a scene.")
 		tree.quit(1)
 	)
@@ -139,6 +140,8 @@ func _ready() -> void:
 		await _verify_approach_return(title)
 	elif mode[0] == "back":
 		await _verify_back_save(title)
+	elif mode[0] == "cave_legacy":
+		await _verify_cave_legacy()
 	else:
 		await _verify_bond_reload(title)
 	print("Greyhaven flow (%s): %d failures" % [mode[0], failures])
@@ -743,7 +746,7 @@ func _verify_cave_trail(title: Node) -> void:
 	await get_tree().scene_changed
 	var caves := get_tree().current_scene
 	_expect(caves.scene_file_path == CAVES, "Z at the marked fork enters Goblin Caves")
-	_expect((caves.get_node("Gameplay/Player") as Node2D).position == Vector2(720, 742), "The party starts at the cave entrance")
+	_expect((caves.get_node("Gameplay/Player") as Node2D).position == Vector2(720, 1096), "The party starts at the cave entrance")
 
 func _verify_cave_fight(title: Node) -> void:
 	(title.get("continue_button") as Button).pressed.emit()
@@ -760,13 +763,25 @@ func _verify_cave_fight(title: Node) -> void:
 	_tap_key(KEY_Z)
 	await get_tree().process_frame
 	_expect(caves.get_node_or_null("DungeonTutorial") == null and not bool(player.get("world_text_open")), "Dismissal releases movement and stays acknowledged")
-	player.position = Vector2(720, 731)
+	var patrols := caves.get_node("Gameplay").get_children().filter(func(node: Node): return node is Area2D and str(node.name).begins_with("Encounter_"))
+	_expect(patrols.size() == 24, "The cave starts with 24 separate patrol encounters")
+	var lookup := caves.get_node("Gameplay/Encounter_goblin_caves_lookout_02") as Area2D
+	var before := lookup.position
+	await get_tree().create_timer(0.25).timeout
+	_expect(lookup.position.distance_to(before) > 1.0, "Visible goblins actually patrol after the tutorial")
+	for patrol: Area2D in patrols:
+		var size: int = patrol.enemy_paths.size()
+		_expect(size >= 1 and size <= 2 and patrol.get_child_count() == size + 1 and _has_no_overhead_text(patrol), "Each patrol has one or two actual sprites and no floating prompt")
+	_expect(not player.test_move(Transform2D(0.0, Vector2(720, 714)), Vector2(0, -120)), "The basic patrols do not gate the route north")
+	_expect(player.test_move(Transform2D(0.0, Vector2(720, 475)), Vector2(0, -100)), "The elite gate physically protects the vault")
+	_expect(player.test_move(Transform2D(0.0, Vector2(1035, 475)), Vector2(0, -100)), "The vault cannot be bypassed along the outer wall")
+	_expect(caves.get_node_or_null("Gameplay/VaultLoot") == null, "Loot is not interactable through the locked vault")
+	player.position = lookup.position + Vector2(0, 39)
 	await _wait_for_physics()
-	_expect(player.test_move(Transform2D(0.0, Vector2(720, 728)), Vector2(0, -100)), "The entrance gate physically prevents skipping the first pack")
 	_tap_key(KEY_Z)
 	await get_tree().scene_changed
 	var manager := get_tree().current_scene.get_node("BattleManager") as BattleManager
-	_expect(manager.enemy_units.size() == 3, "Three weak lookouts defend the entrance")
+	_expect(manager.enemy_units.size() == 2, "A paired entrance patrol starts a two-goblin battle")
 	for unit in manager.party_units:
 		unit.current_hp = 1
 		unit.grab_immunity_turns = 20
@@ -790,35 +805,42 @@ func _verify_cave_cell(title: Node) -> void:
 		return
 	_expect(caves.get_node_or_null("DungeonTutorial") == null, "The dungeon tutorial does not repeat on escape")
 	var last_strength := 0
-	var positions := [Vector2(720, 731), Vector2(720, 634), Vector2(720, 522)]
-	var counts := [3, 2, 2]
-	var events := ["encounter_goblin_caves_lookouts", "encounter_goblin_caves_patrol", CAVE_CLEARED]
 	var gold: int = GameState.party_gold
 	var xp: int = GameState.party_experience
-	for index in range(3):
-		var player := caves.get_node("Gameplay/Player") as CharacterBody2D
-		player.position = positions[index]
-		await _wait_for_physics()
-		_tap_key(KEY_Z)
-		await get_tree().scene_changed
-		var battle := get_tree().current_scene
-		if not _expect(battle.scene_file_path == BATTLE, "The next goblin group starts real combat"):
-			return
-		var manager := battle.get_node("BattleManager") as BattleManager
-		_expect(manager.enemy_units.size() == counts[index], "The goblin group has the expected defenders")
-		var strength := 0
-		for enemy in manager.enemy_units:
-			strength = maxi(strength, enemy.character_data.max_hp)
-		_expect(strength > last_strength, "Individual goblins get tougher deeper in the cave")
-		last_strength = strength
-		_fight_normally(manager)
-		if not _expect(manager.battle_over, "The party can beat the goblins with normal actions"):
-			return
-		await get_tree().scene_changed
-		caves = get_tree().current_scene
-		if not _expect(caves.scene_file_path == CAVES and events[index] in GameState.world_progress.completed_events, "Victory permanently opens the next cave section"):
-			return
-	_expect(GameState.party_gold > gold and GameState.party_experience > xp, "Cave battles grant gold and experience")
+	var tier_sizes := [7, 7, 7, 3]
+	var first_exit := (caves.get_node("Gameplay/Player") as Node2D).position
+	_expect(first_exit.x > 450 and first_exit.x < 560 and first_exit.y > 1035, "Escape returns to the actual lost patrol location")
+	for tier in range(tier_sizes.size()):
+		for index: int in range(tier_sizes[tier]):
+			var id: String = caves.patrol_id(tier, index)
+			var patrol := caves.get_node("Gameplay/Encounter_" + id) as Area2D
+			var player := caves.get_node("Gameplay/Player") as CharacterBody2D
+			var count: int = patrol.enemy_paths.size()
+			player.position = patrol.position + Vector2(0, 12)
+			await _wait_for_physics()
+			_tap_key(KEY_Z)
+			await get_tree().scene_changed
+			var battle := get_tree().current_scene
+			if not _expect(battle.scene_file_path == BATTLE and GameState.world_progress.pending_encounter.id == id, "Z initiates the selected patrol: " + id):
+				return
+			var manager := battle.get_node("BattleManager") as BattleManager
+			_expect(manager.enemy_units.size() == count, "The fight matches the overworld formation")
+			if index == 0:
+				var strength := manager.enemy_units[0].character_data.max_hp
+				_expect(strength > last_strength, "Goblins get tougher at the next cave depth")
+				last_strength = strength
+			_fight_normally(manager)
+			if not _expect(manager.battle_over, "The party can beat " + id + " with normal actions"):
+				return
+			await get_tree().scene_changed
+			caves = get_tree().current_scene
+			if not _expect(caves.scene_file_path == CAVES and ("encounter_" + id) in GameState.world_progress.completed_events, "Victory permanently clears only " + id):
+				return
+			_expect(caves.get_node_or_null("Gameplay/Encounter_" + id) == null, "The cleared patrol is gone on return")
+			if tier == 3 and index < 2:
+				_expect(caves.get_node_or_null("Gameplay/VaultLoot") == null, "The vault stays locked until all three elites fall")
+	_expect(GameState.party_gold > gold and GameState.party_experience > xp, "Cave victories grant gold and experience")
+	_expect(CAVE_CLEARED in GameState.world_progress.completed_events, "Beating the third elite permanently unlocks the vault")
 
 func _escape_cell(cell: Node) -> void:
 	var player := cell.get_node("Gameplay/Player") as CharacterBody2D
@@ -856,14 +878,22 @@ func _verify_cave_return(title: Node) -> void:
 	if not _expect(caves.scene_file_path == CAVES, "Continue keeps the party in Goblin Caves after victory"):
 		return
 	var player := caves.get_node("Gameplay/Player") as CharacterBody2D
-	_expect(player.position == Vector2(720, 522), "Continue restores the cave battle location")
+	_expect(player.position.x > 824 and player.position.x < 874 and player.position.y >= 475 and player.position.y <= 510, "Continue restores the final elite battle location")
 	_expect(caves.get_node_or_null(CAVE_GUARD) == null, "The guard does not respawn after restart")
 	var cache := caves.get_node_or_null("Gameplay/LedgerCache")
 	if not _expect(cache != null and _has_no_overhead_text(cache), "Victory unlocks the cave ledger without a floating prompt"):
 		return
-	_tap_key(KEY_Z)
 	_expect(not LEDGER in GameState.world_progress.completed_events, "The ledger is not automatically collected")
-	player.position = Vector2(720, 432)
+	var chest := caves.get_node_or_null("Gameplay/VaultLoot") as Area2D
+	if not _expect(chest != null and _has_no_overhead_text(chest), "The three elites guard a real loot chest with no floating prompt"):
+		return
+	var before := InventoryManager.get_item_count("large_potion")
+	player.position = Vector2(649, 389)
+	await _wait_for_physics()
+	_tap_key(KEY_Z)
+	_tap_key(KEY_Z)
+	_expect(InventoryManager.get_item_count("large_potion") == before + 2, "Taking the vault loot grants two Large Potions only once")
+	player.position = Vector2(765, 390)
 	await _wait_for_physics()
 	_tap_key(KEY_Z)
 	_tap_key(KEY_Z)
@@ -877,10 +907,11 @@ func _verify_ledger_save(title: Node) -> void:
 	if not _expect(caves.scene_file_path == CAVES, "Continue keeps the party in Goblin Caves after taking the ledger"):
 		return
 	var player := caves.get_node("Gameplay/Player") as CharacterBody2D
-	_expect(player.position == Vector2(720, 438), "The ledger records its own safe checkpoint")
+	_expect(player.position == Vector2(720, 387), "The ledger records its own safe checkpoint")
 	_expect(GameState.world_progress.completed_events.count(LEDGER) == 1, "Continue keeps the cave evidence")
+	_expect(GameState.is_chest_open(CAVE_LOOT) and InventoryManager.get_item_count("large_potion") == 2, "Continue persists vault loot and an opened chest")
 	_expect(not CHAPTER_COMPLETE in GameState.world_progress.completed_events, "Collecting the evidence alone does not finish the chapter")
-	player.position = Vector2(720, 774)
+	player.position = Vector2(720, 1145)
 	await _wait_for_physics()
 	_tap_key(KEY_Z)
 	await get_tree().scene_changed
@@ -1159,9 +1190,9 @@ func _verify_back_save(title: Node) -> void:
 	_expect(GameState.world_progress.opened_chests.has(CHEST_ID), "Loot history survives both map transitions")
 	_expect(GameState.world_progress.completed_events.count(REPORT_EVENT) == 1, "The watch report persists when returning to the prologue")
 	_expect(GameState.world_progress.completed_events.count(TRACE_REPORTED) == 1, "The forest investigation stays completed after returning to the prologue")
-	# Elara was in three cave victories and the captain victory.
-	_expect(BondManager.get_bond_points("Elara") == 20, "Elara's four battle victories retain all earned bond points")
-	BondManager.increase_bond("Elara", 185)
+	# Elara was in 24 cave victories and the captain victory.
+	_expect(BondManager.get_bond_points("Elara") == 125, "Elara's 25 battle victories retain all earned bond points")
+	BondManager.increase_bond("Elara", 80)
 	_expect(BondManager.get_bond_points("Elara") == 205, "New bond gain starts at the persisted total")
 	_expect(BondManager.get_bond_stat_bonus("Elara", "attack") == 2, "Level 1 grants the existing attack bonus")
 	SaveManager.save_game()
@@ -1196,3 +1227,20 @@ func _expect(condition: bool, message: String) -> bool:
 		failures += 1
 		push_error("FAIL: " + message)
 	return condition
+
+
+func _verify_cave_legacy() -> void:
+	var tree := get_tree()
+	GameState.world_progress.completed_events = ["dungeon_tutorial_seen", CAVE_CLEARED, LEDGER]
+	GameState.world_progress["return_position"] = [720.0, 438.0]
+	tree.change_scene_to_file(CAVES)
+	await tree.scene_changed
+	var cave := tree.current_scene
+	_expect(cave.get_node_or_null("Gameplay/VaultLoot") != null and cave.get_node_or_null(CAVE_GUARD) == null, "Old cave victories remain complete and can access the loot")
+	_expect(LEDGER in GameState.world_progress.completed_events, "Migration does not award or reset the old ledger")
+	GameState.world_progress.completed_events = ["dungeon_tutorial_seen", "encounter_goblin_caves_elite_01", "encounter_goblin_caves_elite_02", "encounter_goblin_caves_elite_03"]
+	tree.change_scene_to_file(CAVES)
+	await tree.scene_changed
+	cave = tree.current_scene
+	_expect(cave.get_node_or_null("Gameplay/VaultLoot") != null, "The three elites unlock loot without requiring any basic encounters")
+	_expect(cave.get_node_or_null("Gameplay/Encounter_goblin_caves_lookout_01") != null and cave.get_node_or_null("Gameplay/Encounter_goblin_caves_guard_07") != null, "Optional uncleared basic patrols remain after the vault opens")

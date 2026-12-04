@@ -27,6 +27,9 @@ func _ready() -> void:
 	shape.shape = circle
 	add_child(shape)
 
+	_add_visual()
+
+func _add_visual() -> void:
 	var marker := Polygon2D.new()
 	marker.polygon = PackedVector2Array([Vector2(0, -20), Vector2(17, -4), Vector2(11, 15), Vector2(-11, 15), Vector2(-17, -4)])
 	marker.color = Color(0.69, 0.22, 0.37, 0.85)

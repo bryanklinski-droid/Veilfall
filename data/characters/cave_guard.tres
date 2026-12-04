@@ -5,16 +5,17 @@
 
 [resource]
 script = ExtResource("1_v2rt5")
-experience_reward = 120
-gold_reward = 55
+experience_reward = 21
+gold_reward = 9
 loot_table = Array[String](["small_potion"])
-loot_chances = Array[float]([0.3])
-display_name = "Cave Guard"
-max_hp = 48
-hp = 48
+loot_chances = Array[float]([0.15])
+character_id = "cave_guard"
+display_name = "Goblin Guard"
+max_hp = 29
+hp = 29
 max_mp = 5
 mp = 5
-attack = 13
-defense = 4
+attack = 10
+defense = 3
 magic = 2
 speed = 6

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/characters/enemy_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+character_id = "cave_elite"
+display_name = "Elite Goblin Sentry"
+max_hp = 44
+hp = 44
+max_mp = 0
+mp = 0
+attack = 12
+defense = 4
+magic = 2
+speed = 7
+experience_reward = 36
+gold_reward = 17

@@ -67,7 +67,7 @@ func _update_objective() -> void:
 	elif LEDGER in GameState.world_progress.completed_events:
 		objective.text = "Return south and bring the ledger to Captain Blake."
 	elif CAVES_CLEARED in GameState.world_progress.completed_events:
-		objective.text = "Cave guard defeated. Search the violet stone in the caves."
+		objective.text = "Vault open. Search the violet stone in the caves."
 	elif TRACE_REPORTED in GameState.world_progress.completed_events:
 		objective.text = "Find the Goblin Caves. Press Z at the lantern on the east edge."
 	elif TRACE in GameState.world_progress.completed_events:

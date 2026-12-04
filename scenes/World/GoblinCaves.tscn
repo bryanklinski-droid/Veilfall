@@ -1,4 +1,4 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://scenes/World/goblin_caves.gd" id="1_approach"]
 [ext_resource type="PackedScene" path="res://scenes/World/player.tscn" id="2_player"]
@@ -10,12 +10,19 @@
 
 [sub_resource type="ShaderMaterial" id="road"]
 shader = ExtResource("5_grit")
+shader_parameter/dirt_a = Color(0.19, 0.152, 0.159, 1)
+shader_parameter/dirt_b = Color(0.29, 0.226, 0.208, 1)
+shader_parameter/stone = Color(0.145, 0.125, 0.14, 1)
+shader_parameter/cave_ground = true
 
-[sub_resource type="RectangleShape2D" id="gate"]
-size = Vector2(222, 30)
+[sub_resource type="RectangleShape2D" id="end_wall"]
+size = Vector2(880, 30)
 
-[sub_resource type="RectangleShape2D" id="checkpoint_gate"]
-size = Vector2(230, 24)
+[sub_resource type="RectangleShape2D" id="vault_gate"]
+size = Vector2(226, 24)
+
+[sub_resource type="RectangleShape2D" id="vault_wall"]
+size = Vector2(333, 28)
 
 [node name="GoblinCaves" type="Node2D"]
 script = ExtResource("1_approach")
@@ -26,32 +33,76 @@ color = Color(0.12,0.10,0.13,1)
 
 [node name="Road" type="Polygon2D" parent="."]
 material = SubResource("road")
-polygon = PackedVector2Array(618,320,822,320,804,510,817,900,623,900,636,555)
+polygon = PackedVector2Array(322,336,493,329,639,345,849,332,1080,340,1156,367,1144,486,1160,678,1129,813,1150,935,1139,1093,1154,1190,1118,1230,865,1238,705,1226,495,1237,333,1225,299,1186,316,1040,294,931,307,806,286,725,300,536)
+
+[node name="WestRidge" type="Polygon2D" parent="."]
+polygon = PackedVector2Array(311,492,356,486,362,511,337,546,338,614,359,638,346,682,322,701,313,758,349,793,342,847,308,891,305,831,317,807,293,727,310,663,301,606)
+color = Color(0.12,0.103,0.126,1)
+
+[node name="EastRidge" type="Polygon2D" parent="."]
+polygon = PackedVector2Array(1148,486,1118,496,1103,540,1116,589,1100,631,1115,697,1094,740,1104,781,1129,819,1140,775,1159,688,1146,620)
+color = Color(0.12,0.103,0.126,1)
+
+[node name="WestEntryRidge" type="Polygon2D" parent="."]
+polygon = PackedVector2Array(303,914,335,930,356,952,349,992,338,1010,348,1052,339,1118,352,1157,365,1189,338,1220,316,1180,327,1143,310,1050)
+color = Color(0.125,0.103,0.125,1)
+
+[node name="EastEntryRidge" type="Polygon2D" parent="."]
+polygon = PackedVector2Array(1146,900,1115,918,1109,949,1118,1001,1098,1060,1117,1103,1119,1151,1105,1193,1120,1221,1154,1183,1132,1087,1145,1011)
+color = Color(0.125,0.103,0.125,1)
+
+[node name="WesternRubble" type="Sprite2D" parent="."]
+texture = ExtResource("4_wall")
+position = Vector2(348, 729)
+scale = Vector2(0.45, 0.45)
+
+[node name="EasternRubble" type="Sprite2D" parent="."]
+texture = ExtResource("4_wall")
+position = Vector2(1098, 894)
+scale = Vector2(0.53, 0.53)
+
+[node name="WesternEntryRubble" type="Sprite2D" parent="."]
+texture = ExtResource("4_wall")
+position = Vector2(374, 1139)
+scale = Vector2(0.46, 0.46)
+
+[node name="MiddleLantern" type="Sprite2D" parent="."]
+texture = ExtResource("3_lantern")
+position = Vector2(763, 877)
+scale = Vector2(0.37, 0.37)
+
+[node name="VaultWalls" type="Polygon2D" parent="."]
+polygon = PackedVector2Array(284,412,1156,412,1156,448,284,448)
+color = Color(0.095,0.077,0.103,1)
+
+[node name="VaultOpening" type="Polygon2D" parent="."]
+material = SubResource("road")
+polygon = PackedVector2Array(607,412,833,412,833,448,607,448)
 
 [node name="TrailStone" type="Sprite2D" parent="."]
 texture = ExtResource("4_wall")
-position = Vector2(768, 350)
+position = Vector2(768, 362)
 scale = Vector2(0.55, 0.55)
 
 [node name="Veins" type="Sprite2D" parent="."]
 texture = ExtResource("6_growth")
-position = Vector2(768, 346)
+position = Vector2(768, 359)
 scale = Vector2(0.28, 0.28)
 
-[node name="TrailLantern" type="Sprite2D" parent="."]
+[node name="EntryLantern" type="Sprite2D" parent="."]
 texture = ExtResource("3_lantern")
-position = Vector2(813, 649)
-scale = Vector2(0.46, 0.46)
+position = Vector2(774, 1198)
+scale = Vector2(0.42, 0.42)
 
-[node name="LookoutGateArt" type="Sprite2D" parent="."]
-texture = ExtResource("7_gate")
-position = Vector2(720, 645)
-scale = Vector2(0.74, 0.50)
+[node name="VaultLanternWest" type="Sprite2D" parent="."]
+texture = ExtResource("3_lantern")
+position = Vector2(584, 423)
+scale = Vector2(0.42, 0.42)
 
-[node name="PatrolGateArt" type="Sprite2D" parent="."]
-texture = ExtResource("7_gate")
-position = Vector2(720, 542)
-scale = Vector2(0.74, 0.50)
+[node name="VaultLanternEast" type="Sprite2D" parent="."]
+texture = ExtResource("3_lantern")
+position = Vector2(856, 423)
+scale = Vector2(0.42, 0.42)
 
 [node name="GuardGateArt" type="Sprite2D" parent="."]
 texture = ExtResource("7_gate")
@@ -61,35 +112,35 @@ scale = Vector2(0.74, 0.50)
 [node name="Bounds" type="StaticBody2D" parent="."]
 
 [node name="North" type="CollisionShape2D" parent="Bounds"]
-position = Vector2(720, 345)
-shape = SubResource("gate")
+position = Vector2(720, 342)
+shape = SubResource("end_wall")
 
 [node name="West" type="CollisionPolygon2D" parent="Bounds"]
-polygon = PackedVector2Array(568,320,619,320,638,548,625,885,568,916)
+polygon = PackedVector2Array(220,320,300,320,314,540,298,725,320,808,309,937,328,1040,321,1154,339,1230,220,1240)
 
 [node name="East" type="CollisionPolygon2D" parent="Bounds"]
-polygon = PackedVector2Array(821,320,872,320,872,916,815,885,802,548)
+polygon = PackedVector2Array(1140,320,1220,320,1220,1240,1118,1230,1138,1174,1124,1086,1135,939,1118,807,1143,678,1127,487)
 
 [node name="South" type="CollisionShape2D" parent="Bounds"]
-position = Vector2(720, 885)
-shape = SubResource("gate")
+position = Vector2(720, 1230)
+shape = SubResource("end_wall")
 
-[node name="LookoutGate" type="CollisionShape2D" parent="Bounds"]
-position = Vector2(720, 648)
-shape = SubResource("checkpoint_gate")
+[node name="VaultWallWest" type="CollisionShape2D" parent="Bounds"]
+position = Vector2(440.5, 432)
+shape = SubResource("vault_wall")
 
-[node name="PatrolGate" type="CollisionShape2D" parent="Bounds"]
-position = Vector2(720, 545)
-shape = SubResource("checkpoint_gate")
+[node name="VaultWallEast" type="CollisionShape2D" parent="Bounds"]
+position = Vector2(999.5, 432)
+shape = SubResource("vault_wall")
 
 [node name="GuardGate" type="CollisionShape2D" parent="Bounds"]
-position = Vector2(720, 434)
-shape = SubResource("checkpoint_gate")
+position = Vector2(720, 432)
+shape = SubResource("vault_gate")
 
 [node name="Gameplay" type="Node2D" parent="."]
 
 [node name="Player" parent="Gameplay" instance=ExtResource("2_player")]
-position = Vector2(720, 742)
+position = Vector2(720, 1096)
 
 [node name="HUD" type="CanvasLayer" parent="."]
 

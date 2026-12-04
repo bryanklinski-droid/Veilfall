@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="44" viewBox="0 0 160 44" shape-rendering="crispEdges">
+  <defs>
+    <g id="goblin">
+      <ellipse cx="19" cy="39" rx="14" ry="4" fill="#17101c" opacity=".7"/>
+      <path d="M11 25h16v9h-3v5h-8v-5h-6z" fill="#201a23"/>
+      <path d="M11 35h7v4h-8zM21 35h7l2 4h-9z" fill="#3e332b"/>
+      <path d="M9 24l4-3h15l4 6-3 5h-5l-4-3-4 3H9l-3-4z" fill="#241f26"/>
+      <path d="M13 23h13v9H13z" fill="#68503d"/>
+      <path d="M10 25h4v5h-4zM26 25h4v5h-4z" fill="#6a7840"/>
+      <path d="M7 9l6 2 3-4h10l3 4 6-2-2 8-4 4-3 4H14l-4-6-3-3z" fill="#252425"/>
+      <path d="M9 11l6 3 1-5h10l2 5 5-3-2 6-3 2-3 4h-9l-4-5z" fill="#647844"/>
+      <path d="M16 9h9l2 4-8 1-3 2-4-1z" fill="#869557"/>
+      <path d="M14 16h4v2h-4zM23 16h4v2h-4z" fill="#e4c675"/>
+      <path d="M18 21h7v1h-7z" fill="#302831"/>
+      <path d="M25 20h2v2h-2z" fill="#bfbb85"/>
+    </g>
+  </defs>
+  <use href="#goblin"/>
+  <path d="M4 34l3-16 3 1-4 16z" fill="#a27a4d"/>
+  <g transform="translate(40 0)">
+    <use href="#goblin"/>
+    <path d="M11 23l16 7-2 3-14-6z" fill="#b58659"/>
+    <path d="M31 14h3v19h-3z" fill="#70513c"/>
+    <path d="M31 10l2-4 3 5-1 7h-4z" fill="#a3a99c"/>
+  </g>
+  <g transform="translate(80 0)">
+    <use href="#goblin"/>
+    <path d="M12 24h15l-2 8H14z" fill="#465461"/>
+    <path d="M11 13l3-6 5-2h6l4 4 1 5h-6v-3h-9v3z" fill="#607075"/>
+    <path d="M4 24l4-3 7 2v7l-4 5-6-4z" fill="#313542"/>
+    <path d="M6 25l3-2 4 1v5l-3 3-3-2z" fill="#a28d63"/>
+  </g>
+  <g transform="translate(120 0)">
+    <use href="#goblin"/>
+    <path d="M12 23l14-1 4 13-10 2-9-3z" fill="#774650"/>
+    <path d="M9 4l6 5 4-4h7l3 4 5-5-3 11h-7l-4-3-4 3h-5z" fill="#ab8e62"/>
+    <path d="M30 19l4-6h3l-2 12-3 2-3 10-2-1z" fill="#b5a484"/>
+    <path d="M28 27l1-2 6 2-1 2z" fill="#4c3440"/>
+  </g>
+</svg>

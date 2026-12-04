@@ -1,4 +1,5 @@
 extends Area2D
+signal looted
 
 @export var item_id: String = "cell_key"
 @export var amount: int = 1
@@ -29,6 +30,7 @@ func open_chest() -> void:
 		SaveManager.save_game()
 	print("Found ", amount, " x ", item_id)
 	_show_opened_state()
+	looted.emit()
 
 func _show_opened_state() -> void:
 	# The shared chest scene owns both visual states; never remove collision or
