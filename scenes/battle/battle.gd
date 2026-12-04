@@ -69,34 +69,14 @@ func _on_action_selected(action: String, target: CombatUnit) -> void:
 		battle_ui.show_action_menu(battle_manager.current_unit)
 
 func _on_battle_ended(victory: bool, rewards: Dictionary) -> void:
-	if victory:
-		_apply_battle_rewards(rewards)
-	_persist_party_after_battle(victory)
 	var pending: Dictionary = GameState.world_progress.get("pending_encounter", {})
 	var origin: String = str(pending.get("return_scene", WORLD_SCENE))
 	# Legacy battles have no origin; never use an arbitrary scene from a save.
 	var destination := origin if origin in BATTLE_ORIGINS else WORLD_SCENE
-	if victory:
-		var encounter_id := str(pending.get("id", ""))
-		if not encounter_id.is_empty():
-			var completed_id := "encounter_" + encounter_id
-			if not GameState.world_progress.completed_events.has(completed_id):
-				GameState.world_progress.completed_events.append(completed_id)
-			if origin == GOBLIN_CAVE:
-				CAVE_PATROL_STATE.record_defeat(encounter_id)
 	var captured := not victory and origin in CAPTURE_ORIGINS and bool(pending.get("capture_on_defeat", false))
 	if captured:
-		GameState.hero_captured = true
-		GameState.world_progress["dungeon_capture"] = {
-			"origin": origin,
-			"position": GameState.world_progress.get("return_position", []),
-			"latch_open": false,
-		}
-		GameState.world_progress.erase("return_position")
 		destination = GOBLIN_CAVE if origin == GOBLIN_CAVE else HOLDING_CELL
-	GameState.world_progress.erase("pending_encounter")
-	GameState.world_progress["current_scene"] = destination
-	SaveManager.save_game()
+	SaveManager.save_completed_update(_settle_battle.bind(victory, rewards, str(pending.get("id", "")), origin, destination, captured))
 
 	if victory:
 		battle_ui.show_result("VICTORY!  +%d XP  +%d gold\nReturning to the last area..." % [int(rewards.get("experience", 0)), int(rewards.get("gold", 0))])
@@ -106,6 +86,27 @@ func _on_battle_ended(victory: bool, rewards: Dictionary) -> void:
 		battle_ui.show_result("DEFEAT.  The party regroups.")
 	await get_tree().create_timer(1.8).timeout
 	get_tree().change_scene_to_file(destination)
+
+func _settle_battle(victory: bool, rewards: Dictionary, encounter_id: String, origin: String, destination: String, captured: bool) -> void:
+	if victory:
+		_apply_battle_rewards(rewards)
+	_persist_party_after_battle(victory)
+	if victory and not encounter_id.is_empty():
+		var completed_id := "encounter_" + encounter_id
+		if not GameState.world_progress.completed_events.has(completed_id):
+			GameState.world_progress.completed_events.append(completed_id)
+		if origin == GOBLIN_CAVE:
+			CAVE_PATROL_STATE.record_defeat(encounter_id)
+	if captured:
+		GameState.hero_captured = true
+		GameState.world_progress["dungeon_capture"] = {
+			"origin": origin,
+			"position": GameState.world_progress.get("return_position", []),
+			"latch_open": false,
+		}
+		GameState.world_progress.erase("return_position")
+	GameState.world_progress.erase("pending_encounter")
+	GameState.world_progress["current_scene"] = destination
 
 func _apply_battle_rewards(rewards: Dictionary) -> void:
 	var experience := maxi(0, int(rewards.get("experience", 0)))

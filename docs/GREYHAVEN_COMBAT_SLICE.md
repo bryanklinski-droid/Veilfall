@@ -11,4 +11,4 @@ Older saves keep their inventory, earned rewards and completed-event history. An
 - Run `godot --headless --path . --scene res://tests/manual/greyhaven_battle_smoke_test.tscn` for the isolated battle mechanics smoke test.
 - The final two phases confirm Elara retains bond gains from separate battles and that combat bonuses survive Continue but reset on New Game.
 
-**Save recovery:** Continue uses the newest complete save and falls back to the previous checkpoint if that file is unreadable. It ignores unfinished writes. If neither copy can be read, it stays on the title screen without replacing either file.
+**Save recovery:** Continue uses the newest complete save and falls back to the previous checkpoint if that file is unreadable. It ignores unfinished writes. If neither copy can be read, it stays on the title screen without replacing either file. Battle rewards, companion bond, encounter completion, patrol deadlines, and the destination are committed together. An interruption before the result is saved leaves the fight available to retry without partial rewards.

@@ -9,6 +9,7 @@ const TITLE_SCENE := "res://scenes/title/TitleScreen.tscn"
 # A session begins only after New Game saves or Continue loads successfully.
 # The title screen must not overwrite a damaged or unreadable existing save.
 var _session_active := false
+var _update_depth := 0
 var recovered_backup := false
 
 func _ready() -> void:
@@ -28,7 +29,18 @@ func _on_scene_changed() -> void:
 	if _session_active and scene != null and scene.scene_file_path != TITLE_SCENE:
 		save_game()
 
+# Run synchronous game-state changes as a single checkpoint. Signals such
+# as bond-level events can request an autosave during the update; the outer
+# update saves only after the caller finishes the entire result.
+func save_completed_update(update: Callable) -> bool:
+	_update_depth += 1
+	update.call()
+	_update_depth -= 1
+	return save_game()
+
 func save_game() -> bool:
+	if _update_depth > 0:
+		return true # The enclosing synchronous update will save once.
 	var data := {
 		"party": GameState.party,
 		"party_gold": GameState.party_gold,

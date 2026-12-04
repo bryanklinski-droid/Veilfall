@@ -21,6 +21,8 @@ const TAVERN := "res://scenes/World/GreyhavenTavern.tscn"
 const CAVES := "res://scenes/World/GoblinCaves.tscn"
 const CAVE_GUARD := "Gameplay/Encounter_goblin_caves_elite_03"
 const PATROL_STATE := preload("res://scenes/World/cave_patrol_state.gd")
+const REWARD_PATROL := "goblin_caves_lookout_01"
+const REWARD_SNAPSHOT := "user://before_victory_settlement.json"
 const CAVE_LOOT := "goblin_caves_vault_loot"
 const CAVE_CLEARED := "encounter_goblin_caves_guard"
 const FOREST := "res://scenes/World/DarkForestTrail.tscn"
@@ -59,7 +61,7 @@ func _ready() -> void:
 		tree.quit(1)
 		return
 	var mode := OS.get_cmdline_user_args()
-	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "gatehouse", "tavern", "after_tavern", "briefing", "reported", "forest", "trace", "forest_return", "cave_trail", "cave_fight", "cave_cell", "cave_return", "ledger", "greyhaven_return", "chapter_complete", "crypt_trail", "crypt_west", "crypt_east", "crypt_open", "captain", "captain_orders", "crypt_return", "approach_return", "back", "bond_reload", "cave_legacy", "cave_respawn", "cave_rescue", "cave_rescue_reload", "cave_legacy_capture", "save_interrupted", "save_primary_continue", "save_backup_continue", "save_unreadable"]:
+	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "gatehouse", "tavern", "after_tavern", "briefing", "reported", "forest", "trace", "forest_return", "cave_trail", "cave_fight", "cave_cell", "cave_return", "ledger", "greyhaven_return", "chapter_complete", "crypt_trail", "crypt_west", "crypt_east", "crypt_open", "captain", "captain_orders", "crypt_return", "approach_return", "back", "bond_reload", "cave_legacy", "cave_respawn", "cave_rescue", "cave_rescue_reload", "cave_legacy_capture", "save_interrupted", "save_primary_continue", "save_backup_continue", "save_unreadable", "reward_settlement", "reward_continue", "reward_retry"]:
 		tree.quit(1)
 		return
 	if mode[0] == "play" and SaveManager.has_save_file():
@@ -159,6 +161,12 @@ func _ready() -> void:
 		await _verify_backup_continue(title)
 	elif mode[0] == "save_unreadable":
 		await _verify_unreadable_saves(title)
+	elif mode[0] == "reward_settlement":
+		await _verify_reward_settlement()
+	elif mode[0] == "reward_continue":
+		await _verify_reward_continue(title)
+	elif mode[0] == "reward_retry":
+		await _verify_reward_retry(title)
 	else:
 		await _verify_bond_reload(title)
 	print("Greyhaven flow (%s): %d failures" % [mode[0], failures])
@@ -1424,3 +1432,89 @@ func _write_save_fixture(path: String, contents: String) -> void:
 	if _expect(file != null, "Can write an isolated save fixture"):
 		file.store_string(contents)
 		file.close()
+
+
+func _verify_reward_settlement() -> void:
+	TimeManager.pause_time()
+	SaveManager.delete_save()
+	GameState.reset_new_game()
+	InventoryManager.items.clear()
+	GameState.recruit_companion("Elara")
+	BondManager.increase_bond("Elara", 195)
+	GameState.party_gold = 27
+	GameState.party_experience = 81
+	GameState.world_progress.completed_events.append("dungeon_tutorial_seen")
+	get_tree().change_scene_to_file(CAVES)
+	await get_tree().scene_changed
+	var manager := await _start_reward_patrol()
+	if manager == null:
+		return
+	var before := FileAccess.get_file_as_string(SaveManager.SAVE_PATH)
+	var backup := FileAccess.get_file_as_string(SaveManager.BACKUP_PATH)
+	var crossed_threshold: Array[bool] = [false]
+	# This signal fires after the bond event's nested autosave attempt, but
+	# before battle rewards and the encounter are completely settled.
+	BondManager.bond_event_triggered.connect(func(member: String, event: String) -> void:
+		if member != "Elara" or event != "bond_level_1":
+			return
+		crossed_threshold[0] = true
+		var interrupted := FileAccess.get_file_as_string(SaveManager.SAVE_PATH)
+		_expect(interrupted == before, "No partial reward reaches the primary at the bond threshold")
+		_expect(FileAccess.get_file_as_string(SaveManager.BACKUP_PATH) == backup, "In-flight rewards never rotate the backup")
+		_write_save_fixture(REWARD_SNAPSHOT, interrupted)
+	, CONNECT_ONE_SHOT)
+	_fight_normally(manager)
+	_expect(crossed_threshold[0], "A real victory crosses Elara's bond threshold during payout")
+	_expect(manager.battle_over, "The fight finishes by normal battle actions")
+	_expect_paid_reward()
+	await get_tree().scene_changed
+	_expect(get_tree().current_scene.scene_file_path == CAVES, "A settled victory returns to the cave")
+
+func _verify_reward_continue(title: Node) -> void:
+	TimeManager.pause_time()
+	(title.get("continue_button") as Button).pressed.emit()
+	await get_tree().scene_changed
+	_expect(get_tree().current_scene.scene_file_path == CAVES, "Continue reopens the cave after the settled victory")
+	_expect(not get_tree().current_scene.has_node("Gameplay/Encounter_" + REWARD_PATROL), "Continue does not respawn the rewarded patrol")
+	_expect(BondManager.get_bond_points("Elara") == 200 and GameState.party_gold == 31 and GameState.party_experience == 89 and InventoryManager.get_item_count(POTION) == 1, "Continue preserves one payout, with no duplicate gold, XP, bond, or loot")
+	# Recreate the earlier interruption from the bytes observed during payout.
+	_write_save_fixture(SaveManager.SAVE_PATH, FileAccess.get_file_as_string(REWARD_SNAPSHOT))
+
+func _verify_reward_retry(title: Node) -> void:
+	TimeManager.pause_time()
+	(title.get("continue_button") as Button).pressed.emit()
+	await get_tree().scene_changed
+	_expect(GameState.party_gold == 27 and GameState.party_experience == 81 and BondManager.get_bond_points("Elara") == 195 and InventoryManager.get_item_count(POTION) == 0, "Interrupting the payout leaves all rewards ungranted")
+	var manager := await _start_reward_patrol()
+	if manager == null:
+		return
+	_fight_normally(manager)
+	_expect_paid_reward()
+	await get_tree().scene_changed
+	_expect(not get_tree().current_scene.has_node("Gameplay/Encounter_" + REWARD_PATROL), "The retried patrol only pays once and remains defeated")
+
+func _start_reward_patrol() -> BattleManager:
+	var cave := get_tree().current_scene
+	var marker := cave.get_node_or_null("Gameplay/Encounter_" + REWARD_PATROL) as Area2D
+	if not _expect(marker != null, "The unpaid patrol is available for a normal encounter"):
+		return null
+	(cave.get_node("Gameplay/Player") as Node2D).position = marker.position + Vector2(0, 14)
+	await _wait_for_physics()
+	_tap_key(KEY_Z)
+	await get_tree().scene_changed
+	var manager := get_tree().current_scene.get_node("BattleManager") as BattleManager
+	# Make the test loot deterministic without altering the enemy's shared resource.
+	var enemy := manager.enemy_units[0].character_data as EnemyData
+	enemy.loot_table = [POTION]
+	enemy.loot_chances = [1.0]
+	manager.party_units[0].current_hp = 98
+	return manager
+
+func _expect_paid_reward() -> void:
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(SaveManager.SAVE_PATH))
+	if not _expect(data is Dictionary, "The actual battle result writes a usable checkpoint"):
+		return
+	_expect(int(data.party_gold) == 31 and int(data.party_experience) == 89 and int(data.companions.Elara.bond) == 200 and int(data.inventory.get(POTION, 0)) == 1, "Gold, XP, bond, and loot are saved in the same checkpoint")
+	var progress: Dictionary = data.world_progress
+	_expect("encounter_" + REWARD_PATROL in progress.completed_events and not progress.has("pending_encounter") and progress.current_scene == CAVES and int(data.player_stats.hp) == 98, "The same checkpoint records encounter clear, destination, and remaining HP")
+	_expect(progress.get(PATROL_STATE.KEY, {}).has(REWARD_PATROL), "The patrol respawn deadline is saved with victory")
