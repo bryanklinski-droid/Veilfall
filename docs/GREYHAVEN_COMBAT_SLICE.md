@@ -10,3 +10,5 @@ Older saves keep their inventory, earned rewards and completed-event history. An
 - This runner adds one goblin **only in the test** to cover defeat, retry, victory and battle rewards in the real battle scene. The shipped Outskirts never instantiate a battle marker; the tests also play the real scout and all 24 cave encounters outside the prologue.
 - Run `godot --headless --path . --scene res://tests/manual/greyhaven_battle_smoke_test.tscn` for the isolated battle mechanics smoke test.
 - The final two phases confirm Elara retains bond gains from separate battles and that combat bonuses survive Continue but reset on New Game.
+
+**Save recovery:** Continue uses the newest complete save and falls back to the previous checkpoint if that file is unreadable. It ignores unfinished writes. If neither copy can be read, it stays on the title screen without replacing either file.

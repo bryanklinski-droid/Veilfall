@@ -11,8 +11,8 @@ var _original_items: Dictionary = {}
 var _original_current_shop := ""
 var _had_test_shop := false
 var _original_test_shop: Variant = null
-var _save_existed := false
-var _original_save_text := ""
+var _original_save_files := {}
+const SAVE_FILES := [SaveManager.SAVE_PATH, SaveManager.BACKUP_PATH, SaveManager.SAVE_STAGE, SaveManager.BACKUP_STAGE]
 
 class FakeShop:
 	extends RefCounted
@@ -55,12 +55,9 @@ func _snapshot_state() -> void:
 	if _had_test_shop:
 		_original_test_shop = ShopManager.shops[TEST_SHOP_ID]
 
-	_save_existed = SaveManager.has_save_file()
-	if _save_existed:
-		var file := FileAccess.open(SaveManager.SAVE_PATH, FileAccess.READ)
-		if file != null:
-			_original_save_text = file.get_as_text()
-			file.close()
+	for path in SAVE_FILES:
+		if FileAccess.file_exists(path):
+			_original_save_files[path] = FileAccess.get_file_as_bytes(path)
 
 
 func _restore_state() -> void:
@@ -73,15 +70,14 @@ func _restore_state() -> void:
 	else:
 		ShopManager.shops.erase(TEST_SHOP_ID)
 
-	if _save_existed:
-		var file := FileAccess.open(SaveManager.SAVE_PATH, FileAccess.WRITE)
+	SaveManager.delete_save()
+	for path in _original_save_files:
+		var file := FileAccess.open(path, FileAccess.WRITE)
 		if file == null:
 			push_error("Smoke test could not restore the original save file.")
-		else:
-			file.store_string(_original_save_text)
-			file.close()
-	elif SaveManager.has_save_file():
-		SaveManager.delete_save()
+			continue
+		file.store_buffer(_original_save_files[path])
+		file.close()
 
 
 func _reset_case(item_count: int, gold: int = 1000) -> void:

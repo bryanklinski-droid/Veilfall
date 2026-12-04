@@ -215,10 +215,14 @@ func _on_new_game_button_pressed() -> void:
 
 	# Start from a genuinely clean state. Potions are inventory items found in the world,
 	# so a new game does not create a legacy potion counter or hand out free potions.
-	SaveManager.delete_save()
+	if not SaveManager.delete_save():
+		_show_save_error("Couldn't clear the previous save.")
+		return
 	GameState.reset_new_game()
 	InventoryManager.items.clear()
-	SaveManager.save_game()
+	if not SaveManager.save_game():
+		_show_save_error("Couldn't create the new save.")
+		return
 	await _transition_to_world()
 
 func _on_continue_button_pressed() -> void:
@@ -232,11 +236,16 @@ func _on_continue_button_pressed() -> void:
 	_set_menu_enabled(false)
 	status_label.text = "Loading your journey..."
 	if not SaveManager.load_game():
-		busy = false
-		_set_menu_enabled(true)
-		status_label.text = "The save file could not be loaded."
+		_show_save_error("The save and its backup could not be loaded.")
 		return
+	if SaveManager.recovered_backup:
+		status_label.text = "Recovered the previous save."
 	await _transition_to_world(_get_continue_scene())
+
+func _show_save_error(message: String) -> void:
+	busy = false
+	_set_menu_enabled(true)
+	status_label.text = message
 
 func _get_continue_scene() -> String:
 	# Only restore saved world scenes; older saves fall back to Greyhaven.

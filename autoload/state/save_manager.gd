@@ -1,11 +1,15 @@
 extends Node
 
 const SAVE_PATH := "user://savegame.json"
+const BACKUP_PATH := SAVE_PATH + ".bak"
+const SAVE_STAGE := SAVE_PATH + ".tmp"
+const BACKUP_STAGE := BACKUP_PATH + ".tmp"
 const TITLE_SCENE := "res://scenes/title/TitleScreen.tscn"
 
 # A session begins only after New Game saves or Continue loads successfully.
 # The title screen must not overwrite a damaged or unreadable existing save.
 var _session_active := false
+var recovered_backup := false
 
 func _ready() -> void:
 	get_tree().scene_changed.connect(_on_scene_changed)
@@ -24,7 +28,7 @@ func _on_scene_changed() -> void:
 	if _session_active and scene != null and scene.scene_file_path != TITLE_SCENE:
 		save_game()
 
-func save_game() -> void:
+func save_game() -> bool:
 	var data := {
 		"party": GameState.party,
 		"party_gold": GameState.party_gold,
@@ -43,32 +47,94 @@ func save_game() -> void:
 		"game_minute": TimeManager.get_game_minute(),
 		"character_states": _capture_character_states()
 	}
-	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	var payload := JSON.stringify(data)
+	var file := FileAccess.open(SAVE_STAGE, FileAccess.WRITE)
 	if file == null:
-		push_error("Could not open save file for writing: %s" % SAVE_PATH)
-		return
-	file.store_string(JSON.stringify(data))
+		push_warning("Couldn't open the staged save. The previous save was left untouched.")
+		return false
+	file.store_string(payload)
+	file.flush()
+	var write_error := file.get_error()
 	file.close()
-	_session_active = true
+	if write_error != OK or FileAccess.get_file_as_string(SAVE_STAGE) != payload or _read_save(SAVE_STAGE).is_empty():
+		push_warning("Couldn't finish the staged save. The previous save was left untouched.")
+		return false
 
-func load_game() -> bool:
-	if not has_save_file():
+	# Rotate only a usable primary. If recovery just loaded the backup, do
+	# not replace that good backup with the damaged primary.
+	if not _read_save(SAVE_PATH).is_empty():
+		if DirAccess.copy_absolute(SAVE_PATH, BACKUP_STAGE) != OK or DirAccess.rename_absolute(BACKUP_STAGE, BACKUP_PATH) != OK:
+			push_warning("Couldn't update the backup. The previous save was left untouched.")
+			return false
+	# All files are siblings. Replace the primary in one operation; never
+	# unlink it first or read the staging files during Continue.
+	if DirAccess.rename_absolute(SAVE_STAGE, SAVE_PATH) != OK:
+		push_warning("Couldn't replace the save. The previous save was left untouched.")
 		return false
-	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	_session_active = true
+	return true
+
+func _read_save(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {}
+	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null:
-		push_error("Could not open save file for reading: %s" % SAVE_PATH)
-		return false
-	var text := file.get_as_text()
+		return {}
+	var contents := file.get_as_text()
 	file.close()
 	var json := JSON.new()
-	if json.parse(text) != OK or not (json.data is Dictionary):
-		push_error("Save file is invalid JSON")
-		return false
+	if json.parse(contents) != OK or not json.data is Dictionary:
+		return {}
 	var data: Dictionary = json.data
+	var party: Variant = data.get("party")
+	if not _is_string_array(party) or "Aria" not in party or not (data.has("player_stats") or data.has("world_progress")):
+		return {}
+	for key in ["player_stats", "companions", "inventory", "world_progress", "character_states"]:
+		if data.has(key) and not data[key] is Dictionary:
+			return {}
+	for key in ["party_gold", "party_experience", "corruption_level", "corruption_stage", "corruption_days_remaining", "consecutive_companion_defeats", "companionless_defeats", "escape_defeats", "game_minute"]:
+		if data.has(key) and not _is_number(data[key]):
+			return {}
+	var progress: Dictionary = data.get("world_progress", {})
+	for key in ["visited_areas", "opened_chests", "completed_events"]:
+		if progress.has(key) and not _is_string_array(progress[key]):
+			return {}
+	if progress.has("current_scene") and not progress["current_scene"] is String:
+		return {}
+	for member in data.get("companions", {}).values():
+		if not member is Dictionary:
+			return {}
+	for character in data.get("character_states", {}).values():
+		if not character is Dictionary:
+			return {}
+		for key in ["hp", "mp", "level", "experience", "skill_points", "max_hp", "max_mp", "attack", "defense", "magic", "speed", "corruption_stage"]:
+			if character.has(key) and not _is_number(character[key]):
+				return {}
+	return data
+
+func _is_number(value: Variant) -> bool:
+	return value is int or (value is float and is_finite(value))
+
+func _is_string_array(value: Variant) -> bool:
+	if not value is Array:
+		return false
+	for element in value:
+		if not element is String:
+			return false
+	return true
+
+func load_game() -> bool:
+	recovered_backup = false
+	var data := _read_save(SAVE_PATH)
+	if data.is_empty():
+		data = _read_save(BACKUP_PATH)
+		if data.is_empty():
+			return false
+		recovered_backup = true
 	GameState.party.assign(data.get("party", ["Aria"]))
 	GameState.party_gold = int(data.get("party_gold", 0))
 	GameState.party_experience = int(data.get("party_experience", 0))
-	GameState.player_stats = data.get("player_stats", GameState.player_stats)
+	GameState.player_stats = data.get("player_stats", GameState.STARTING_PLAYER_STATS.duplicate(true))
 	GameState.companions = data.get("companions", GameState.companions)
 	InventoryManager.items = data.get("inventory", {})
 	GameState.corruption_level = int(data.get("corruption_level", 0))
@@ -78,7 +144,8 @@ func load_game() -> bool:
 	GameState.consecutive_companion_defeats = int(data.get("consecutive_companion_defeats", 0))
 	GameState.companionless_defeats = int(data.get("companionless_defeats", 0))
 	GameState.escape_defeats = int(data.get("escape_defeats", 0))
-	GameState.world_progress = data.get("world_progress", GameState.world_progress)
+	GameState.world_progress = {"current_scene": "", "visited_areas": [], "opened_chests": [], "completed_events": []}
+	GameState.world_progress.merge(data.get("world_progress", {}), true)
 	_restore_character_states(data.get("character_states", {}))
 	TimeManager.restore_game_minute(int(data.get("game_minute", 360)))
 	_session_active = true
@@ -132,10 +199,12 @@ func _load_character_data(character_name: String) -> CharacterData:
 	return null
 
 func has_save_file() -> bool:
-	return FileAccess.file_exists(SAVE_PATH)
+	return FileAccess.file_exists(SAVE_PATH) or FileAccess.file_exists(BACKUP_PATH)
 
 func delete_save() -> bool:
 	_session_active = false
-	if FileAccess.file_exists(SAVE_PATH):
-		return DirAccess.remove_absolute(SAVE_PATH) == OK
+	recovered_backup = false
+	for path in [SAVE_STAGE, BACKUP_STAGE, BACKUP_PATH, SAVE_PATH]:
+		if FileAccess.file_exists(path) and DirAccess.remove_absolute(path) != OK:
+			return false
 	return true

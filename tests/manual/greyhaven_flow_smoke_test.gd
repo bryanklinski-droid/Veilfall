@@ -59,7 +59,7 @@ func _ready() -> void:
 		tree.quit(1)
 		return
 	var mode := OS.get_cmdline_user_args()
-	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "gatehouse", "tavern", "after_tavern", "briefing", "reported", "forest", "trace", "forest_return", "cave_trail", "cave_fight", "cave_cell", "cave_return", "ledger", "greyhaven_return", "chapter_complete", "crypt_trail", "crypt_west", "crypt_east", "crypt_open", "captain", "captain_orders", "crypt_return", "approach_return", "back", "bond_reload", "cave_legacy", "cave_respawn", "cave_rescue", "cave_rescue_reload", "cave_legacy_capture"]:
+	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "gatehouse", "tavern", "after_tavern", "briefing", "reported", "forest", "trace", "forest_return", "cave_trail", "cave_fight", "cave_cell", "cave_return", "ledger", "greyhaven_return", "chapter_complete", "crypt_trail", "crypt_west", "crypt_east", "crypt_open", "captain", "captain_orders", "crypt_return", "approach_return", "back", "bond_reload", "cave_legacy", "cave_respawn", "cave_rescue", "cave_rescue_reload", "cave_legacy_capture", "save_interrupted", "save_primary_continue", "save_backup_continue", "save_unreadable"]:
 		tree.quit(1)
 		return
 	if mode[0] == "play" and SaveManager.has_save_file():
@@ -151,6 +151,14 @@ func _ready() -> void:
 		await _verify_cave_rescue_reload(title)
 	elif mode[0] == "cave_legacy_capture":
 		await _verify_cave_legacy_capture(title)
+	elif mode[0] == "save_interrupted":
+		_prepare_interrupted_save()
+	elif mode[0] == "save_primary_continue":
+		await _verify_primary_continue(title)
+	elif mode[0] == "save_backup_continue":
+		await _verify_backup_continue(title)
+	elif mode[0] == "save_unreadable":
+		await _verify_unreadable_saves(title)
 	else:
 		await _verify_bond_reload(title)
 	print("Greyhaven flow (%s): %d failures" % [mode[0], failures])
@@ -1343,3 +1351,76 @@ func _verify_cave_legacy_capture(title: Node) -> void:
 	var room := get_tree().current_scene
 	_expect(room.scene_file_path == CAVES and room.has_node("CaveEscape"), "An old cave prison save migrates into the new escape")
 	_expect(not room.get_node("HoldingRoom/Captives").visible, "Later capture does not bring resurrected captives back")
+
+
+# These fixtures are only written in the runner's throwaway user-data directory.
+func _prepare_interrupted_save() -> void:
+	TimeManager.pause_time()
+	_expect(SaveManager.delete_save(), "Both old save generations can be cleared")
+	GameState.reset_new_game()
+	InventoryManager.items.clear()
+	GameState.world_progress.current_scene = CAVES
+	GameState.world_progress.completed_events.append_array(["dungeon_tutorial_seen", CAVE_CLEARED, PATROL_STATE.RESCUED])
+	GameState.world_progress["return_position"] = [1007.0, 335.0]
+	GameState.party_gold = 41
+	_expect(SaveManager.save_game(), "The first save can be written")
+	GameState.party_gold = 63
+	TimeManager.restore_game_minute(1806)
+	InventoryManager.add_item(POTION, 2)
+	_expect(SaveManager.save_game(), "The next save atomically replaces the first")
+	var before := FileAccess.get_file_as_string(SaveManager.SAVE_PATH)
+	GameState.party_gold = 87
+	var complete: Array = GameState.world_progress.completed_events.duplicate()
+	GameState.world_progress.completed_events = [5]
+	_expect(not SaveManager.save_game() and FileAccess.get_file_as_string(SaveManager.SAVE_PATH) == before, "An unusable new checkpoint cannot replace a usable save")
+	GameState.world_progress.completed_events = complete
+	_expect(DirAccess.remove_absolute(SaveManager.SAVE_STAGE) == OK, "Fixture discards the unusable staged checkpoint")
+	_expect(DirAccess.make_dir_absolute(SaveManager.SAVE_STAGE) == OK, "Fixture prevents a staged write")
+	_expect(not SaveManager.save_game() and FileAccess.get_file_as_string(SaveManager.SAVE_PATH) == before, "A failed write cannot truncate the previous checkpoint")
+	_expect(DirAccess.remove_absolute(SaveManager.SAVE_STAGE) == OK, "Fixture removes the staged-write obstruction")
+	_write_save_fixture(SaveManager.SAVE_STAGE, "{unfinished")
+	_write_save_fixture(SaveManager.BACKUP_STAGE, "{unfinished backup")
+
+func _verify_primary_continue(title: Node) -> void:
+	TimeManager.pause_time()
+	(title.get("continue_button") as Button).pressed.emit()
+	await get_tree().scene_changed
+	_expect(get_tree().current_scene.scene_file_path == CAVES and GameState.party_gold == 63 and not SaveManager.recovered_backup, "Continue prefers the newest complete primary over unfinished files")
+	_expect(InventoryManager.get_item_count(POTION) == 2 and TimeManager.get_game_minute() == 1806, "Primary recovery preserves inventory and the game clock")
+	GameState.party_gold = 87
+	_expect(SaveManager.save_game(), "A new committed checkpoint rotates an intact previous copy")
+	_write_save_fixture(SaveManager.SAVE_PATH, "{}")
+	_write_save_fixture(SaveManager.SAVE_STAGE, "{unfinished")
+
+func _verify_backup_continue(title: Node) -> void:
+	TimeManager.pause_time()
+	(title.get("continue_button") as Button).pressed.emit()
+	await get_tree().scene_changed
+	var cave := get_tree().current_scene
+	_expect(cave.scene_file_path == CAVES and SaveManager.recovered_backup and GameState.party_gold == 63, "Continue falls back from an invalid primary to its previous checkpoint")
+	_expect(PATROL_STATE.rescued() and (cave.get_node("Gameplay/Player") as Node2D).position == Vector2(1007, 335), "The recovered backup keeps the latest complete rescue and checkpoint")
+	var backup := FileAccess.get_file_as_string(SaveManager.BACKUP_PATH)
+	_expect(int(JSON.parse_string(backup).get("party_gold", -1)) == 63, "Repairing the primary does not overwrite the backup with damaged data")
+	var primary := FileAccess.get_file_as_string(SaveManager.SAVE_PATH)
+	_expect(int(JSON.parse_string(primary).get("party_gold", -1)) == 63, "Normal autosave rebuilds the primary after recovery")
+	_write_save_fixture(SaveManager.SAVE_PATH, "{truncated primary")
+	_write_save_fixture(SaveManager.BACKUP_PATH, "[]")
+	_write_save_fixture(SaveManager.SAVE_STAGE, "{old scratch")
+
+func _verify_unreadable_saves(title: Node) -> void:
+	TimeManager.pause_time()
+	(title.get("continue_button") as Button).pressed.emit()
+	await get_tree().process_frame
+	_expect(get_tree().current_scene == title and "could not be loaded" in title.status_label.text, "If neither copy is valid, Continue stays on the title with an explanation")
+	_expect(FileAccess.get_file_as_string(SaveManager.SAVE_PATH) == "{truncated primary" and FileAccess.get_file_as_string(SaveManager.BACKUP_PATH) == "[]", "A failed Continue leaves both files untouched")
+	(title.get("new_game_button") as Button).pressed.emit()
+	await get_tree().scene_changed
+	_expect(get_tree().current_scene.scene_file_path == WORLD and GameState.party_gold == 0 and not PATROL_STATE.rescued(), "New Game replaces the invalid save with fresh progress")
+	_expect(not FileAccess.file_exists(SaveManager.SAVE_STAGE) and not FileAccess.file_exists(SaveManager.BACKUP_STAGE), "Fresh saves leave no stale staging files")
+	_expect(not SaveManager.recovered_backup and InventoryManager.get_item_count(POTION) == 0, "New Game cannot inherit old progress or recovery status")
+
+func _write_save_fixture(path: String, contents: String) -> void:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if _expect(file != null, "Can write an isolated save fixture"):
+		file.store_string(contents)
+		file.close()
