@@ -13,7 +13,7 @@ const POTION := "small_potion"
 const CHEST_ID := "worldmap_potions_1"
 const MARKER_ID := "encounter_qa_goblin"
 const ELARA := "Gameplay/ElaraRecruit"
-const BOARD := "Gameplay/GreyhavenNoticeBoard"
+const SIGN := "Gameplay/CrossroadsSign"
 const CHAPEL_EVENT := "greyhaven_chapel_surveyed"
 const BOUNTY_EVENT := "greyhaven_patrol_bounty_claimed"
 const EXPECTED_GOLD := "user://greyhaven_flow_expected_gold.txt"
@@ -218,7 +218,7 @@ func _continue_game(title: Node) -> void:
 	_expect(balance.is_valid_int() and GameState.party_gold == int(balance), "Continue preserves the exact legacy gold balance")
 	var player := world.get_node_or_null("Gameplay/Player") as CharacterBody2D
 	var recruit := world.get_node_or_null(ELARA) as Area2D
-	if not _expect(player != null and recruit != null, "Elara is available to recruit near the notice board"):
+	if not _expect(player != null and recruit != null, "Elara is available to recruit east of the crossroads sign"):
 		return
 	player.global_position = recruit.global_position
 	await _wait_for_physics()
@@ -244,7 +244,7 @@ func _verify_recruited_save(title: Node) -> void:
 	var objective := world.get("objective_label") as Label
 	_expect("survey the ruined chapel" in objective.text, "After recruiting Elara the HUD points to the chapel")
 	var before: int = GameState.party_gold
-	await _verify_waypoint(world, player, BOARD, "Road notice:")
+	await _verify_crossroads_sign(world, player)
 	await _verify_waypoint(world, player, "Gameplay/WaysideWell", "well rope")
 	await _verify_waypoint(world, player, "Gameplay/TravellersRest", "rolled blanket")
 	await _verify_waypoint(world, player, "Gameplay/ChapelThreshold", "Violet threads")
@@ -253,6 +253,35 @@ func _verify_recruited_save(title: Node) -> void:
 	_tap_key(KEY_Z)
 	_expect(GameState.world_progress.completed_events.count(CHAPEL_EVENT) == 1, "Reading a landmark again does not duplicate progress")
 	_expect(GameState.party_gold == before, "Reading landmarks cannot pay the retired patrol bounty")
+
+func _verify_crossroads_sign(world: Node, player: CharacterBody2D) -> void:
+	_expect(world.get_node_or_null("Gameplay/GreyhavenNoticeBoard") == null, "The old notice board is gone")
+	var signpost := world.get_node_or_null(SIGN) as Area2D
+	if not _expect(signpost != null, "Greyhaven has a crossroads sign"):
+		return
+	player.global_position = signpost.global_position + Vector2(0, 33)
+	await _wait_for_physics()
+	var prompt := signpost.get("prompt") as Label
+	_expect(prompt.visible, "The crossroads sign can be read from the road verge")
+	_tap_key(KEY_Z)
+	var box := world.get_node_or_null("HUD/CrossroadsDirections") as PanelContainer
+	if not _expect(box != null and box.visible, "Z opens the sign's directions box"):
+		return
+	for direction in ["North", "East", "South", "West"]:
+		var destination := box.get_node_or_null("Roads/%s/Destination" % direction) as Label
+		_expect(destination != null and not destination.text.is_empty(), "The sign gives a destination for %s" % direction)
+	var before := player.global_position
+	_send_key(KEY_RIGHT, true)
+	await _wait_for_physics()
+	_send_key(KEY_RIGHT, false)
+	_expect(before.is_equal_approx(player.global_position), "Aria waits while the directions box is open")
+	_tap_key(KEY_Z)
+	_expect(not box.visible, "Z closes the directions box")
+	await _verify_arrow(player, KEY_RIGHT, Vector2.RIGHT, "Aria can walk again after closing the directions")
+	_tap_key(KEY_Z)
+	_expect(box.visible, "The sign can be read a second time")
+	_tap_key(KEY_X)
+	_expect(not box.visible and not bool(player.get("menu_open")), "X closes the directions without opening the menu")
 
 func _verify_waypoint(world: Node, player: CharacterBody2D, node_path: String, expected_text: String) -> void:
 	var point := world.get_node_or_null(node_path) as Area2D

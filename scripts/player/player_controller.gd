@@ -8,6 +8,7 @@ const SPRITE_BASE_POSITION := Vector2(0.0, -35.0)
 const SPRITE_BASE_SCALE := Vector2(0.15, 0.15)
 
 var menu_open := false
+var world_text_open := false
 var menu_layer: CanvasLayer
 var menu_panel: Panel
 var facing := Vector2.DOWN
@@ -19,7 +20,7 @@ func _ready() -> void:
 
 func _physics_process(_delta: float) -> void:
 	_update_depth()
-	if menu_open:
+	if menu_open or world_text_open:
 		velocity = Vector2.ZERO
 		_update_animation(Vector2.ZERO)
 		return
@@ -38,6 +39,12 @@ func _physics_process(_delta: float) -> void:
 	move_and_slide()
 	_update_depth()
 	_update_animation(direction)
+
+func set_world_text_open(open: bool) -> void:
+	world_text_open = open
+	if open:
+		velocity = Vector2.ZERO
+		_update_animation(Vector2.ZERO)
 
 func _update_depth() -> void:
 	# Sort the character by her feet position so she appears behind objects to the south
@@ -76,7 +83,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 func interact_with_nearest() -> void:
-	if menu_open:
+	if menu_open or world_text_open:
 		return
 	var nearest: Node = null
 	var nearest_distance := INF

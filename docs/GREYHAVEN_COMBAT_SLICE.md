@@ -1,6 +1,6 @@
 # Greyhaven prologue and combat regression checks
 
-Greyhaven Outskirts is the enemy-free prologue. Start on the old north road, meet Elara at the notice board, and follow the eastern lanterns to survey the ruined chapel. The wayside well and travellers’ shelter are optional places to examine. The two exploration chests still work.
+Greyhaven Outskirts is the enemy-free prologue. Start on the old north road, read the sign for all four road directions, meet Elara just east of the crossroads, and follow the eastern lanterns to survey the ruined chapel. The wayside well and travellers’ shelter are optional places to examine. The two exploration chests still work.
 
 Older saves keep their inventory, earned rewards and completed-event history. An unfinished road goblin, forest wolf or ruin bandit encounter is cleared when the old save returns to Greyhaven; the old notice-board bounty is no longer offered.
 

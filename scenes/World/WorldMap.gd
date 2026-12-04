@@ -5,12 +5,20 @@ const GREYHAVEN_REFERENCE_OVERHAUL := preload("res://scenes/World/greyhaven_refe
 const ELARA_RECRUIT := preload("res://scenes/World/greyhaven_elara.gd")
 const WAYPOINT := preload("res://scenes/World/greyhaven_waypoint.gd")
 const CHAPEL_SURVEY := "greyhaven_chapel_surveyed"
+const CROSSROADS := Vector2(1090, 697)
+const CROSSROADS_ROADS := [
+	["NORTH", "Old North Road", "Toward the gates of Greyhaven."],
+	["EAST", "Chapel Road", "Follow the lanterns to the ruined chapel."],
+	["SOUTH", "Woodland Road", "Past the wayside well and into the woods."],
+	["WEST", "Cottage Lane", "The stone walls lead to the roadside cottage."]
+]
 const RETIRED_PATROLS := ["road_goblin", "forest_wolf", "ruin_bandit"]
 
 var objective_label: Label
 var observation_panel: PanelContainer
 var observation_label: Label
 var observation_timer: Timer
+var crossroads_panel: PanelContainer
 
 func _ready() -> void:
 	GameState.world_progress.current_scene = "res://scenes/World/WorldMap.tscn"
@@ -29,7 +37,7 @@ func _ready() -> void:
 func _prepare_reference_composition() -> void:
 	# Retire the prototype dressing and the oversized legacy east-side ruin/corruption.
 	# The base terrain and road remain as the gameplay floor while the focused art layers
-	# below rebuild Greyhaven around the cottage -> road -> board -> corrupted ruin flow.
+	# below rebuild Greyhaven around the cottage -> road -> crossroads -> corrupted ruin flow.
 	for path in [
 		"Environment/Corruption",
 		"Environment/Structures"
@@ -143,31 +151,32 @@ func _add_elara() -> void:
 		return
 	var recruit := ELARA_RECRUIT.new()
 	recruit.name = "ElaraRecruit"
-	# Stand just south of Greyhaven's notice board.
+	# Elara waits on the east verge, a short walk from the sign.
 	recruit.position = Vector2(1260, 710)
 	recruit.recruited.connect(_update_objective)
 	gameplay.add_child(recruit)
 
 func _add_prologue_waypoints() -> void:
-	_add_waypoint("GreyhavenNoticeBoard", "board", "Greyhaven Notice Board", "Read", Vector2(1260, 650))
+	_add_waypoint("CrossroadsSign", "crossroads", "Crossroads Sign", "Read", CROSSROADS, -132.0)
 	_add_waypoint("WaysideWell", "well", "Wayside Well", "Examine", Vector2(1136, 884))
 	_add_waypoint("TravellersRest", "rest", "Travellers’ Rest", "Examine", Vector2(1404, 932))
 	_add_waypoint("ChapelThreshold", "chapel", "Ruined Chapel", "Survey", Vector2(1715, 582))
 
-func _add_waypoint(node_name: String, id: String, title: String, verb: String, at: Vector2) -> void:
+func _add_waypoint(node_name: String, id: String, title: String, verb: String, at: Vector2, prompt_y := -72.0) -> void:
 	var waypoint := WAYPOINT.new()
 	waypoint.name = node_name
 	waypoint.waypoint = id
 	waypoint.title = title
 	waypoint.verb = verb
+	waypoint.prompt_offset_y = prompt_y
 	waypoint.position = at
 	waypoint.inspected.connect(_on_waypoint_inspected)
 	$Gameplay.add_child(waypoint)
 
 func _on_waypoint_inspected(waypoint: String) -> void:
 	match waypoint:
-		"board":
-			_show_observation("Road notice: The old chapel is northeast, past the lantern. Mind the broken steps.")
+		"crossroads":
+			_show_crossroads_directions()
 		"well":
 			_show_observation("The well rope is still damp. Someone drew water not long ago.")
 		"rest":
@@ -176,6 +185,81 @@ func _on_waypoint_inspected(waypoint: String) -> void:
 			GameState.record_completed_event(CHAPEL_SURVEY)
 			_update_objective()
 			_show_observation("Violet threads run through the mortar, but the ruined chapel is quiet.")
+
+func _input(event: InputEvent) -> void:
+	if crossroads_panel == null or not crossroads_panel.visible:
+		return
+	if event is InputEventKey:
+		get_viewport().set_input_as_handled()
+		if event.pressed and not event.echo and event.physical_keycode in [KEY_Z, KEY_X, KEY_ESCAPE]:
+			_close_crossroads_directions()
+
+func _show_crossroads_directions() -> void:
+	if crossroads_panel == null:
+		_build_crossroads_panel()
+	if observation_panel != null:
+		observation_panel.hide()
+	crossroads_panel.show()
+	$Gameplay/Player.set_world_text_open(true)
+
+func _close_crossroads_directions() -> void:
+	crossroads_panel.hide()
+	$Gameplay/Player.set_world_text_open(false)
+
+func _build_crossroads_panel() -> void:
+	crossroads_panel = PanelContainer.new()
+	crossroads_panel.name = "CrossroadsDirections"
+	$HUD.add_child(crossroads_panel)
+	crossroads_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	crossroads_panel.offset_left = -310
+	crossroads_panel.offset_right = 310
+	crossroads_panel.offset_top = -258
+	crossroads_panel.offset_bottom = -18
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.054, 0.046, 0.041, 0.97)
+	style.border_color = Color(0.62, 0.48, 0.29)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(7)
+	style.shadow_color = Color(0.01, 0.01, 0.01, 0.60)
+	style.shadow_size = 7
+	style.content_margin_left = 23
+	style.content_margin_right = 23
+	style.content_margin_top = 15
+	style.content_margin_bottom = 15
+	crossroads_panel.add_theme_stylebox_override("panel", style)
+
+	var rows := VBoxContainer.new()
+	rows.name = "Roads"
+	rows.add_theme_constant_override("separation", 8)
+	crossroads_panel.add_child(rows)
+	var title := Label.new()
+	title.text = "GREYHAVEN CROSSROADS"
+	title.add_theme_font_size_override("font_size", 19)
+	title.add_theme_color_override("font_color", Color(0.98, 0.86, 0.61))
+	rows.add_child(title)
+	rows.add_child(HSeparator.new())
+	for road in CROSSROADS_ROADS:
+		var row := HBoxContainer.new()
+		row.name = str(road[0]).capitalize()
+		row.add_theme_constant_override("separation", 10)
+		rows.add_child(row)
+		var direction := Label.new()
+		direction.text = road[0]
+		direction.custom_minimum_size.x = 64
+		direction.add_theme_color_override("font_color", Color(0.87, 0.70, 0.43))
+		row.add_child(direction)
+		var description := Label.new()
+		description.name = "Destination"
+		description.text = "%s · %s" % [road[1], road[2]]
+		description.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		description.add_theme_color_override("font_color", Color(0.96, 0.91, 0.81))
+		row.add_child(description)
+	var close_hint := Label.new()
+	close_hint.text = "Z: Close"
+	close_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	close_hint.add_theme_color_override("font_color", Color(0.75, 0.67, 0.54))
+	rows.add_child(close_hint)
 
 func _show_observation(message: String) -> void:
 	if observation_panel == null:
@@ -223,7 +307,7 @@ func _update_objective() -> void:
 		objective_label.add_theme_color_override("font_color", Color(0.95, 0.85, 0.65))
 		hud.add_child(objective_label)
 	if not GameState.party.has("Elara"):
-		objective_label.text = "Meet Elara at the notice board, northeast of the crossroads."
+		objective_label.text = "Meet Elara just east of the crossroads sign."
 	elif not GameState.world_progress.completed_events.has(CHAPEL_SURVEY):
 		objective_label.text = "Follow the lanterns east and survey the ruined chapel."
 	else:

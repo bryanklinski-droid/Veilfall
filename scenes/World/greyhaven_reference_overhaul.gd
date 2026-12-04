@@ -10,7 +10,7 @@ const WALL := preload("res://assets/art/world/greyhaven_mossy_wall.svg")
 const LANTERN := preload("res://assets/art/world/greyhaven_lantern.svg")
 const CORRUPT := preload("res://assets/art/world/greyhaven_corrupt_growth.svg")
 const CHAPEL := preload("res://assets/art/world/greyhaven_ruined_chapel.svg")
-const BOARD := preload("res://assets/art/world/greyhaven_notice_board.svg")
+const SIGN := preload("res://assets/art/world/greyhaven_crossroads_sign.svg")
 
 const PROLOGUE_PROPS := preload("res://assets/art/world/greyhaven_prologue_props.svg")
 
@@ -66,9 +66,12 @@ func _add_east_corruption() -> void:
 		_sprite(FLOWERS,d[0],d[1],Color(0.55,0.31,0.64,0.68),0.0,4)
 
 func _add_landmarks() -> void:
-	# Board scale is our prop anchor; chapel is deliberately much smaller than the old pass.
-	_sprite(BOARD,Vector2(1260,650),.43,Color(0.92,0.88,0.77,1.0),0.0,55)
-	_ellipse(Vector2(1260,704),Vector2(48,16),Color(0.02,0.025,0.02,0.22),-1)
+	# The sign's foot sits on the verge, clear of the four-way road.
+	var sign_foot: Vector2 = get_parent().CROSSROADS
+	var signpost := _sprite(SIGN, sign_foot, .64, Color(0.98, 0.95, 0.86), -.025, 2)
+	signpost.name = "CrossroadsSignArt"
+	signpost.offset.y = -84.0
+	_ellipse(sign_foot, Vector2(26, 9), Color(0.02, 0.026, 0.018, 0.36), 1)
 
 	_sprite(CHAPEL,Vector2(1715,480),.38,Color(0.72,0.72,0.70,0.96),0.01,58)
 	_ellipse(Vector2(1715,575),Vector2(82,22),Color(0.01,0.01,0.015,0.34),-1)
@@ -82,7 +85,7 @@ func _add_landmarks() -> void:
 		_sprite(STONE,d[0],d[1],Color(0.62,0.62,0.59,0.74),0.0,2)
 
 	# Keep the lantern artwork separate from the lighting on the canvas.
-	for d in [[Vector2(860,590),.44],[Vector2(1085,405),.39],[Vector2(920,930),.42],[Vector2(1312,665),.37]]:
+	for d in [[Vector2(860,590),.44],[Vector2(1085,405),.39],[Vector2(920,930),.42],[Vector2(1129,690),.37]]:
 		_sprite(LANTERN,d[0],d[1],Color(1.0,0.91,0.70,0.98),0.0,40)
 
 func _add_foreground() -> void:
@@ -200,7 +203,7 @@ func _add_scene_lights() -> void:
 	_place_light("WestRoadLantern", glow, Vector2(868, 581), amber, 1.62, 0.74)
 	_place_light("NorthRoadLantern", glow, Vector2(1092, 397), amber, 1.48, 0.66)
 	_place_light("CrossroadsLantern", glow, Vector2(928, 921), amber, 1.82, 0.84)
-	_place_light("NoticeBoardLantern", glow, Vector2(1319, 657), amber, 1.52, 0.74)
+	_place_light("SignpostLantern", glow, Vector2(1135, 682), amber, 1.52, 0.74)
 
 	_place_light("WellLantern", glow, Vector2(1200, 850), amber, 1.28, 0.57)
 	_place_light("ShelterLantern", glow, Vector2(1464, 899), amber, 1.36, 0.65)
