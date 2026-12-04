@@ -243,10 +243,6 @@ scale=Vector2(0.72,0.72)
 modulate=Color(0.50,0.40,0.48,0.9)
 
 [node name="Props" type="Node2D" parent="Environment"]
-[node name="R1" type="Sprite2D" parent="Environment/Props"]
-texture=ExtResource("7_rock")
-position=Vector2(825,590)
-scale=Vector2(0.9,0.9)
 [node name="R2" type="Sprite2D" parent="Environment/Props"]
 texture=ExtResource("7_rock")
 position=Vector2(1190,930)
@@ -275,10 +271,6 @@ scale=Vector2(0.48,0.48)
 texture=ExtResource("7_rock")
 position=Vector2(1870,610)
 scale=Vector2(0.58,0.58)
-[node name="FallenBranch1" type="Line2D" parent="Environment/Props"]
-points=PackedVector2Array(575,675,615,660,650,675,685,650)
-width=7.0
-default_color=Color(0.24,0.16,0.10,0.72)
 [node name="FallenBranch2" type="Line2D" parent="Environment/Props"]
 points=PackedVector2Array(1320,1000,1360,985,1405,1005)
 width=6.0

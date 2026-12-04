@@ -10,6 +10,7 @@ const WALL := preload("res://assets/art/world/greyhaven_mossy_wall.svg")
 const LANTERN := preload("res://assets/art/world/greyhaven_lantern.svg")
 const CORRUPT := preload("res://assets/art/world/greyhaven_corrupt_growth.svg")
 const CHAPEL := preload("res://assets/art/world/greyhaven_ruined_chapel.svg")
+const COTTAGE_LANDMARK := preload("res://scenes/World/greyhaven_landmark.gd")
 const SIGN := preload("res://assets/art/world/greyhaven_crossroads_sign.svg")
 
 const PROLOGUE_PROPS := preload("res://assets/art/world/greyhaven_prologue_props.svg")
@@ -90,9 +91,9 @@ func _add_landmarks() -> void:
 
 func _add_foreground() -> void:
 	# Dense edge clusters frame the route without filling the player's corridor.
-	for d in [[Vector2(700,620),.46],[Vector2(760,675),.34],[Vector2(1210,575),.36],[Vector2(1320,720),.40],[Vector2(720,880),.40],[Vector2(1260,920),.36]]:
+	for d in [[Vector2(703,669),.39],[Vector2(1210,575),.36],[Vector2(1320,720),.40],[Vector2(720,880),.40],[Vector2(1260,920),.36]]:
 		_sprite(FOLIAGE,d[0],d[1],Color(0.67,0.76,0.62,0.82),0.0,4)
-	for d in [[Vector2(735,650),.25],[Vector2(1290,690),.24],[Vector2(755,900),.22],[Vector2(1235,895),.22]]:
+	for d in [[Vector2(731,688),.22],[Vector2(1290,690),.24],[Vector2(755,900),.22],[Vector2(1235,895),.22]]:
 		_sprite(FLOWERS,d[0],d[1],Color(0.86,0.81,0.66,0.84),0.0,6)
 
 	for d in [[Vector2(125,1190),1.22,-.04],[Vector2(330,1270),1.08,.03],[Vector2(1815,1210),1.20,.04],[Vector2(1990,1275),1.06,-.03]]:
@@ -138,7 +139,7 @@ func _add_prologue_clearings() -> void:
 		low.z_index = 2
 
 	# Larger bushes and small flowering beds build up the north and cottage verges.
-	for d in [[Vector2(802, 454), .55], [Vector2(844, 480), .35], [Vector2(764, 513), .44],
+	for d in [[Vector2(810, 449), .49], [Vector2(849, 481), .32],
 			[Vector2(861, 391), .50], [Vector2(1065, 463), .57], [Vector2(1122, 477), .41],
 			[Vector2(1174, 447), .52], [Vector2(1283, 506), .54], [Vector2(1342, 541), .66],
 			[Vector2(1401, 550), .46], [Vector2(1435, 515), .47], [Vector2(1492, 466), .56],
@@ -199,7 +200,7 @@ func _add_scene_lights() -> void:
 	glow.fill_to = Vector2(1.0, 0.5)
 
 	var amber := Color(1.0, 0.70, 0.38)
-	_place_light("CottageApproach", glow, Vector2(821, 524), amber, 1.65, 0.72)
+	_place_light("CottageApproach", glow, COTTAGE_LANDMARK.COTTAGE_LAMP + Vector2(8, -10), amber, 1.52, 0.68)
 	_place_light("WestRoadLantern", glow, Vector2(868, 581), amber, 1.62, 0.74)
 	_place_light("NorthRoadLantern", glow, Vector2(1092, 397), amber, 1.48, 0.66)
 	_place_light("CrossroadsLantern", glow, Vector2(928, 921), amber, 1.82, 0.84)

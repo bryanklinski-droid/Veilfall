@@ -9,6 +9,9 @@ const FENCE := preload("res://assets/art/world/greyhaven_fence.svg")
 const LANTERN := preload("res://assets/art/world/greyhaven_lantern.svg")
 const STONE := preload("res://assets/art/world/greyhaven_stone.svg")
 const ROADSIDE_CLUTTER := preload("res://assets/art/world/greyhaven_roadside_clutter.svg")
+const COTTAGE_LAMP := Vector2(466, 576)
+const COTTAGE_LAMP_SCALE := 0.46
+const COTTAGE_SUPPLIES := Vector2(761, 481)
 
 func _ready() -> void:
 	z_index = 0
@@ -115,7 +118,7 @@ func _add_house_composition() -> void:
 
 	for stone_data in [
 		[Vector2(550,544),0.105,-0.10],[Vector2(575,576),0.075,0.08],[Vector2(535,616),0.08,0.04],
-		[Vector2(586,649),0.065,-0.06],[Vector2(554,684),0.065,0.05],[Vector2(764,566),0.105,-0.08]
+		[Vector2(586,649),0.065,-0.06],[Vector2(554,684),0.065,0.05]
 	]:
 		_sprite(STONE, stone_data[0], stone_data[1], Color(0.76,0.77,0.70,0.48), stone_data[2], -2)
 
@@ -133,24 +136,17 @@ func _add_house_composition() -> void:
 	_sprite(FOLIAGE, Vector2(315,526), 0.70, Color(0.72,0.80,0.67,0.87), -0.05, 4)
 	_sprite(FLOWER_BED, Vector2(365,573), 0.48, Color(0.88,0.85,0.69,0.88), -0.035, 8)
 	_sprite(FOLIAGE, Vector2(424,584), 0.34, Color(0.68,0.76,0.63,0.76), 0.055, 6)
-	_sprite(FOLIAGE, Vector2(752,526), 0.62, Color(0.69,0.78,0.64,0.84), 0.05, 5)
-	_sprite(FLOWER_BED, Vector2(724,584), 0.41, Color(0.81,0.79,0.65,0.84), -0.045, 8)
-	_sprite(FOLIAGE, Vector2(784,601), 0.31, Color(0.66,0.74,0.60,0.70), 0.06, 7)
+	_sprite(FLOWER_BED, Vector2(721,583), 0.29, Color(0.81,0.79,0.65,0.84), -0.045, 8)
 
-	# Fence fragments are smaller, offset, and partially swallowed by plants.
+	# Keep the fence on the garden side, away from the crossroads approach.
 	_sprite(FENCE, Vector2(298,623), 0.35, Color(0.68,0.62,0.51,0.73), -0.07, 5)
 	_sprite(FENCE, Vector2(367,638), 0.25, Color(0.64,0.59,0.49,0.63), 0.04, 5)
-	_sprite(FENCE, Vector2(742,638), 0.27, Color(0.64,0.59,0.49,0.66), -0.045, 5)
-	_sprite(FENCE, Vector2(795,647), 0.19, Color(0.60,0.56,0.47,0.58), 0.035, 5)
 	_sprite(FOLIAGE, Vector2(320,642), 0.24, Color(0.62,0.71,0.58,0.60), 0.02, 8)
-	_sprite(FOLIAGE, Vector2(765,653), 0.22, Color(0.61,0.70,0.57,0.58), -0.02, 8)
 
-	# Story props and warm light remain one compact working corner.
-	_sprite(ROADSIDE_CLUTTER, Vector2(770,582), 0.41, Color(0.88,0.80,0.67,0.91), 0.02, 8)
-	_sprite(STONE, Vector2(824,612), 0.20, Color(0.78,0.80,0.75,0.69), -0.04, 3)
-	_ellipse(Vector2(815,590), Vector2(82,34), Color(0.95,0.58,0.25,0.07), -1)
-	_ellipse(Vector2(815,590), Vector2(42,20), Color(1.0,0.72,0.36,0.06), -1)
-	_sprite(LANTERN, Vector2(810,535), 0.58, Color(1.0,0.90,0.72,0.98), 0.0, 45)
+	# Put supplies beside the cottage, not on the path. Let the doorway lantern
+	# and the crossroads lantern mark two distinct places with clear ground between.
+	_sprite(ROADSIDE_CLUTTER, COTTAGE_SUPPLIES, 0.33, Color(0.81,0.77,0.63,0.91), 0.02, 23)
+	_sprite(LANTERN, COTTAGE_LAMP, COTTAGE_LAMP_SCALE, Color(1.0,0.90,0.72,0.98), 0.0, 28)
 
 	# Fine edge growth keeps the open approach readable while breaking up bare ground.
 	_sprite(FOLIAGE, Vector2(468,648), 0.19, Color(0.64,0.72,0.59,0.49), -0.03, 1)
@@ -163,8 +159,8 @@ func _add_house_composition() -> void:
 	_add_static_box("LeftFoundationWallCollision", Vector2(392,562), Vector2(98,20))
 	_add_static_box("RightFoundationWallCollision", Vector2(704,570), Vector2(88,20))
 	_add_static_box("FenceCollision", Vector2(312,628), Vector2(88,16))
-	_add_static_box("ClutterCollision", Vector2(770,590), Vector2(62,30))
-	_add_static_circle("LanternCollision", Vector2(810,572), 13.0)
+	_add_static_box("ClutterCollision", COTTAGE_SUPPLIES + Vector2(14, 20), Vector2(33, 15))
+	_add_static_circle("LanternCollision", COTTAGE_LAMP + Vector2(-10, 27), 9.0)
 
 func _add_intersection_light_pools() -> void:
 	for center in [Vector2(865,718),Vector2(1115,718),Vector2(865,902),Vector2(1115,902)]:
@@ -173,13 +169,13 @@ func _add_intersection_light_pools() -> void:
 
 func _add_roadside_clusters() -> void:
 	for data in [
-		[Vector2(760,682),0.45,-0.05],[Vector2(812,660),0.36,0.04],
+		[Vector2(780,690),0.24,-0.10],
 		[Vector2(1190,675),0.42,0.03],[Vector2(1245,700),0.34,-0.05],
 		[Vector2(785,865),0.42,0.05],[Vector2(1218,872),0.38,-0.04]
 	]:
 		_sprite(FOLIAGE, data[0], data[1], Color(0.72,0.80,0.66,0.72), data[2], 3)
 	for data in [
-		[Vector2(790,706),0.30,-0.04],[Vector2(1220,720),0.28,0.03],
+		[Vector2(822,674),0.19,0.08],[Vector2(1220,720),0.28,0.03],
 		[Vector2(805,892),0.27,0.04],[Vector2(1200,900),0.25,-0.03]
 	]:
 		_sprite(FLOWER_BED, data[0], data[1], Color(0.82,0.80,0.65,0.70), data[2], 4)

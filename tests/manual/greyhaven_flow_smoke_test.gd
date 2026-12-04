@@ -72,6 +72,11 @@ func _play(title: Node) -> void:
 	_expect_no_enemies(world, "New Game spawns no enemy encounters")
 	if not _expect(player != null and chest != null, "Greyhaven contains Aria and a roadside chest"):
 		return
+	await _wait_for_physics()
+	_expect(not player.test_move(Transform2D(0.0, Vector2(895, 605)), Vector2(-340, 0)),
+		"The cottage approach is clear westbound with no leftover prop collision")
+	_expect(not player.test_move(Transform2D(0.0, Vector2(555, 605)), Vector2(0, -48)),
+		"The cottage walkway is clear up to the door")
 	await _verify_controls(player, chest)
 	_expect(InventoryManager.get_item_count(POTION) == 3, "Roadside chest grants three potions")
 	_tap_key(KEY_Z)

@@ -157,7 +157,7 @@ func _add_elara() -> void:
 	gameplay.add_child(recruit)
 
 func _add_prologue_waypoints() -> void:
-	_add_waypoint("CrossroadsSign", "crossroads", "Crossroads Sign", "Read", CROSSROADS, -115.0)
+	_add_waypoint("CrossroadsSign", "crossroads", "Crossroads Sign", "Read", CROSSROADS, -151.0)
 	_add_waypoint("WaysideWell", "well", "Wayside Well", "Examine", Vector2(1136, 884))
 	_add_waypoint("TravellersRest", "rest", "Travellers’ Rest", "Examine", Vector2(1404, 932))
 	_add_waypoint("ChapelThreshold", "chapel", "Ruined Chapel", "Survey", Vector2(1715, 582))

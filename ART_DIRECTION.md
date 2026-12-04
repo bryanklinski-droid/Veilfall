@@ -86,3 +86,7 @@ Start with the playable crossroads, not a larger map. Upgrade the original art i
 3. Atmosphere and presentation: convincing contact shadows, amber pools of lantern light against violet corruption, foreground framing, and unobstructed prompts and HUD.
 
 Compare matched-camera Godot captures at the crossroads, cottage approach and chapel approach. The first terrain pass is a baseline, not the visual target. Keep collisions, interactions, save positions, and routes independent of the artwork.
+
+### Spacing check for every art addition
+
+Play through the edited area and capture it in Godot from the usual approaches, not just a centered editor view. Scan the whole frame for hard props sharing the same silhouette, repetitive clumps, blind collision, prompts obscured by scenery, and crowded paths. Separate or remove competing props before adding more, and keep clear space around doors, signs, trail junctions, and interaction points. Foliage can soften the base of an object, and canopies can frame the view, when the object and route are still readable. If props move, verify that their collision moved too.
