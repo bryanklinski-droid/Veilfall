@@ -49,6 +49,11 @@ texture = ExtResource("3_lantern")
 position = Vector2(814, 369)
 scale = Vector2(0.46, 0.46)
 
+[node name="EastTrailLantern" type="Sprite2D" parent="."]
+texture = ExtResource("3_lantern")
+position = Vector2(831, 575)
+scale = Vector2(0.46, 0.46)
+
 [node name="Bounds" type="StaticBody2D" parent="."]
 
 [node name="North" type="CollisionShape2D" parent="Bounds"]

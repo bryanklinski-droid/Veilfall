@@ -1,5 +1,9 @@
 extends Node2D
 
+const FOREST := "res://scenes/World/DarkForestTrail.tscn"
+const FOREST_ARRIVAL := Vector2(720, 575)
+const FOREST_TRACE := "dark_forest_trace_found"
+const FOREST_REPORTED := "dark_forest_trace_reported"
 const APPROACH := "res://scenes/World/GreyhavenApproach.tscn"
 const APPROACH_ENTRY := Vector2(720, 355)
 const SAFE_CHECKPOINT := Vector2(720, 431)
@@ -15,10 +19,14 @@ func _ready() -> void:
 	GameState.world_progress.current_scene = scene_file_path
 	if "GreyhavenGatehouse" not in GameState.world_progress.visited_areas:
 		GameState.world_progress.visited_areas.append("GreyhavenGatehouse")
-	if GameState.world_progress.get("return_position", []) == [SAFE_CHECKPOINT.x, SAFE_CHECKPOINT.y]:
-		player.position = SAFE_CHECKPOINT
+	var saved: Variant = GameState.world_progress.get("return_position", [])
+	for point in [SAFE_CHECKPOINT, FOREST_ARRIVAL]:
+		if saved == [point.x, point.y]:
+			player.position = point
+			break
 	_add_waypoint("WatchDoor", "report", Vector2(720, 367))
 	_add_waypoint("SouthRoad", "return", Vector2(720, 814))
+	_add_waypoint("EastTrail", "forest", Vector2(799, 575))
 	_update_objective()
 
 func _add_waypoint(node_name: String, id: String, at: Vector2) -> void:
@@ -32,19 +40,34 @@ func _add_waypoint(node_name: String, id: String, at: Vector2) -> void:
 func _on_inspected(id: String) -> void:
 	if id == "report":
 		_open_report()
+	elif id == "forest":
+		if REPORTED not in GameState.world_progress.completed_events:
+			_open_note("Watch notice", "Check in with Captain Blake at the watch door before taking the east trail.")
+		elif get_tree().change_scene_to_file(FOREST) == OK:
+			GameState.world_progress.erase("return_position")
 	elif id == "return" and get_tree().change_scene_to_file(APPROACH) == OK:
 		GameState.world_progress["return_position"] = [APPROACH_ENTRY.x, APPROACH_ENTRY.y]
 
 func _open_report() -> void:
-	$HUD/Report/Lines/Speaker.text = BLAKE.display_name
-	var body: Label = $HUD/Report/Lines/Body
+	var line: String
 	if REPORTED not in GameState.world_progress.completed_events:
-		body.text = "Aria, Elara. Thank you for clearing the north road. Violet threads in the chapel mortar, you say? My watch saw the same marks on the Dark Forest trail. I'll send word to the patrol."
+		line = "My watch saw the same violet marks in the Dark Forest. Take the east trail and see how far they spread."
 		GameState.world_progress["return_position"] = [SAFE_CHECKPOINT.x, SAFE_CHECKPOINT.y]
 		GameState.record_completed_event(REPORTED)
+	elif FOREST_TRACE in GameState.world_progress.completed_events and FOREST_REPORTED not in GameState.world_progress.completed_events:
+		line = "The same marks on the old trail stone? Then the chapel wasn't where this started. I'll send the watch to secure the trail."
+		GameState.world_progress["return_position"] = [SAFE_CHECKPOINT.x, SAFE_CHECKPOINT.y]
+		GameState.record_completed_event(FOREST_REPORTED)
+	elif FOREST_REPORTED in GameState.world_progress.completed_events:
+		line = "I've logged both reports. The watch will keep the road open."
 	else:
-		body.text = "I've logged your report. The watch will keep the north road open."
+		line = "I've logged your report. Check the Dark Forest from the east trail."
 	_update_objective()
+	_open_note(BLAKE.display_name, line)
+
+func _open_note(speaker: String, line: String) -> void:
+	$HUD/Report/Lines/Speaker.text = speaker
+	$HUD/Report/Lines/Body.text = line
 	report.show()
 	player.set_world_text_open(true)
 
@@ -57,7 +80,11 @@ func _input(event: InputEvent) -> void:
 		player.set_world_text_open(false)
 
 func _update_objective() -> void:
-	if REPORTED in GameState.world_progress.completed_events:
-		objective.text = "Report filed. Press Z at the south end to return to the Approach."
+	if FOREST_REPORTED in GameState.world_progress.completed_events:
+		objective.text = "Investigation complete. The east trail remains open."
+	elif FOREST_TRACE in GameState.world_progress.completed_events:
+		objective.text = "Tell Captain Blake what you found in the Dark Forest."
+	elif REPORTED in GameState.world_progress.completed_events:
+		objective.text = "Follow the east lantern. Press Z to enter the Dark Forest."
 	else:
 		objective.text = "Report the chapel findings to Captain Blake. Press Z at the watch door."

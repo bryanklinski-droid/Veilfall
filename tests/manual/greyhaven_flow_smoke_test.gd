@@ -5,6 +5,9 @@ extends Node
 const TITLE := "res://scenes/title/TitleScreen.tscn"
 const WORLD := "res://scenes/World/WorldMap.tscn"
 const GATEHOUSE := "res://scenes/World/GreyhavenGatehouse.tscn"
+const FOREST := "res://scenes/World/DarkForestTrail.tscn"
+const TRACE := "dark_forest_trace_found"
+const TRACE_REPORTED := "dark_forest_trace_reported"
 const REPORT_EVENT := "greyhaven_watch_report_filed"
 const APPROACH := "res://scenes/World/GreyhavenApproach.tscn"
 const NORTH_EXIT := "Gameplay/NorthRoadToGreyhaven"
@@ -38,7 +41,7 @@ func _ready() -> void:
 		tree.quit(1)
 		return
 	var mode := OS.get_cmdline_user_args()
-	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "gatehouse", "reported", "approach_return", "back"]:
+	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "gatehouse", "reported", "forest", "trace", "forest_return", "approach_return", "back"]:
 		tree.quit(1)
 		return
 	if mode[0] == "play" and SaveManager.has_save_file():
@@ -76,6 +79,12 @@ func _ready() -> void:
 		await _verify_gatehouse(title)
 	elif mode[0] == "reported":
 		await _verify_reported_save(title)
+	elif mode[0] == "forest":
+		await _verify_forest(title)
+	elif mode[0] == "trace":
+		await _verify_trace_save(title)
+	elif mode[0] == "forest_return":
+		await _verify_forest_return(title)
 	elif mode[0] == "approach_return":
 		await _verify_approach_return(title)
 	else:
@@ -516,6 +525,12 @@ func _verify_gatehouse(title: Node) -> void:
 	_expect_no_enemies(gatehouse, "The gatehouse is safe")
 	_tap_key(KEY_Z)
 	_expect(not report.visible, "The report cannot be filed out of range")
+	player.position = Vector2(747, 575)
+	await _wait_for_physics()
+	_tap_key(KEY_Z)
+	_expect(report.visible and get_tree().current_scene == gatehouse, "The forest is gated by Blake's briefing")
+	_expect(not GameState.world_progress.completed_events.has(REPORT_EVENT), "Checking the gate does not file the report")
+	_tap_key(KEY_Z)
 	player.position = Vector2(720, 410)
 	await _wait_for_physics()
 	_tap_key(KEY_Z)
@@ -548,6 +563,66 @@ func _verify_reported_save(title: Node) -> void:
 	_expect(GameState.world_progress.completed_events.count(REPORT_EVENT) == 1, "Revisiting cannot file the same report twice")
 	_tap_key(KEY_X)
 	_expect(not report.visible and not bool(player.get("menu_open")), "X dismisses dialogue without opening the menu")
+	player.position = Vector2(747, 575)
+	await _wait_for_physics()
+	_tap_key(KEY_Z)
+	await get_tree().scene_changed
+	var forest := get_tree().current_scene
+	_expect(forest.scene_file_path == FOREST, "The briefing opens the east trail to the Dark Forest")
+	_expect((forest.get_node("Gameplay/Player") as Node2D).position == Vector2(720, 742), "Arrival starts at the trail entrance")
+
+func _verify_forest(title: Node) -> void:
+	(title.get("continue_button") as Button).pressed.emit()
+	await get_tree().scene_changed
+	var forest := get_tree().current_scene
+	if not _expect(forest.scene_file_path == FOREST, "Continue restores the forest entrance"):
+		return
+	var player := forest.get_node("Gameplay/Player") as CharacterBody2D
+	_expect(player.position == Vector2(720, 742), "The briefing spawn does not bleed into forest coordinates")
+	var stone := forest.get_node("Gameplay/OldTrailStone") as Area2D
+	_expect(_has_no_overhead_text(stone), "No floating prompt appears at the trail stone")
+	player.position = Vector2(720, 422)
+	await _wait_for_physics()
+	_tap_key(KEY_Z)
+	var objective := forest.get_node("HUD/Objective") as Label
+	_expect("violet veins match" in objective.text, "Inspecting the trail stone confirms the chapel clue")
+	_tap_key(KEY_Z)
+	_expect(GameState.world_progress.completed_events.count(TRACE) == 1, "Inspecting the evidence twice records one finding")
+
+func _verify_trace_save(title: Node) -> void:
+	(title.get("continue_button") as Button).pressed.emit()
+	await get_tree().scene_changed
+	var forest := get_tree().current_scene
+	if not _expect(forest.scene_file_path == FOREST, "Continue restores the forest after the investigation"):
+		return
+	var player := forest.get_node("Gameplay/Player") as CharacterBody2D
+	_expect(player.position == Vector2(720, 427), "Continue resumes beside the trail stone")
+	_expect(GameState.world_progress.completed_events.count(TRACE) == 1, "The finding survives a new process")
+	player.position = Vector2(720, 774)
+	await _wait_for_physics()
+	_tap_key(KEY_Z)
+	await get_tree().scene_changed
+	var gatehouse := get_tree().current_scene
+	_expect(gatehouse.scene_file_path == GATEHOUSE, "Leaving the forest returns to Greyhaven")
+	_expect((gatehouse.get_node("Gameplay/Player") as Node2D).position == Vector2(720, 575), "Backtracking returns to the east fork")
+
+func _verify_forest_return(title: Node) -> void:
+	(title.get("continue_button") as Button).pressed.emit()
+	await get_tree().scene_changed
+	var gatehouse := get_tree().current_scene
+	if not _expect(gatehouse.scene_file_path == GATEHOUSE, "Continue uses Greyhaven after leaving the trail"):
+		return
+	var player := gatehouse.get_node("Gameplay/Player") as CharacterBody2D
+	_expect(player.position == Vector2(720, 575), "Continue restores the east fork after backtracking")
+	_expect("Tell Captain Blake" in (gatehouse.get_node("HUD/Objective") as Label).text, "The forest finding is ready to turn in")
+	player.position = Vector2(720, 410)
+	await _wait_for_physics()
+	_tap_key(KEY_Z)
+	_expect(GameState.world_progress.completed_events.count(TRACE_REPORTED) == 1, "Reporting the finding completes the investigation")
+	_tap_key(KEY_Z)
+	_tap_key(KEY_Z)
+	_expect(GameState.world_progress.completed_events.count(TRACE_REPORTED) == 1, "Blake cannot repeat the same turn-in")
+	_tap_key(KEY_Z)
 	player.position = Vector2(720, 774)
 	await _wait_for_physics()
 	_tap_key(KEY_Z)
@@ -587,6 +662,7 @@ func _verify_back_save(title: Node) -> void:
 	_expect(GameState.party.count("Elara") == 1, "Elara remains recruited after travelling back")
 	_expect(GameState.world_progress.opened_chests.has(CHEST_ID), "Loot history survives both map transitions")
 	_expect(GameState.world_progress.completed_events.count(REPORT_EVENT) == 1, "The watch report persists when returning to the prologue")
+	_expect(GameState.world_progress.completed_events.count(TRACE_REPORTED) == 1, "The forest investigation stays completed after returning to the prologue")
 
 func _has_no_overhead_text(target: Node) -> bool:
 	return (target.find_children("*", "Label", true, false).is_empty()
