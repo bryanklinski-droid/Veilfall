@@ -76,8 +76,9 @@ func _update_animation(direction: Vector2) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.physical_keycode == KEY_Z:
-			interact_with_nearest()
+			# Interaction may remove this scene immediately.
 			get_viewport().set_input_as_handled()
+			interact_with_nearest()
 		elif event.physical_keycode == KEY_X:
 			toggle_menu()
 			get_viewport().set_input_as_handled()

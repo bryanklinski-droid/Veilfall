@@ -4,6 +4,9 @@ extends Node
 # New Game, defeat, retry, victory, recruitment, and Continue in isolated processes.
 const TITLE := "res://scenes/title/TitleScreen.tscn"
 const WORLD := "res://scenes/World/WorldMap.tscn"
+const APPROACH := "res://scenes/World/GreyhavenApproach.tscn"
+const NORTH_EXIT := "Gameplay/NorthRoadToGreyhaven"
+const CHECKPOINT_EVENT := "greyhaven_north_checkpoint_checked"
 const BATTLE := "res://scenes/battle/Battle.tscn"
 const CHEST := "Gameplay/RoadsideChest"
 const ENCOUNTER := preload("res://scenes/World/battle_encounter.gd")
@@ -29,7 +32,7 @@ func _ready() -> void:
 		tree.quit(1)
 		return
 	var mode := OS.get_cmdline_user_args()
-	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed"]:
+	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "back"]:
 		tree.quit(1)
 		return
 	if mode[0] == "play" and SaveManager.has_save_file():
@@ -53,8 +56,14 @@ func _ready() -> void:
 		await _continue_game(title)
 	elif mode[0] == "recruited":
 		await _verify_recruited_save(title)
-	else:
+	elif mode[0] == "surveyed":
 		await _verify_survey_save(title)
+	elif mode[0] == "approach":
+		await _verify_approach_save(title)
+	elif mode[0] == "checkpoint":
+		await _verify_checkpoint_save(title)
+	else:
+		await _verify_back_save(title)
 	print("Greyhaven flow (%s): %d failures" % [mode[0], failures])
 	tree.quit(0 if failures == 0 else 1)
 
@@ -70,12 +79,15 @@ func _play(title: Node) -> void:
 	var player := world.get_node_or_null("Gameplay/Player") as CharacterBody2D
 	var chest := world.get_node_or_null(CHEST) as Area2D
 	_expect_no_enemies(world, "New Game spawns no enemy encounters")
+	await _verify_waypoint(world, player, NORTH_EXIT, "Meet Elara")
+	player.global_position = Vector2(990, 930)
+	await _wait_for_physics()
 	var interactables := 0
 	for target in get_tree().get_nodes_in_group("interactable"):
 		if world.is_ancestor_of(target):
 			interactables += 1
 			_expect(_has_no_overhead_text(target), "%s has no floating interaction text" % target.name)
-	_expect(interactables == 7, "Elara, two chests, and four landmarks remain interactable")
+	_expect(interactables == 8, "Elara, two chests, four landmarks and the north exit are interactable")
 	if not _expect(player != null and chest != null, "Greyhaven contains Aria and a roadside chest"):
 		return
 	await _wait_for_physics()
@@ -262,12 +274,13 @@ func _verify_recruited_save(title: Node) -> void:
 	var objective := world.get("objective_label") as Label
 	_expect("survey the ruined chapel" in objective.text, "After recruiting Elara the HUD points to the chapel")
 	var before: int = GameState.party_gold
+	await _verify_waypoint(world, player, NORTH_EXIT, "Survey the ruined chapel")
 	await _verify_crossroads_sign(world, player)
 	await _verify_waypoint(world, player, "Gameplay/WaysideWell", "well rope")
 	await _verify_waypoint(world, player, "Gameplay/TravellersRest", "rolled blanket")
 	await _verify_waypoint(world, player, "Gameplay/ChapelThreshold", "Violet threads")
 	_expect(GameState.world_progress.completed_events.count(CHAPEL_EVENT) == 1, "Surveying records prologue progress once")
-	_expect("Prologue objectives complete" in objective.text, "The chapel survey completes the prologue objective")
+	_expect("Follow the north road" in objective.text, "The chapel survey unlocks the route north")
 	_tap_key(KEY_Z)
 	_expect(GameState.world_progress.completed_events.count(CHAPEL_EVENT) == 1, "Reading a landmark again does not duplicate progress")
 	_expect(GameState.party_gold == before, "Reading landmarks cannot pay the retired patrol bounty")
@@ -327,9 +340,78 @@ func _verify_survey_save(title: Node) -> void:
 	_expect(GameState.world_progress.completed_events.count(CHAPEL_EVENT) == 1, "Continue preserves the chapel survey")
 	_expect(GameState.party.count("Elara") == 1, "Continue preserves recruited Elara")
 	var objective := world.get("objective_label") as Label
-	_expect("Prologue objectives complete" in objective.text, "Continue restores the completed prologue objective")
+	_expect("Follow the north road" in objective.text, "Continue points the player to the open north road")
 	var balance := FileAccess.get_file_as_string(EXPECTED_GOLD)
 	_expect(balance.is_valid_int() and GameState.party_gold == int(balance), "The prologue preserves the prior balance")
+
+	var player := world.get_node("Gameplay/Player") as CharacterBody2D
+	# Walk into Z range along the normal road rather than interacting from a test warp.
+	player.global_position = Vector2(1000, 178)
+	_send_key(KEY_UP, true)
+	for i in range(15):
+		await get_tree().physics_frame
+	_send_key(KEY_UP, false)
+	await _wait_for_physics()
+	_expect(player.position.y < 147, "The north road is walkable")
+	_tap_key(KEY_Z)
+	await get_tree().scene_changed
+	var approach := get_tree().current_scene
+	_expect(approach.scene_file_path == APPROACH, "Z at the north road enters a new map")
+	player = approach.get_node("Gameplay/Player") as CharacterBody2D
+	_expect(player.position == Vector2(720, 742), "Map travel drops old Outskirts coordinates")
+	_expect(GameState.world_progress.current_scene == APPROACH, "Travel records the new playable scene")
+	_expect(GameState.party.count("Elara") == 1, "The party crosses the map boundary together")
+
+func _verify_approach_save(title: Node) -> void:
+	(title.get("continue_button") as Button).pressed.emit()
+	await get_tree().scene_changed
+	var approach := get_tree().current_scene
+	if not _expect(approach.scene_file_path == APPROACH, "Continue enters the same map after crossing north"):
+		return
+	var player := approach.get_node("Gameplay/Player") as CharacterBody2D
+	_expect(player.position == Vector2(720, 742), "Continue starts at the southern entry before the checkpoint")
+	await _verify_arrow(player, KEY_UP, Vector2.UP, "Aria can walk to the checkpoint")
+	var gate := approach.get_node("Gameplay/NorthCheckpoint") as Area2D
+	_expect(_has_no_overhead_text(gate), "The checkpoint has no floating interaction label")
+	player.position = gate.position + Vector2(0, 45)
+	await _wait_for_physics()
+	_tap_key(KEY_Z)
+	_expect(GameState.world_progress.completed_events.count(CHECKPOINT_EVENT) == 1, "Checking the gate completes the new objective")
+	var objective := approach.get_node("HUD/Objective") as Label
+	_expect("road is barricaded" in objective.text, "The HUD explains why the gate is unavailable")
+	_tap_key(KEY_Z)
+	_expect(GameState.world_progress.completed_events.count(CHECKPOINT_EVENT) == 1, "Repeated checks cannot duplicate the checkpoint event")
+
+func _verify_checkpoint_save(title: Node) -> void:
+	(title.get("continue_button") as Button).pressed.emit()
+	await get_tree().scene_changed
+	var approach := get_tree().current_scene
+	if not _expect(approach.scene_file_path == APPROACH, "Continue still uses the approach after finding the gate"):
+		return
+	var player := approach.get_node("Gameplay/Player") as CharacterBody2D
+	_expect(player.position == Vector2(720, 355), "Continue respawns at the checked gate")
+	_expect(GameState.world_progress.completed_events.count(CHECKPOINT_EVENT) == 1, "Continue remembers the checkpoint objective")
+	player.position = Vector2(720, 774)
+	await _wait_for_physics()
+	_tap_key(KEY_Z)
+	await get_tree().scene_changed
+	var world := get_tree().current_scene
+	_expect(world.scene_file_path == WORLD, "Z at the south exit returns to the Outskirts")
+	player = world.get_node("Gameplay/Player") as CharacterBody2D
+	_expect(player.position == Vector2(1000, 175), "Southbound travel places Aria on the Outskirts side of the road")
+	_expect_no_enemies(world, "Returning from the approach does not spawn prologue enemies")
+
+func _verify_back_save(title: Node) -> void:
+	(title.get("continue_button") as Button).pressed.emit()
+	await get_tree().scene_changed
+	var world := get_tree().current_scene
+	if not _expect(world.scene_file_path == WORLD, "Continue honors the last southbound transition"):
+		return
+	var player := world.get_node("Gameplay/Player") as CharacterBody2D
+	_expect(player.position == Vector2(1000, 175), "Continue restores the southbound arrival")
+	_expect(GameState.world_progress.completed_events.count(CHECKPOINT_EVENT) == 1, "The checkpoint event survives travel back")
+	_expect(GameState.party.count("Elara") == 1, "Elara remains recruited after travelling back")
+	_expect(GameState.world_progress.opened_chests.has(CHEST_ID), "Loot history survives both map transitions")
 
 func _has_no_overhead_text(target: Node) -> bool:
 	return (target.find_children("*", "Label", true, false).is_empty()

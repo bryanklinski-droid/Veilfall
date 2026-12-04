@@ -4,6 +4,8 @@ const GREYHAVEN_LANDMARK := preload("res://scenes/World/greyhaven_landmark.gd")
 const GREYHAVEN_REFERENCE_OVERHAUL := preload("res://scenes/World/greyhaven_reference_overhaul.gd")
 const ELARA_RECRUIT := preload("res://scenes/World/greyhaven_elara.gd")
 const WAYPOINT := preload("res://scenes/World/greyhaven_waypoint.gd")
+const NORTH_APPROACH := "res://scenes/World/GreyhavenApproach.tscn"
+const NORTH_ROAD := Vector2(1000, 85)
 const CHAPEL_SURVEY := "greyhaven_chapel_surveyed"
 const CROSSROADS := Vector2(1090, 697)
 const CROSSROADS_ROADS := [
@@ -124,11 +126,6 @@ func record_chest_open(chest_id: String) -> void:
 		GameState.world_progress.opened_chests.append(chest_id)
 		SaveManager.save_game()
 
-func change_scene(scene_path: String) -> void:
-	GameState.world_progress.current_scene = scene_path
-	SaveManager.save_game()
-	get_tree().change_scene_to_file(scene_path)
-
 func _restore_player_position() -> void:
 	var position_data: Variant = GameState.world_progress.get("return_position", [])
 	if position_data is Array and position_data.size() == 2:
@@ -161,6 +158,7 @@ func _add_prologue_waypoints() -> void:
 	_add_waypoint("WaysideWell", "well", Vector2(1136, 884))
 	_add_waypoint("TravellersRest", "rest", Vector2(1404, 932))
 	_add_waypoint("ChapelThreshold", "chapel", Vector2(1715, 582))
+	_add_waypoint("NorthRoadToGreyhaven", "north_road", NORTH_ROAD)
 
 func _add_waypoint(node_name: String, id: String, at: Vector2) -> void:
 	var waypoint := WAYPOINT.new()
@@ -182,6 +180,14 @@ func _on_waypoint_inspected(waypoint: String) -> void:
 			GameState.record_completed_event(CHAPEL_SURVEY)
 			_update_objective()
 			_show_observation("Violet threads run through the mortar, but the ruined chapel is quiet.")
+		"north_road":
+			if not GameState.party.has("Elara"):
+				_show_observation("Meet Elara at the crossroads before heading to Greyhaven.")
+			elif not GameState.world_progress.completed_events.has(CHAPEL_SURVEY):
+				_show_observation("Survey the ruined chapel before heading to Greyhaven.")
+			elif get_tree().change_scene_to_file(NORTH_APPROACH) == OK:
+				# The prior map's coordinates must not carry into the next scene.
+				GameState.world_progress.erase("return_position")
 
 func _input(event: InputEvent) -> void:
 	if crossroads_panel == null or not crossroads_panel.visible:
@@ -297,4 +303,4 @@ func _update_objective() -> void:
 	elif not GameState.world_progress.completed_events.has(CHAPEL_SURVEY):
 		objective_label.text = "Follow the lanterns east and survey the ruined chapel."
 	else:
-		objective_label.text = "Prologue objectives complete. Explore Greyhaven at your own pace."
+		objective_label.text = "Follow the north road to Greyhaven. Press Z at the end."
