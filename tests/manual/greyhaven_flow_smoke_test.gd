@@ -11,6 +11,9 @@ const POTION := "small_potion"
 const CHEST_ID := "worldmap_potions_1"
 const MARKER_ID := "encounter_road_goblin"
 const ELARA := "Gameplay/ElaraRecruit"
+const BOARD := "Gameplay/GreyhavenNoticeBoard"
+const BOUNTY_EVENT := "greyhaven_patrol_bounty_claimed"
+const EXPECTED_GOLD := "user://greyhaven_flow_expected_gold.txt"
 const EXPECTED_POTIONS := "user://greyhaven_flow_expected_potions.txt"
 
 var failures := 0
@@ -23,7 +26,7 @@ func _ready() -> void:
 		tree.quit(1)
 		return
 	var mode := OS.get_cmdline_user_args()
-	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited"]:
+	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "rewarded"]:
 		tree.quit(1)
 		return
 	if mode[0] == "play" and SaveManager.has_save_file():
@@ -45,8 +48,10 @@ func _ready() -> void:
 		await _play(title)
 	elif mode[0] == "continue":
 		await _continue_game(title)
-	else:
+	elif mode[0] == "recruited":
 		await _verify_recruited_save(title)
+	else:
+		await _verify_bounty_save(title)
 	print("Greyhaven flow (%s): %d failures" % [mode[0], failures])
 	tree.quit(0 if failures == 0 else 1)
 
@@ -201,15 +206,75 @@ func _verify_recruited_save(title: Node) -> void:
 	var world := get_tree().current_scene
 	_expect(GameState.party.count("Elara") == 1 and GameState.companions["Elara"]["recruited"], "Continue restores Elara to the party")
 	_expect(world.get_node_or_null(ELARA) == null, "The recruit marker stays gone after restart")
-	var wolf := world.get_node_or_null("Gameplay/Encounter_forest_wolf")
-	if not _expect(wolf != null, "Forest Wolf is available to test the new party"):
+	var board := world.get_node_or_null(BOARD)
+	if not _expect(board != null, "Greyhaven has a notice board"):
 		return
-	wolf.call("interact")
+	var old_gold: int = GameState.party_gold
+	board.call("interact")
+	_expect(GameState.party_gold == old_gold and not GameState.world_progress.completed_events.has(BOUNTY_EVENT), "The board does not pay before all patrols are cleared")
+
+	for encounter in ["forest_wolf", "ruin_bandit"]:
+		var marker := get_tree().current_scene.get_node_or_null("Gameplay/Encounter_" + encounter)
+		if not _expect(marker != null, "%s is available to fight" % encounter):
+			return
+		marker.call("interact")
+		await get_tree().scene_changed
+		var manager := get_tree().current_scene.get_node_or_null("BattleManager") as BattleManager
+		if not _expect(manager != null and manager.party_units.size() == 2, "Both party members enter %s" % encounter):
+			return
+		_expect(manager.party_units[1].character_data.display_name == "Elara", "Elara is the second party member")
+		if not _expect(_win_patrol(manager), "Aria or Elara can finish %s" % encounter):
+			return
+		await get_tree().scene_changed
+		_expect(GameState.world_progress.completed_events.has("encounter_" + encounter), "%s is marked cleared" % encounter)
+
+	world = get_tree().current_scene
+	var claim_board := world.get_node_or_null(BOARD) as Area2D
+	var player := world.get_node_or_null("Gameplay/Player") as CharacterBody2D
+	if not _expect(claim_board != null and player != null, "Aria can return to the board"):
+		return
+	player.global_position = claim_board.global_position
+	await _wait_for_physics()
+	var before_bounty: int = GameState.party_gold
+	_tap_key(KEY_Z)
+	_expect(GameState.party_gold == before_bounty + 50 and GameState.world_progress.completed_events.has(BOUNTY_EVENT), "Z claims the 50-gold patrol bounty")
+	_tap_key(KEY_Z)
+	_expect(GameState.party_gold == before_bounty + 50, "The reward cannot be claimed twice")
+	var snapshot := FileAccess.open(EXPECTED_GOLD, FileAccess.WRITE)
+	if _expect(snapshot != null, "The smoke test can record the gold balance"):
+		snapshot.store_string(str(GameState.party_gold))
+		snapshot.close()
+
+func _win_patrol(manager: BattleManager) -> bool:
+	# Combat math is covered separately. Keep the bounty flow fast even if
+	# the faster wolf opens with a grab before either ally acts.
+	for attempt in range(4):
+		var unit := manager.current_unit
+		if unit == null or not unit.is_player or manager.battle_over:
+			return false
+		if unit.is_restrained:
+			if not manager.execute_action("struggle"):
+				return false
+			continue
+		unit.character_data.attack = 999
+		return manager.execute_action("attack", manager.enemy_units[0]) and manager.battle_over
+	return false
+
+func _verify_bounty_save(title: Node) -> void:
+	var continue_button := title.get("continue_button") as Button
+	if not _expect(not continue_button.disabled, "The completed bounty has a save"):
+		return
+	continue_button.pressed.emit()
 	await get_tree().scene_changed
-	var manager := get_tree().current_scene.get_node_or_null("BattleManager") as BattleManager
-	if not _expect(manager != null and manager.party_units.size() == 2, "Both party members enter the next battle"):
+	_expect(GameState.world_progress.completed_events.has(BOUNTY_EVENT), "Continue restores the bounty claim")
+	var balance := FileAccess.get_file_as_string(EXPECTED_GOLD)
+	_expect(balance.is_valid_int() and GameState.party_gold == int(balance), "Continue restores the exact bounty gold balance")
+	var board := get_tree().current_scene.get_node_or_null(BOARD)
+	if not _expect(board != null, "The board remains after restart"):
 		return
-	_expect(manager.party_units[1].character_data.display_name == "Elara", "Elara is the second playable party member")
+	var before: int = GameState.party_gold
+	board.call("interact")
+	_expect(GameState.party_gold == before, "Restarting does not make the bounty payable again")
 
 func _expect(condition: bool, message: String) -> bool:
 	if condition:

@@ -12,12 +12,12 @@ Branch: dev/veilfall-playable (based on art-overhaul). The core defeat, retry, v
 3. Press Z at a marker to enter the battle scene. Use on-screen action buttons for Attack, Skill, Item, Defend, and Struggle/Rescue when grabbed.
 4. Victories grant XP/gold, any eligible loot, and mark each encounter complete. The world returns near the marker.
 5. Defeat returns the party at half HP for retry. Saved completed markers remain cleared after Continue.
-6. HUD shows 0/3 through 3/3 Greyhaven patrols; all three are optional and repeatable only after a New Game.
+6. The HUD tracks the three patrols. Clear all three and return to the notice board to collect a one-time 50-gold bounty. Continue preserves the claim; New Game resets it.
 
 ## Tests to run in Godot 4.7
 
 - Import on art-overhaul and resolve ANY parse/resource warnings before playing.
-- Run the end-to-end smoke test on Linux: `sh tests/manual/run_greyhaven_flow.sh`. It uses a temporary save profile and separate Godot processes to verify New Game, one-time chest loot, Goblin Scout defeat and retry, victory, XP/gold, and Continue preserving the cleared encounter and Elara's recruitment. It injects key events to verify all four movement directions, X menu toggling, and Z chest interaction with range and menu gating. Title buttons and battle actions are invoked directly.
+- Run the end-to-end smoke test on Linux: `sh tests/manual/run_greyhaven_flow.sh`. It uses a temporary save profile and separate Godot processes to verify New Game, one-time chest loot, Goblin Scout defeat and retry, victory, XP/gold, and Continue preserving the cleared encounter Elara's recruitment, and the patrol bounty claim and gold balance. It injects key events to verify all four movement directions, X menu toggling, and Z chest interaction with range and menu gating. Title buttons and battle actions are invoked directly.
 - Run: godot --headless --path . --scene res://tests/manual/greyhaven_battle_smoke_test.tscn
 - Run existing shop test: godot --headless --path . --scene res://tests/manual/shop_sell_smoke_test.tscn
 - New Game → loot roadside chest → fight Goblin Scout → win → verify XP/gold and marker gone.

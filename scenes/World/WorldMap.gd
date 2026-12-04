@@ -4,6 +4,12 @@ const GREYHAVEN_LANDMARK := preload("res://scenes/World/greyhaven_landmark.gd")
 const GREYHAVEN_REFERENCE_OVERHAUL := preload("res://scenes/World/greyhaven_reference_overhaul.gd")
 const BATTLE_ENCOUNTER := preload("res://scenes/World/battle_encounter.gd")
 const ELARA_RECRUIT := preload("res://scenes/World/greyhaven_elara.gd")
+const NOTICE_BOARD := preload("res://scenes/World/greyhaven_notice_board.gd")
+const PATROLS := [
+	{"id": "road_goblin", "name": "Goblin Scout", "enemy": "goblin", "position": Vector2(1180, 945)},
+	{"id": "forest_wolf", "name": "Forest Wolf", "enemy": "wolf", "position": Vector2(1345, 1090)},
+	{"id": "ruin_bandit", "name": "Bandit Guard", "enemy": "bandit", "position": Vector2(1510, 770)}
+]
 
 var objective_label: Label
 
@@ -17,6 +23,7 @@ func _ready() -> void:
 	_restore_player_position()
 	_add_encounters()
 	_add_elara()
+	_add_notice_board()
 	_update_objective()
 	SaveManager.save_game()
 
@@ -128,12 +135,7 @@ func _add_encounters() -> void:
 		return
 	# Greyhaven's first three optional fights are deliberately spaced along the
 	# east road and corruption approach, away from the initial player spawn.
-	var encounters := [
-		{"id": "road_goblin", "name": "Goblin Scout", "enemy": "goblin", "position": Vector2(1180, 945)},
-		{"id": "forest_wolf", "name": "Forest Wolf", "enemy": "wolf", "position": Vector2(1345, 1090)},
-		{"id": "ruin_bandit", "name": "Bandit Guard", "enemy": "bandit", "position": Vector2(1510, 770)}
-	]
-	for info in encounters:
+	for info in PATROLS:
 		var completed_id := "encounter_" + str(info["id"])
 		if GameState.world_progress.completed_events.has(completed_id):
 			continue
@@ -159,23 +161,41 @@ func _add_elara() -> void:
 	recruit.recruited.connect(_update_objective)
 	gameplay.add_child(recruit)
 
+func _add_notice_board() -> void:
+	var gameplay := get_node_or_null("Gameplay")
+	if gameplay == null:
+		return
+	var board := NOTICE_BOARD.new()
+	board.name = "GreyhavenNoticeBoard"
+	board.position = Vector2(1260, 650)
+	board.patrol_count = PATROLS.size()
+	board.patrols_cleared = _count_cleared_patrols()
+	board.reward_claimed.connect(_update_objective)
+	gameplay.add_child(board)
+
+func _count_cleared_patrols() -> int:
+	var cleared := 0
+	for patrol in PATROLS:
+		if GameState.world_progress.completed_events.has("encounter_" + str(patrol["id"])):
+			cleared += 1
+	return cleared
+
 func _update_objective() -> void:
 	var hud := get_node_or_null("HUD")
 	if hud == null:
 		return
-	var cleared := 0
-	for encounter_id in ["road_goblin", "forest_wolf", "ruin_bandit"]:
-		if GameState.world_progress.completed_events.has("encounter_" + encounter_id):
-			cleared += 1
 	if objective_label == null:
 		objective_label = Label.new()
 		objective_label.position = Vector2(39, 124)
 		objective_label.add_theme_font_size_override("font_size", 16)
 		objective_label.add_theme_color_override("font_color", Color(0.95, 0.85, 0.65))
 		hud.add_child(objective_label)
-	if not GameState.party.has("Elara"):
+	var cleared := _count_cleared_patrols()
+	if GameState.world_progress.completed_events.has(NOTICE_BOARD.CLAIMED_EVENT):
+		objective_label.text = "Greyhaven patrols complete. Bounty collected."
+	elif cleared == PATROLS.size():
+		objective_label.text = "Patrols cleared. Return to the notice board for your bounty."
+	elif not GameState.party.has("Elara"):
 		objective_label.text = "Find Elara at the notice board, northeast of the crossroads."
-	elif cleared < 3:
-		objective_label.text = "Elara joined the party. Greyhaven patrols: %d/3 cleared." % cleared
 	else:
-		objective_label.text = "Greyhaven patrols cleared! Return to the road."
+		objective_label.text = "Clear the east road patrols: %d/%d" % [cleared, PATROLS.size()]
