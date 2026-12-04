@@ -61,7 +61,7 @@ func _ready() -> void:
 		tree.quit(1)
 		return
 	var mode := OS.get_cmdline_user_args()
-	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "gatehouse", "tavern", "after_tavern", "briefing", "reported", "forest", "trace", "forest_return", "cave_trail", "cave_fight", "cave_cell", "cave_return", "ledger", "greyhaven_return", "chapter_complete", "crypt_trail", "crypt_west", "crypt_east", "crypt_open", "captain", "captain_orders", "crypt_return", "approach_return", "back", "bond_reload", "cave_legacy", "cave_respawn", "cave_rescue", "cave_rescue_reload", "cave_legacy_capture", "save_interrupted", "save_primary_continue", "save_backup_continue", "save_unreadable", "reward_settlement", "reward_continue", "reward_retry"]:
+	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "gatehouse", "tavern", "after_tavern", "briefing", "reported", "forest", "trace", "forest_return", "cave_trail", "cave_fight", "cave_cell", "cave_return", "ledger", "greyhaven_return", "chapter_complete", "crypt_trail", "crypt_west", "crypt_east", "crypt_open", "captain", "captain_orders", "crypt_return", "approach_return", "back", "bond_reload", "cave_legacy", "cave_respawn", "cave_rescue", "cave_rescue_reload", "cave_legacy_capture", "save_interrupted", "save_primary_continue", "save_backup_continue", "save_unreadable", "reward_settlement", "reward_continue", "reward_retry", "potion_quit", "potion_retry", "potion_continue"]:
 		tree.quit(1)
 		return
 	if mode[0] == "play" and SaveManager.has_save_file():
@@ -167,6 +167,12 @@ func _ready() -> void:
 		await _verify_reward_continue(title)
 	elif mode[0] == "reward_retry":
 		await _verify_reward_retry(title)
+	elif mode[0] == "potion_quit":
+		await _verify_potion_quit()
+	elif mode[0] == "potion_retry":
+		await _verify_potion_retry(title)
+	elif mode[0] == "potion_continue":
+		await _verify_potion_continue(title)
 	else:
 		await _verify_bond_reload(title)
 	print("Greyhaven flow (%s): %d failures" % [mode[0], failures])
@@ -1494,21 +1500,26 @@ func _verify_reward_retry(title: Node) -> void:
 	_expect(not get_tree().current_scene.has_node("Gameplay/Encounter_" + REWARD_PATROL), "The retried patrol only pays once and remains defeated")
 
 func _start_reward_patrol() -> BattleManager:
-	var cave := get_tree().current_scene
-	var marker := cave.get_node_or_null("Gameplay/Encounter_" + REWARD_PATROL) as Area2D
-	if not _expect(marker != null, "The unpaid patrol is available for a normal encounter"):
+	var manager := await _enter_first_cave_patrol()
+	if manager == null:
 		return null
-	(cave.get_node("Gameplay/Player") as Node2D).position = marker.position + Vector2(0, 14)
-	await _wait_for_physics()
-	_tap_key(KEY_Z)
-	await get_tree().scene_changed
-	var manager := get_tree().current_scene.get_node("BattleManager") as BattleManager
 	# Make the test loot deterministic without altering the enemy's shared resource.
 	var enemy := manager.enemy_units[0].character_data as EnemyData
 	enemy.loot_table = [POTION]
 	enemy.loot_chances = [1.0]
 	manager.party_units[0].current_hp = 98
 	return manager
+
+func _enter_first_cave_patrol() -> BattleManager:
+	var cave := get_tree().current_scene
+	var marker := cave.get_node_or_null("Gameplay/Encounter_" + REWARD_PATROL) as Area2D
+	if not _expect(marker != null, "The undefeated patrol is available for a normal encounter"):
+		return null
+	(cave.get_node("Gameplay/Player") as Node2D).position = marker.position + Vector2(0, 14)
+	await _wait_for_physics()
+	_tap_key(KEY_Z)
+	await get_tree().scene_changed
+	return get_tree().current_scene.get_node("BattleManager") as BattleManager
 
 func _expect_paid_reward() -> void:
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(SaveManager.SAVE_PATH))
@@ -1518,3 +1529,66 @@ func _expect_paid_reward() -> void:
 	var progress: Dictionary = data.world_progress
 	_expect("encounter_" + REWARD_PATROL in progress.completed_events and not progress.has("pending_encounter") and progress.current_scene == CAVES and int(data.player_stats.hp) == 98, "The same checkpoint records encounter clear, destination, and remaining HP")
 	_expect(progress.get(PATROL_STATE.KEY, {}).has(REWARD_PATROL), "The patrol respawn deadline is saved with victory")
+
+
+func _verify_potion_quit() -> void:
+	seed(9401)
+	TimeManager.pause_time()
+	SaveManager.delete_save()
+	GameState.reset_new_game()
+	InventoryManager.items.clear()
+	InventoryManager.add_item(POTION, 2)
+	GameState.player_stats["hp"] = 54
+	GameState.get_party_member("Aria").hp = 54
+	GameState.world_progress.completed_events.append("dungeon_tutorial_seen")
+	GameState.world_progress.current_scene = CAVES
+	TimeManager.restore_game_minute(1439)
+	SaveManager.save_game()
+	get_tree().change_scene_to_file(CAVES)
+	await get_tree().scene_changed
+	var manager := await _enter_first_cave_patrol()
+	if manager == null:
+		return
+	var primary := FileAccess.get_file_as_string(SaveManager.SAVE_PATH)
+	var backup := FileAccess.get_file_as_string(SaveManager.BACKUP_PATH)
+	_use_potion_in_fixture_battle(manager)
+	SaveManager.notification(NOTIFICATION_WM_CLOSE_REQUEST)
+	_expect(FileAccess.get_file_as_string(SaveManager.SAVE_PATH) == primary, "Closing the window mid-fight does not save a spent potion without its healing")
+	TimeManager.advance_minutes(1)
+	_expect(TimeManager.current_day == 2, "The in-game clock actually passes midnight during the fight")
+	_expect(FileAccess.get_file_as_string(SaveManager.SAVE_PATH) == primary and FileAccess.get_file_as_string(SaveManager.BACKUP_PATH) == backup, "Midnight does not replace either checkpoint during a live fight")
+	# End the process without resolving the fight. The next phase uses real Continue.
+
+func _verify_potion_retry(title: Node) -> void:
+	seed(9401)
+	TimeManager.pause_time()
+	(title.get("continue_button") as Button).pressed.emit()
+	await get_tree().scene_changed
+	_expect(get_tree().current_scene.scene_file_path == CAVES and int(GameState.player_stats.hp) == 54 and InventoryManager.get_item_count(POTION) == 2, "Continue restores both pre-fight HP and unspent potions")
+	_expect(TimeManager.get_game_minute() == 1439 and not GameState.world_progress.has("pending_encounter"), "Continue returns to the last complete checkpoint, not a partially saved turn")
+	var manager := await _enter_first_cave_patrol()
+	if manager == null:
+		return
+	_use_potion_in_fixture_battle(manager)
+	_fight_normally(manager)
+	if not _expect(manager.battle_over, "The player can still finish the retried fight"):
+		return
+	await get_tree().scene_changed
+	_expect(InventoryManager.get_item_count(POTION) == 1 and int(GameState.player_stats.hp) > 54, "A finished fight keeps both the potion cost and its healing")
+
+func _verify_potion_continue(title: Node) -> void:
+	TimeManager.pause_time()
+	(title.get("continue_button") as Button).pressed.emit()
+	await get_tree().scene_changed
+	_expect(InventoryManager.get_item_count(POTION) == 1 and int(GameState.player_stats.hp) > 54, "Continue preserves healing and the potion cost after the victory")
+	_expect(GameState.party_gold == 4 and not get_tree().current_scene.has_node("Gameplay/Encounter_" + REWARD_PATROL), "The completed encounter and reward remain saved")
+	GameState.party_gold += 1
+	TimeManager.restore_game_minute(2879)
+	TimeManager.advance_minutes(1)
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(SaveManager.SAVE_PATH))
+	_expect(data is Dictionary and int(data.party_gold) == 5 and int(data.game_minute) == 2880, "Daily autosaves still work outside battle")
+
+func _use_potion_in_fixture_battle(manager: BattleManager) -> void:
+	var aria := manager.party_units[0]
+	_expect(manager.execute_action("item", aria, null, POTION), "The party uses a real healing potion in combat")
+	_expect(not manager.battle_over and aria.current_hp > 54 and InventoryManager.get_item_count(POTION) == 1, "A live turn heals Aria and spends one potion in memory")

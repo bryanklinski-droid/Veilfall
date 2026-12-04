@@ -5,6 +5,7 @@ const BACKUP_PATH := SAVE_PATH + ".bak"
 const SAVE_STAGE := SAVE_PATH + ".tmp"
 const BACKUP_STAGE := BACKUP_PATH + ".tmp"
 const TITLE_SCENE := "res://scenes/title/TitleScreen.tscn"
+const BATTLE_SCENE := "res://scenes/battle/Battle.tscn"
 
 # A session begins only after New Game saves or Continue loads successfully.
 # The title screen must not overwrite a damaged or unreadable existing save.
@@ -26,8 +27,14 @@ func _notification(what: int) -> void:
 
 func _on_scene_changed() -> void:
 	var scene := get_tree().current_scene
-	if _session_active and scene != null and scene.scene_file_path != TITLE_SCENE:
-		save_game()
+	if not _session_active or scene == null:
+		return
+	# Encounters save on entry and commit explicitly on resolution. Ambient
+	# autosaves here (including midnight and window close) would save spent
+	# items while their effects still exist only in the live battle.
+	if scene.scene_file_path in [TITLE_SCENE, BATTLE_SCENE]:
+		return
+	save_game()
 
 # Run synchronous game-state changes as a single checkpoint. Signals such
 # as bond-level events can request an autosave during the update; the outer
