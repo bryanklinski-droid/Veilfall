@@ -10,8 +10,9 @@ var _session_active := false
 func _ready() -> void:
 	get_tree().scene_changed.connect(_on_scene_changed)
 
-func _on_scene_changed(scene: Node) -> void:
-	if _session_active and scene.scene_file_path != TITLE_SCENE:
+func _on_scene_changed() -> void:
+	var scene := get_tree().current_scene
+	if _session_active and scene != null and scene.scene_file_path != TITLE_SCENE:
 		save_game()
 
 func save_game() -> void:

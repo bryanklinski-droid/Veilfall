@@ -1,6 +1,6 @@
 # Greyhaven combat slice — first integration pass
 
-Branch: art-overhaul. Status: CODE ADDED; GODOT 4.7 RUNTIME TEST REQUIRED.
+Branch: dev/veilfall-playable (based on art-overhaul). The core victory and Continue path has been verified headlessly in Godot 4.7.2.
 
 ## Current player loop
 
@@ -17,6 +17,7 @@ Branch: art-overhaul. Status: CODE ADDED; GODOT 4.7 RUNTIME TEST REQUIRED.
 ## Tests to run in Godot 4.7
 
 - Import on art-overhaul and resolve ANY parse/resource warnings before playing.
+- Run the end-to-end smoke test on Linux: `sh tests/manual/run_greyhaven_flow.sh`. It uses a temporary save profile and separate Godot processes to verify New Game, one-time chest loot, Goblin Scout victory, XP/gold, and Continue preserving the cleared encounter. It invokes the relevant buttons and interaction handlers directly, not keyboard input.
 - Run: godot --headless --path . --scene res://tests/manual/greyhaven_battle_smoke_test.tscn
 - Run existing shop test: godot --headless --path . --scene res://tests/manual/shop_sell_smoke_test.tscn
 - New Game → loot roadside chest → fight Goblin Scout → win → verify XP/gold and marker gone.
@@ -31,4 +32,4 @@ Branch: art-overhaul. Status: CODE ADDED; GODOT 4.7 RUNTIME TEST REQUIRED.
 
 ## Explicit limits / remaining gates
 
-This is a first battle/overworld integration, not a completed 15–30-minute vertical slice. It currently has three single-enemy markers and lacks an NPC-directed quest, dialogue/companion onboarding, full capture outcomes, enemy-specific grab AI, encounter art, battle animations, and polished encounter pacing. Grab is a reversible in-battle restraint state, not a full story capture. The old README/test report cannot substitute for running the game. No automated pass/CI claim is made until Godot runs.
+This is a first battle/overworld integration, not a completed 15–30-minute vertical slice. It currently has three single-enemy markers and lacks an NPC-directed quest, dialogue/companion onboarding, full capture outcomes, enemy-specific grab AI, encounter art, battle animations, and polished encounter pacing. Grab is a reversible in-battle restraint state, not a full story capture. The old README/test report cannot substitute for running the game. The headless smoke tests are not a replacement for an interactive movement, collision, and UI playtest.

@@ -1,0 +1,104 @@
+extends Node
+
+# Use run_greyhaven_flow.sh to create a throwaway save profile and exercise
+# New Game, an overworld encounter, victory, and Continue in two processes.
+const TITLE := "res://scenes/title/TitleScreen.tscn"
+const WORLD := "res://scenes/World/WorldMap.tscn"
+const BATTLE := "res://scenes/battle/Battle.tscn"
+const CHEST := "Gameplay/RoadsideChest"
+const GOBLIN := "Gameplay/Encounter_road_goblin"
+const POTION := "small_potion"
+const CHEST_ID := "worldmap_potions_1"
+const MARKER_ID := "encounter_road_goblin"
+
+var failures := 0
+
+func _ready() -> void:
+	await get_tree().process_frame
+	var tree := get_tree()
+	if OS.get_environment("VEILFALL_FLOW_TMP").is_empty() or OS.get_environment("XDG_DATA_HOME") != OS.get_environment("VEILFALL_FLOW_TMP"):
+		push_error("Use run_greyhaven_flow.sh to isolate the test save.")
+		tree.quit(1)
+		return
+	var mode := OS.get_cmdline_user_args()
+	if mode.size() != 1 or mode[0] not in ["play", "continue"]:
+		tree.quit(1)
+		return
+	if mode[0] == "play" and SaveManager.has_save_file():
+		push_error("The play phase requires an empty save profile.")
+		tree.quit(1)
+		return
+
+	# Keep the runner alive while the game replaces its current scene.
+	reparent(tree.root)
+	tree.create_timer(8.0).timeout.connect(func() -> void:
+		push_error("Greyhaven flow timed out waiting for a scene.")
+		tree.quit(1)
+	)
+	tree.change_scene_to_file(TITLE)
+	await tree.scene_changed
+	var title := tree.current_scene
+	_expect(title.scene_file_path == TITLE, "Title scene loaded")
+	if mode[0] == "play":
+		await _play(title)
+	else:
+		await _continue_game(title)
+	print("Greyhaven flow (%s): %d failures" % [mode[0], failures])
+	tree.quit(0 if failures == 0 else 1)
+
+func _play(title: Node) -> void:
+	var continue_button := title.get("continue_button") as Button
+	_expect(continue_button.disabled, "A fresh profile has no Continue option")
+	var new_game_button := title.get("new_game_button") as Button
+	new_game_button.pressed.emit()
+	await get_tree().scene_changed
+	var world := get_tree().current_scene
+	_expect(world.scene_file_path == WORLD, "New Game enters Greyhaven")
+	var chest := world.get_node_or_null(CHEST)
+	var marker := world.get_node_or_null(GOBLIN)
+	if not _expect(chest != null and marker != null, "Greyhaven contains a chest and Goblin Scout"):
+		return
+	chest.call("interact")
+	_expect(InventoryManager.get_item_count(POTION) == 3, "Roadside chest grants three potions")
+	chest.call("interact")
+	_expect(InventoryManager.get_item_count(POTION) == 3, "Roadside chest pays out only once")
+	var old_gold: int = GameState.party_gold
+	var old_xp: int = GameState.party_experience
+	marker.call("interact")
+	await get_tree().scene_changed
+	var battle := get_tree().current_scene
+	_expect(battle.scene_file_path == BATTLE, "Goblin Scout enters the playable battle scene")
+	var manager := battle.get_node_or_null("BattleManager") as BattleManager
+	if not _expect(manager != null and manager.current_unit != null and manager.current_unit.is_player, "Battle reaches Aria's turn"):
+		return
+	# Boost only the temporary combat unit to make the victory deterministic.
+	manager.current_unit.character_data.attack = 999
+	if not _expect(manager.execute_action("attack", manager.enemy_units[0]), "Aria's attack is accepted"):
+		return
+	await get_tree().scene_changed
+	var returned := get_tree().current_scene
+	_expect(returned.scene_file_path == WORLD, "Victory returns to Greyhaven")
+	_expect(returned.get_node_or_null(GOBLIN) == null, "Victory clears the Goblin Scout marker")
+	_expect(GameState.party_gold > old_gold and GameState.party_experience > old_xp, "Victory grants gold and XP")
+	_expect(SaveManager.has_save_file(), "The game wrote a save")
+
+func _continue_game(title: Node) -> void:
+	var continue_button := title.get("continue_button") as Button
+	if not _expect(not continue_button.disabled, "A fresh process recognizes the previous save"):
+		return
+	continue_button.pressed.emit()
+	await get_tree().scene_changed
+	var world := get_tree().current_scene
+	_expect(world.scene_file_path == WORLD, "Continue returns to Greyhaven")
+	_expect(GameState.is_chest_open(CHEST_ID), "Continue restores the opened chest")
+	_expect(InventoryManager.get_item_count(POTION) == 3, "Continue restores inventory")
+	_expect(GameState.world_progress.completed_events.has(MARKER_ID) and world.get_node_or_null(GOBLIN) == null, "Continue preserves the cleared encounter")
+	_expect(not GameState.world_progress.has("pending_encounter"), "Continue has no stale active encounter")
+
+func _expect(condition: bool, message: String) -> bool:
+	if condition:
+		print("PASS: ", message)
+	else:
+		failures += 1
+		push_error("FAIL: " + message)
+	return condition

@@ -1,0 +1,24 @@
+#!/usr/bin/env sh
+# Run from any directory with a Godot 4.7 executable in PATH (or set GODOT).
+set -eu
+project_dir=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
+profile=$(mktemp -d)
+trap 'rm -rf "$profile"' EXIT
+export XDG_DATA_HOME="$profile/data" XDG_CONFIG_HOME="$profile/config" XDG_CACHE_HOME="$profile/cache"
+export VEILFALL_FLOW_TMP="$XDG_DATA_HOME"
+mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+godot_cmd=${GODOT:-godot}
+run_checked() {
+	if ! "$godot_cmd" --headless --path "$project_dir" "$@" > "$profile/godot.log" 2>&1; then
+		cat "$profile/godot.log"
+		return 1
+	fi
+	cat "$profile/godot.log"
+	if grep -Eq '^(SCRIPT ERROR|ERROR):' "$profile/godot.log"; then
+		return 1
+	fi
+}
+run_checked --editor --import
+for phase in play continue; do
+	run_checked --scene res://tests/manual/greyhaven_flow_smoke_test.tscn -- "$phase"
+done
