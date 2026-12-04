@@ -20,6 +20,7 @@ func _ready() -> void:
 	add_child(marker)
 
 	var prompt := Label.new()
+	prompt.z_index = 2001
 	prompt.text = "Elara\nZ: Recruit"
 	prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	prompt.position = Vector2(-75, -64)

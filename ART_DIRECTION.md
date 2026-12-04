@@ -77,3 +77,12 @@ World scenes should use this conceptual order:
 
 ## Production rule
 Do not replace functional gameplay with temporary visual hacks. Preserve the working game while upgrading one visual system at a time.
+## Greyhaven quality gate
+
+Start with the playable crossroads, not a larger map. Upgrade the original art in successive in-game passes:
+
+1. Ground and road: worn earth and stone, irregular shoulders, clustered terrain detail, and a clear distinction between healthy forest and corruption.
+2. Landmarks and foliage: an illustrated cottage and ruined chapel; overlapping bushes, flowers, rocks and trees in intentional clusters; consistent prop and character scale.
+3. Atmosphere and presentation: convincing contact shadows, amber pools of lantern light against violet corruption, foreground framing, and unobstructed prompts and HUD.
+
+Compare matched-camera Godot captures at the crossroads, cottage approach and chapel approach. The first terrain pass is a baseline, not the visual target. Keep collisions, interactions, save positions, and routes independent of the artwork.

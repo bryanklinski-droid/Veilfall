@@ -30,6 +30,7 @@ func _ready() -> void:
 	add_child(marker)
 
 	var label := Label.new()
+	label.z_index = 2001
 	label.text = encounter_name + "\nZ: Battle"
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.position = Vector2(-90, -58)

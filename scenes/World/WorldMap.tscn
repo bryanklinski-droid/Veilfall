@@ -8,7 +8,7 @@
 [ext_resource type="Texture2D" path="res://assets/art/world/greyhaven_stone.svg" id="7_rock"]
 [ext_resource type="Texture2D" path="res://assets/world/dead_tree.svg" id="8_dead"]
 [ext_resource type="Shader" path="res://shaders/corruption_pulse.gdshader" id="9_corruption"]
-[ext_resource type="Shader" path="res://shaders/ground_mottle.gdshader" id="10_ground"]
+[ext_resource type="Shader" path="res://shaders/greyhaven_terrain.gdshader" id="10_ground"]
 [ext_resource type="Shader" path="res://shaders/road_grit.gdshader" id="11_road"]
 
 [sub_resource type="RectangleShape2D" id="wall_h"]
@@ -21,10 +21,6 @@ size = Vector2(220, 150)
 shader = ExtResource("9_corruption")
 [sub_resource type="ShaderMaterial" id="ground_material"]
 shader = ExtResource("10_ground")
-shader_parameter/color_a = Color(0.075,0.105,0.078,1)
-shader_parameter/color_b = Color(0.15,0.205,0.135,1)
-shader_parameter/detail_color = Color(0.22,0.16,0.10,1)
-shader_parameter/scale = 14.0
 [sub_resource type="ShaderMaterial" id="road_material"]
 shader = ExtResource("11_road")
 shader_parameter/dirt_a = Color(0.24,0.18,0.13,1)
@@ -50,28 +46,35 @@ color = Color(0.075,0.14,0.09,0.38)
 polygon = PackedVector2Array(1160,700,2048,645,2048,1536,1160,1536,1125,1210,1145,1010)
 color = Color(0.07,0.13,0.085,0.36)
 [node name="RoadNS" type="Polygon2D" parent="Environment/Terrain"]
+visible = false
 material = SubResource("road_material")
 polygon = PackedVector2Array(925,0,1045,0,1065,220,1038,430,1060,620,1040,800,1060,1010,1038,1215,1052,1536,920,1536,936,1220,910,1010,935,805,912,620,936,430,910,220)
 color = Color(1,1,1,1)
 [node name="RoadEW" type="Polygon2D" parent="Environment/Terrain"]
+visible = false
 material = SubResource("road_material")
 polygon = PackedVector2Array(0,710,275,695,520,715,760,700,920,720,1045,715,1260,700,1510,715,1750,695,2048,712,2048,805,1750,790,1510,810,1260,795,1045,805,920,795,760,810,520,800,275,815,0,800)
 color = Color(1,1,1,1)
 [node name="RoadRut1" type="Line2D" parent="Environment/Terrain"]
+visible = false
 points = PackedVector2Array(955,0,972,250,960,500,980,760,968,1040,978,1280,970,1536)
 width = 5.0
 default_color = Color(0.16,0.12,0.09,0.28)
 [node name="RoadRut2" type="Line2D" parent="Environment/Terrain"]
+visible = false
 points = PackedVector2Array(1012,0,1002,260,1018,500,1004,760,1018,1040,1007,1280,1015,1536)
 width = 5.0
 default_color = Color(0.16,0.12,0.09,0.25)
 [node name="PathStone1" type="Polygon2D" parent="Environment/Terrain"]
+visible = false
 polygon=PackedVector2Array(944,585,966,578,978,592,955,602)
 color=Color(0.40,0.39,0.35,0.46)
 [node name="PathStone2" type="Polygon2D" parent="Environment/Terrain"]
+visible = false
 polygon=PackedVector2Array(1015,1060,1045,1052,1058,1070,1028,1080)
 color=Color(0.37,0.36,0.33,0.42)
 [node name="PathStone3" type="Polygon2D" parent="Environment/Terrain"]
+visible = false
 polygon=PackedVector2Array(705,742,730,735,742,750,716,760)
 color=Color(0.36,0.35,0.32,0.38)
 

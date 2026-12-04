@@ -21,8 +21,9 @@ func _ready() -> void:
 	add_child(shape)
 
 	prompt = Label.new()
+	prompt.z_index = 2001
 	prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	prompt.position = Vector2(-150, -65)
+	prompt.position = Vector2(-150, -88)
 	prompt.size.x = 300
 	prompt.add_theme_color_override("font_color", Color(1.0, 0.91, 0.69))
 	prompt.add_theme_color_override("font_shadow_color", Color(0.08, 0.06, 0.03))
