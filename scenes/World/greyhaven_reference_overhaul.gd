@@ -19,6 +19,7 @@ func _ready() -> void:
 	_add_landmarks()
 	_add_foreground()
 	_add_layered_verges()
+	_add_scene_lights()
 
 func _sprite(tex: Texture2D, pos: Vector2, sc: float, tint := Color.WHITE, rot := 0.0, zoff := 0) -> Sprite2D:
 	var s := Sprite2D.new()
@@ -77,9 +78,8 @@ func _add_landmarks() -> void:
 	for d in [[Vector2(1470,610),.14],[Vector2(1900,570),.13],[Vector2(1830,780),.12]]:
 		_sprite(STONE,d[0],d[1],Color(0.62,0.62,0.59,0.74),0.0,2)
 
-	# Warm lights mark the safe route and contrast with the eastern violet corruption.
-	for d in [[Vector2(860,590),.44],[Vector2(1085,405),.39],[Vector2(920,930),.42]]:
-		_ellipse(d[0]+Vector2(0,28),Vector2(52,23),Color(1.0,0.61,0.24,0.07),-1)
+	# Keep the lantern artwork separate from the lighting on the canvas.
+	for d in [[Vector2(860,590),.44],[Vector2(1085,405),.39],[Vector2(920,930),.42],[Vector2(1312,665),.37]]:
 		_sprite(LANTERN,d[0],d[1],Color(1.0,0.91,0.70,0.98),0.0,40)
 
 func _add_foreground() -> void:
@@ -112,3 +112,42 @@ func _add_layered_verges() -> void:
 			[Vector2(1126, 584), 0.70], [Vector2(1170, 561), 0.81], [Vector2(1064, 530), 0.72]]:
 		var pine := _sprite(PINE, d[0], d[1], Color(0.74, 0.82, 0.67), 0.0, 12)
 		pine.offset.y = -57.0
+
+func _add_scene_lights() -> void:
+	var falloff := Gradient.new()
+	falloff.offsets = PackedFloat32Array([0.0, 0.24, 0.60, 1.0])
+	falloff.colors = PackedColorArray([
+		Color(1.0, 1.0, 1.0, 0.92), Color(1.0, 1.0, 1.0, 0.66),
+		Color(1.0, 1.0, 1.0, 0.22), Color(1.0, 1.0, 1.0, 0.0)
+	])
+	var glow := GradientTexture2D.new()
+	glow.width = 192
+	glow.height = 192
+	glow.gradient = falloff
+	glow.fill = GradientTexture2D.FILL_RADIAL
+	glow.fill_from = Vector2(0.5, 0.5)
+	glow.fill_to = Vector2(1.0, 0.5)
+
+	var amber := Color(1.0, 0.70, 0.38)
+	_place_light("CottageApproach", glow, Vector2(821, 524), amber, 1.65, 0.72)
+	_place_light("WestRoadLantern", glow, Vector2(868, 581), amber, 1.62, 0.74)
+	_place_light("NorthRoadLantern", glow, Vector2(1092, 397), amber, 1.48, 0.66)
+	_place_light("CrossroadsLantern", glow, Vector2(928, 921), amber, 1.82, 0.84)
+	_place_light("NoticeBoardLantern", glow, Vector2(1319, 657), amber, 1.52, 0.74)
+
+	var violet := Color(0.78, 0.26, 1.0)
+	_place_light("ChapelThreshold", glow, Vector2(1718, 534), violet, 1.91, 0.88)
+	_place_light("EasternVeins", glow, Vector2(1598, 653), violet, 1.32, 0.57)
+	_place_light("EasternFringe", glow, Vector2(1810, 622), Color(0.94, 0.31, 0.81), 1.22, 0.48)
+
+func _place_light(light_name: String, glow: Texture2D, at: Vector2, tint: Color, spread: float, intensity: float) -> void:
+	var light := PointLight2D.new()
+	light.name = light_name
+	light.position = at
+	light.texture = glow
+	light.texture_scale = spread
+	light.color = tint
+	light.energy = intensity
+	light.range_z_min = -10
+	light.range_z_max = 2000 # Exclude world prompts; HUD is on a separate canvas.
+	add_child(light)
