@@ -19,6 +19,6 @@ run_checked() {
 	fi
 }
 run_checked --editor --import
-for phase in play continue recruited rewarded; do
+for phase in play continue recruited surveyed; do
 	run_checked --scene res://tests/manual/greyhaven_flow_smoke_test.tscn -- "$phase"
 done

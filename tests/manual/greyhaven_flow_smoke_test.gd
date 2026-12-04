@@ -6,12 +6,15 @@ const TITLE := "res://scenes/title/TitleScreen.tscn"
 const WORLD := "res://scenes/World/WorldMap.tscn"
 const BATTLE := "res://scenes/battle/Battle.tscn"
 const CHEST := "Gameplay/RoadsideChest"
-const GOBLIN := "Gameplay/Encounter_road_goblin"
+const ENCOUNTER := preload("res://scenes/World/battle_encounter.gd")
+const FIXTURE_ID := "qa_goblin"
+const GOBLIN := "Gameplay/Encounter_qa_goblin"
 const POTION := "small_potion"
 const CHEST_ID := "worldmap_potions_1"
-const MARKER_ID := "encounter_road_goblin"
+const MARKER_ID := "encounter_qa_goblin"
 const ELARA := "Gameplay/ElaraRecruit"
 const BOARD := "Gameplay/GreyhavenNoticeBoard"
+const CHAPEL_EVENT := "greyhaven_chapel_surveyed"
 const BOUNTY_EVENT := "greyhaven_patrol_bounty_claimed"
 const EXPECTED_GOLD := "user://greyhaven_flow_expected_gold.txt"
 const EXPECTED_POTIONS := "user://greyhaven_flow_expected_potions.txt"
@@ -26,7 +29,7 @@ func _ready() -> void:
 		tree.quit(1)
 		return
 	var mode := OS.get_cmdline_user_args()
-	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "rewarded"]:
+	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed"]:
 		tree.quit(1)
 		return
 	if mode[0] == "play" and SaveManager.has_save_file():
@@ -51,7 +54,7 @@ func _ready() -> void:
 	elif mode[0] == "recruited":
 		await _verify_recruited_save(title)
 	else:
-		await _verify_bounty_save(title)
+		await _verify_survey_save(title)
 	print("Greyhaven flow (%s): %d failures" % [mode[0], failures])
 	tree.quit(0 if failures == 0 else 1)
 
@@ -66,8 +69,8 @@ func _play(title: Node) -> void:
 	_expect(GameState.party.size() == 1 and GameState.party[0] == "Aria", "New Game starts with Aria alone")
 	var player := world.get_node_or_null("Gameplay/Player") as CharacterBody2D
 	var chest := world.get_node_or_null(CHEST) as Area2D
-	var marker := world.get_node_or_null(GOBLIN)
-	if not _expect(player != null and chest != null and marker != null, "Greyhaven contains Aria, a chest, and Goblin Scout"):
+	_expect_no_enemies(world, "New Game spawns no enemy encounters")
+	if not _expect(player != null and chest != null, "Greyhaven contains Aria and a roadside chest"):
 		return
 	await _verify_controls(player, chest)
 	_expect(InventoryManager.get_item_count(POTION) == 3, "Roadside chest grants three potions")
@@ -75,7 +78,7 @@ func _play(title: Node) -> void:
 	_expect(InventoryManager.get_item_count(POTION) == 3, "Roadside chest pays out only once")
 	var old_gold: int = GameState.party_gold
 	var old_xp: int = GameState.party_experience
-	marker.call("interact")
+	_spawn_qa_encounter(world).call("interact")
 	await get_tree().scene_changed
 	var battle := get_tree().current_scene
 	_expect(battle.scene_file_path == BATTLE, "Goblin Scout enters the playable battle scene")
@@ -95,10 +98,8 @@ func _play(title: Node) -> void:
 	_expect(GameState.party_gold == old_gold and GameState.party_experience == old_xp, "Defeat awards no gold or XP")
 	_expect(not GameState.world_progress.completed_events.has(MARKER_ID), "Defeat does not clear the encounter")
 	_expect(not GameState.world_progress.has("pending_encounter"), "Defeat clears the pending encounter")
-	var retry_marker := recovery_world.get_node_or_null(GOBLIN)
-	if not _expect(retry_marker != null, "Goblin Scout remains available for retry"):
-		return
-	retry_marker.call("interact")
+	_expect_no_enemies(recovery_world, "Returning from test combat cannot spawn prologue enemies")
+	_spawn_qa_encounter(recovery_world).call("interact")
 	await get_tree().scene_changed
 	var retry_battle := get_tree().current_scene
 	_expect(retry_battle.scene_file_path == BATTLE, "Retry re-enters battle")
@@ -122,6 +123,32 @@ func _play(title: Node) -> void:
 	if _expect(snapshot != null, "The smoke test can record the final potion count"):
 		snapshot.store_string(str(InventoryManager.get_item_count(POTION)))
 		snapshot.close()
+
+	# Simulate an old save interrupted immediately before a patrol battle.
+	GameState.world_progress["pending_encounter"] = {"id": "road_goblin", "enemy_path": "res://data/characters/goblin.tres"}
+	GameState.world_progress["current_scene"] = BATTLE
+	GameState.record_completed_event(BOUNTY_EVENT)
+	var gold_file := FileAccess.open(EXPECTED_GOLD, FileAccess.WRITE)
+	if _expect(gold_file != null, "The smoke test can record the pre-upgrade gold"):
+		gold_file.store_string(str(GameState.party_gold))
+		gold_file.close()
+	SaveManager.save_game()
+
+func _spawn_qa_encounter(world: Node) -> Area2D:
+	# Only the smoke test adds a fight; the shipped prologue never instantiates one.
+	var marker := ENCOUNTER.new()
+	marker.name = "Encounter_" + FIXTURE_ID
+	marker.encounter_id = FIXTURE_ID
+	marker.encounter_name = "QA goblin"
+	world.get_node("Gameplay").add_child(marker)
+	return marker
+
+func _expect_no_enemies(world: Node, message: String) -> void:
+	var encounters := 0
+	for node in world.get_node("Gameplay").find_children("*", "", true, false):
+		if node.get_script() == ENCOUNTER or str(node.name).begins_with("Encounter_") or node.is_in_group("enemies"):
+			encounters += 1
+	_expect(encounters == 0, message)
 
 func _verify_controls(player: CharacterBody2D, chest: Area2D) -> void:
 	await _verify_arrow(player, KEY_RIGHT, Vector2.RIGHT, "Right arrow moves Aria east")
@@ -184,7 +211,11 @@ func _continue_game(title: Node) -> void:
 	var expected_potions := FileAccess.get_file_as_string(EXPECTED_POTIONS)
 	_expect(expected_potions.is_valid_int() and InventoryManager.get_item_count(POTION) == int(expected_potions), "Continue restores the exact potion count after possible loot")
 	_expect(GameState.world_progress.completed_events.has(MARKER_ID) and world.get_node_or_null(GOBLIN) == null, "Continue preserves the cleared encounter")
-	_expect(not GameState.world_progress.has("pending_encounter"), "Continue has no stale active encounter")
+	_expect(not GameState.world_progress.has("pending_encounter"), "Continue discards the retired patrol from the legacy save")
+	_expect_no_enemies(world, "Continue does not introduce enemy encounters")
+	_expect(GameState.world_progress.completed_events.has(BOUNTY_EVENT), "Continue preserves earned legacy bounty history")
+	var balance := FileAccess.get_file_as_string(EXPECTED_GOLD)
+	_expect(balance.is_valid_int() and GameState.party_gold == int(balance), "Continue preserves the exact legacy gold balance")
 	var player := world.get_node_or_null("Gameplay/Player") as CharacterBody2D
 	var recruit := world.get_node_or_null(ELARA) as Area2D
 	if not _expect(player != null and recruit != null, "Elara is available to recruit near the notice board"):
@@ -206,75 +237,51 @@ func _verify_recruited_save(title: Node) -> void:
 	var world := get_tree().current_scene
 	_expect(GameState.party.count("Elara") == 1 and GameState.companions["Elara"]["recruited"], "Continue restores Elara to the party")
 	_expect(world.get_node_or_null(ELARA) == null, "The recruit marker stays gone after restart")
-	var board := world.get_node_or_null(BOARD)
-	if not _expect(board != null, "Greyhaven has a notice board"):
-		return
-	var old_gold: int = GameState.party_gold
-	board.call("interact")
-	_expect(GameState.party_gold == old_gold and not GameState.world_progress.completed_events.has(BOUNTY_EVENT), "The board does not pay before all patrols are cleared")
-
-	for encounter in ["forest_wolf", "ruin_bandit"]:
-		var marker := get_tree().current_scene.get_node_or_null("Gameplay/Encounter_" + encounter)
-		if not _expect(marker != null, "%s is available to fight" % encounter):
-			return
-		marker.call("interact")
-		await get_tree().scene_changed
-		var manager := get_tree().current_scene.get_node_or_null("BattleManager") as BattleManager
-		if not _expect(manager != null and manager.party_units.size() == 2, "Both party members enter %s" % encounter):
-			return
-		_expect(manager.party_units[1].character_data.display_name == "Elara", "Elara is the second party member")
-		if not _expect(_win_patrol(manager), "Aria or Elara can finish %s" % encounter):
-			return
-		await get_tree().scene_changed
-		_expect(GameState.world_progress.completed_events.has("encounter_" + encounter), "%s is marked cleared" % encounter)
-
-	world = get_tree().current_scene
-	var claim_board := world.get_node_or_null(BOARD) as Area2D
 	var player := world.get_node_or_null("Gameplay/Player") as CharacterBody2D
-	if not _expect(claim_board != null and player != null, "Aria can return to the board"):
+	if not _expect(player != null, "Aria is present to explore the prologue"):
 		return
-	player.global_position = claim_board.global_position
+	_expect_no_enemies(world, "The recruited prologue remains combat-free")
+	var objective := world.get("objective_label") as Label
+	_expect("survey the ruined chapel" in objective.text, "After recruiting Elara the HUD points to the chapel")
+	var before: int = GameState.party_gold
+	await _verify_waypoint(world, player, BOARD, "Road notice:")
+	await _verify_waypoint(world, player, "Gameplay/WaysideWell", "well rope")
+	await _verify_waypoint(world, player, "Gameplay/TravellersRest", "rolled blanket")
+	await _verify_waypoint(world, player, "Gameplay/ChapelThreshold", "Violet threads")
+	_expect(GameState.world_progress.completed_events.count(CHAPEL_EVENT) == 1, "Surveying records prologue progress once")
+	_expect("Prologue objectives complete" in objective.text, "The chapel survey completes the prologue objective")
+	_tap_key(KEY_Z)
+	_expect(GameState.world_progress.completed_events.count(CHAPEL_EVENT) == 1, "Reading a landmark again does not duplicate progress")
+	_expect(GameState.party_gold == before, "Reading landmarks cannot pay the retired patrol bounty")
+
+func _verify_waypoint(world: Node, player: CharacterBody2D, node_path: String, expected_text: String) -> void:
+	var point := world.get_node_or_null(node_path) as Area2D
+	if not _expect(point != null, "%s is present" % node_path):
+		return
+	player.global_position = point.global_position
 	await _wait_for_physics()
-	var before_bounty: int = GameState.party_gold
+	var prompt := point.get("prompt") as Label
+	_expect(prompt.visible, "A nearby landmark shows its interaction prompt")
 	_tap_key(KEY_Z)
-	_expect(GameState.party_gold == before_bounty + 50 and GameState.world_progress.completed_events.has(BOUNTY_EVENT), "Z claims the 50-gold patrol bounty")
-	_tap_key(KEY_Z)
-	_expect(GameState.party_gold == before_bounty + 50, "The reward cannot be claimed twice")
-	var snapshot := FileAccess.open(EXPECTED_GOLD, FileAccess.WRITE)
-	if _expect(snapshot != null, "The smoke test can record the gold balance"):
-		snapshot.store_string(str(GameState.party_gold))
-		snapshot.close()
+	var note := world.get("observation_label") as Label
+	_expect(note != null and expected_text in note.text, "Z reads %s" % point.name)
+	_expect(get_tree().current_scene == world, "Inspecting the landmark never enters combat")
 
-func _win_patrol(manager: BattleManager) -> bool:
-	# Combat math is covered separately. Keep the bounty flow fast even if
-	# the faster wolf opens with a grab before either ally acts.
-	for attempt in range(4):
-		var unit := manager.current_unit
-		if unit == null or not unit.is_player or manager.battle_over:
-			return false
-		if unit.is_restrained:
-			if not manager.execute_action("struggle"):
-				return false
-			continue
-		unit.character_data.attack = 999
-		return manager.execute_action("attack", manager.enemy_units[0]) and manager.battle_over
-	return false
-
-func _verify_bounty_save(title: Node) -> void:
+func _verify_survey_save(title: Node) -> void:
 	var continue_button := title.get("continue_button") as Button
-	if not _expect(not continue_button.disabled, "The completed bounty has a save"):
+	if not _expect(not continue_button.disabled, "The completed prologue has a save"):
 		return
 	continue_button.pressed.emit()
 	await get_tree().scene_changed
-	_expect(GameState.world_progress.completed_events.has(BOUNTY_EVENT), "Continue restores the bounty claim")
+	var world := get_tree().current_scene
+	_expect(world.scene_file_path == WORLD, "The completed prologue continues in Greyhaven")
+	_expect_no_enemies(world, "The completed prologue still spawns no enemies")
+	_expect(GameState.world_progress.completed_events.count(CHAPEL_EVENT) == 1, "Continue preserves the chapel survey")
+	_expect(GameState.party.count("Elara") == 1, "Continue preserves recruited Elara")
+	var objective := world.get("objective_label") as Label
+	_expect("Prologue objectives complete" in objective.text, "Continue restores the completed prologue objective")
 	var balance := FileAccess.get_file_as_string(EXPECTED_GOLD)
-	_expect(balance.is_valid_int() and GameState.party_gold == int(balance), "Continue restores the exact bounty gold balance")
-	var board := get_tree().current_scene.get_node_or_null(BOARD)
-	if not _expect(board != null, "The board remains after restart"):
-		return
-	var before: int = GameState.party_gold
-	board.call("interact")
-	_expect(GameState.party_gold == before, "Restarting does not make the bounty payable again")
+	_expect(balance.is_valid_int() and GameState.party_gold == int(balance), "The prologue preserves the prior balance")
 
 func _expect(condition: bool, message: String) -> bool:
 	if condition:

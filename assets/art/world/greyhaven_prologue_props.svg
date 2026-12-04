@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="256" viewBox="0 0 640 256">
+ <defs>
+  <radialGradient id="shadow"><stop stop-color="#101410" stop-opacity=".78"/><stop offset="1" stop-color="#101410" stop-opacity="0"/></radialGradient>
+  <linearGradient id="stone" x1="0" y1="0" x2=".5" y2="1"><stop stop-color="#aeab8c"/><stop offset=".45" stop-color="#737760"/><stop offset="1" stop-color="#454f43"/></linearGradient>
+  <linearGradient id="canvas" x1="0" y1="0" x2=".65" y2="1"><stop stop-color="#d1b98c"/><stop offset=".54" stop-color="#ae8b62"/><stop offset="1" stop-color="#615343"/></linearGradient>
+  <linearGradient id="water" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#1b302d"/><stop offset="1" stop-color="#406563"/></linearGradient>
+ </defs>
+ <!-- Stone well, left atlas cell -->
+ <ellipse cx="162" cy="195" rx="142" ry="44" fill="url(#shadow)"/>
+ <path d="M78 132c4-31 39-48 85-48s82 17 86 48l-5 43c-8 26-48 40-85 39-40-1-76-14-82-40Z" fill="url(#stone)" stroke="#394035" stroke-width="5"/>
+ <path d="M82 151q78 48 162-1m-165 20q72 44 162 1M103 169l2 20m35-10-1 22m31-26 1 22m38-24 1 21M115 160l-1 15m45-10 1 14m34-15-1 13m37-20-1 12" fill="none" stroke="#484f40" stroke-width="4"/>
+ <path d="M95 173l17 7 20 2m23 14 12 2 19-2m26-6 12-6m-112 17 11 4" fill="none" stroke="#99997b" stroke-width="4" stroke-linecap="round"/>
+ <ellipse cx="162" cy="131" rx="82" ry="39" fill="#888974" stroke="#bdb599" stroke-width="5"/>
+ <ellipse cx="162" cy="130" rx="62" ry="26" fill="#242c27" stroke="#545846" stroke-width="5"/>
+ <path d="M105 138q52-15 111-4-10 20-55 22-48-2-56-18Z" fill="url(#water)"/>
+ <path d="M126 141q26 4 50-1m-19 9 23-2m13-10 12 1" fill="none" stroke="#8aa29a" opacity=".65" stroke-width="2.5"/>
+ <path d="M112 103l-3-59 10-9 10 8 1 56m62 0 2-60 12-4 8 10-5 61" fill="#776046" stroke="#403a2d" stroke-width="4" stroke-linejoin="round"/>
+ <path d="M112 47l100-2-3 13-92 2-8-4Z" fill="#a08057" stroke="#504532" stroke-width="3"/>
+ <path d="M120 49l74-2m-77 16 4 29m78-31-2 36" stroke="#b29868" stroke-width="3" fill="none" opacity=".75"/>
+ <path d="M160 51q-7 16-2 35v33" fill="none" stroke="#aa946b" stroke-width="5"/>
+ <path d="M145 119l27-1-4 18-19 1Z" fill="#6f5738" stroke="#2f3129" stroke-width="3"/>
+ <path d="M148 117q10-13 22 0m-21 10 20 0" fill="none" stroke="#bf9e6c" stroke-width="2.5"/>
+ <path d="M84 181l11-4 11 9 17 2 8 13-25-6-12-4-10 2Zm135 12 11-8 11 3 5-7 7 7-11 12-15 1Z" fill="#69784e"/>
+ <!-- Roadside shelter, right atlas cell -->
+ <g transform="translate(320)">
+  <ellipse cx="160" cy="202" rx="152" ry="39" fill="url(#shadow)"/>
+  <path d="M47 190l19-87 140-7 57 65-22 29z" fill="#29302a" opacity=".8"/>
+  <path d="M71 184l1-81m140 83-2-95m-76 101-3-51m127 47-2-54" fill="none" stroke="#483a2e" stroke-width="9" stroke-linecap="round"/>
+  <path d="M72 106l1 75m137-66 2 63m-79-17 1 26m122-34 2 30" fill="none" stroke="#a48a63" stroke-width="2.5"/>
+  <path d="M55 101l77-54 97 25 43 77-130 9Z" fill="url(#canvas)" stroke="#5f503b" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M55 101l77-54 10 111-28-13-13-16-15-5-10-14Z" fill="#d8ba8b"/>
+  <path d="M132 48l-12 66 22 44m-7-105 43 78 14 22m-48-101 74 78 15 19m-149-48 22-17 6 48" fill="none" stroke="#816847" stroke-width="2.6" opacity=".66"/>
+  <path d="M58 101l74-54 74 19m-50 88 27-2m45-3 39-3" fill="none" stroke="#e5cda1" stroke-width="4" stroke-linecap="round"/>
+  <path d="M84 181h90l-5 10-83 3Z" fill="#76573e" stroke="#44392e" stroke-width="3"/>
+  <path d="M101 191v11m57-12 2 10" stroke="#513f2b" stroke-width="5"/>
+  <path d="M100 169l46-5 12 14-48 6-12-7Z" fill="#66796e" stroke="#3b514e" stroke-width="3"/>
+  <path d="M108 173l39-6m-31 12 34-4" fill="none" stroke="#abb39c" stroke-width="2.5"/>
+  <path d="M200 184l-6-22 11-10 21 5 6 19-9 13Z" fill="#705338" stroke="#3a3328" stroke-width="4"/>
+  <path d="M197 169l32-4m-29 12 29-3m-18-16 6 25" fill="none" stroke="#b08c59" stroke-width="2.7"/>
+  <path d="M236 192l18-7 11 2 3 8-29 5zM251 203l25-12 8 3-3 7-23 8Z" fill="#a18053" stroke="#574834" stroke-width="3"/>
+  <path d="M72 212l22-7m-31 2 11-2m111 1 24-2" fill="none" stroke="#767353" stroke-width="4" stroke-linecap="round"/>
+ </g>
+</svg>

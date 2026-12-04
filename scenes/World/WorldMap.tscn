@@ -275,44 +275,6 @@ scale=Vector2(0.48,0.48)
 texture=ExtResource("7_rock")
 position=Vector2(1870,610)
 scale=Vector2(0.58,0.58)
-[node name="GrassPatch1" type="Polygon2D" parent="Environment/Props"]
-polygon=PackedVector2Array(730,510,820,495,850,530,820,560,725,550)
-color=Color(0.12,0.23,0.11,0.46)
-[node name="GrassPatch2" type="Polygon2D" parent="Environment/Props"]
-polygon=PackedVector2Array(1180,980,1270,960,1315,1005,1250,1040,1170,1020)
-color=Color(0.11,0.21,0.10,0.44)
-[node name="GrassPatch3" type="Polygon2D" parent="Environment/Props"]
-polygon=PackedVector2Array(245,790,350,770,400,805,345,835,240,820)
-color=Color(0.11,0.22,0.10,0.43)
-[node name="GrassPatch4" type="Polygon2D" parent="Environment/Props"]
-polygon=PackedVector2Array(1610,865,1710,850,1750,885,1700,920,1605,905)
-color=Color(0.10,0.20,0.10,0.42)
-[node name="GrassPatch5" type="Polygon2D" parent="Environment/Props"]
-polygon=PackedVector2Array(560,420,680,405,735,440,700,475,575,468)
-color=Color(0.16,0.28,0.14,0.34)
-[node name="GrassPatch6" type="Polygon2D" parent="Environment/Props"]
-polygon=PackedVector2Array(600,930,720,915,775,950,730,985,610,978)
-color=Color(0.15,0.27,0.13,0.34)
-[node name="GrassPatch7" type="Polygon2D" parent="Environment/Props"]
-polygon=PackedVector2Array(1210,850,1340,835,1390,875,1345,910,1220,900)
-color=Color(0.15,0.27,0.13,0.32)
-[node name="DirtPatch1" type="Polygon2D" parent="Environment/Props"]
-polygon=PackedVector2Array(805,650,875,635,910,660,875,685,810,680)
-color=Color(0.31,0.23,0.16,0.22)
-[node name="DirtPatch2" type="Polygon2D" parent="Environment/Props"]
-polygon=PackedVector2Array(1100,845,1170,835,1200,860,1160,885,1095,875)
-color=Color(0.31,0.23,0.16,0.20)
-[node name="MudPatch" type="Polygon2D" parent="Environment/Props"]
-polygon=PackedVector2Array(875,780,930,765,1050,775,1095,805,1045,830,925,825)
-color=Color(0.17,0.12,0.085,0.36)
-[node name="Debris1" type="Line2D" parent="Environment/Props"]
-points=PackedVector2Array(1470,605,1500,620,1530,612,1560,628)
-width=4.0
-default_color=Color(0.34,0.31,0.28,0.62)
-[node name="Debris2" type="Line2D" parent="Environment/Props"]
-points=PackedVector2Array(1750,585,1780,600,1810,590)
-width=4.0
-default_color=Color(0.34,0.30,0.32,0.58)
 [node name="FallenBranch1" type="Line2D" parent="Environment/Props"]
 points=PackedVector2Array(575,675,615,660,650,675,685,650)
 width=7.0
@@ -400,7 +362,7 @@ offset_top=64.0
 offset_right=540.0
 offset_bottom=91.0
 theme_override_colors/font_color=Color(0.80,0.79,0.83,1)
-text="The old north road • Corruption stirs to the east"
+text="Prologue • The old north road"
 [node name="Controls" type="Label" parent="HUD"]
 offset_left=39.0
 offset_top=92.0

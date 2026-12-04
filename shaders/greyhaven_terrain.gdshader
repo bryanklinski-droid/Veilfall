@@ -20,6 +20,12 @@ float terrain_noise(vec2 p) {
 		mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 
+float trail_segment(vec2 p, vec2 a, vec2 b) {
+	vec2 travel = b - a;
+	vec2 offset = p - a;
+	return length(offset - travel * clamp(dot(offset, travel) / dot(travel, travel), 0.0, 1.0));
+}
+
 void fragment() {
 	vec2 p = map_pos;
 	float broad = terrain_noise(p / 135.0);
@@ -66,5 +72,16 @@ void fragment() {
 	rock *= 1.04 - chip.y * 1.4 + grain * 0.14;
 	path_color = mix(path_color, rock, stone * 0.84);
 
-	COLOR = vec4(mix(floor_color, path_color, road_mask), 1.0);
+	// Bare earth leading to landmarks is worn, not paved like the main road.
+	float well_lane = min(trail_segment(p, vec2(1048.0, 861.0), vec2(1093.0, 875.0)),
+		trail_segment(p, vec2(1093.0, 875.0), vec2(1136.0, 888.0)));
+	float rest_lane = min(trail_segment(p, vec2(1212.0, 763.0), vec2(1282.0, 814.0)),
+		trail_segment(p, vec2(1282.0, 814.0), vec2(1409.0, 944.0)));
+	float chapel_lane = min(trail_segment(p, vec2(1550.0, 737.0), vec2(1636.0, 662.0)),
+		trail_segment(p, vec2(1636.0, 662.0), vec2(1715.0, 580.0)));
+	float trail_edge = min(well_lane, min(rest_lane, chapel_lane));
+	float trail = 1.0 - smoothstep(12.0, 34.0, trail_edge + (verge - 0.5) * 13.0);
+	vec3 footpath = path_color * vec3(0.63, 0.67, 0.72);
+	vec3 ground = mix(floor_color, footpath, trail * (0.74 - 0.23 * corruption));
+	COLOR = vec4(mix(ground, path_color, road_mask), 1.0);
 }

@@ -2,28 +2,27 @@ extends Node2D
 
 const GREYHAVEN_LANDMARK := preload("res://scenes/World/greyhaven_landmark.gd")
 const GREYHAVEN_REFERENCE_OVERHAUL := preload("res://scenes/World/greyhaven_reference_overhaul.gd")
-const BATTLE_ENCOUNTER := preload("res://scenes/World/battle_encounter.gd")
 const ELARA_RECRUIT := preload("res://scenes/World/greyhaven_elara.gd")
-const NOTICE_BOARD := preload("res://scenes/World/greyhaven_notice_board.gd")
-const PATROLS := [
-	{"id": "road_goblin", "name": "Goblin Scout", "enemy": "goblin", "position": Vector2(1180, 945)},
-	{"id": "forest_wolf", "name": "Forest Wolf", "enemy": "wolf", "position": Vector2(1345, 1090)},
-	{"id": "ruin_bandit", "name": "Bandit Guard", "enemy": "bandit", "position": Vector2(1510, 770)}
-]
+const WAYPOINT := preload("res://scenes/World/greyhaven_waypoint.gd")
+const CHAPEL_SURVEY := "greyhaven_chapel_surveyed"
+const RETIRED_PATROLS := ["road_goblin", "forest_wolf", "ruin_bandit"]
 
 var objective_label: Label
+var observation_panel: PanelContainer
+var observation_label: Label
+var observation_timer: Timer
 
 func _ready() -> void:
 	GameState.world_progress.current_scene = "res://scenes/World/WorldMap.tscn"
+	_clear_retired_encounter()
 	mark_area_visited("WorldMap")
 	_prepare_reference_composition()
 	_add_landmark_layer()
 	_add_reference_overhaul()
 	_add_cottage_world_collision()
 	_restore_player_position()
-	_add_encounters()
 	_add_elara()
-	_add_notice_board()
+	_add_prologue_waypoints()
 	_update_objective()
 	SaveManager.save_game()
 
@@ -129,24 +128,12 @@ func _restore_player_position() -> void:
 		if player != null:
 			player.global_position = Vector2(float(position_data[0]), float(position_data[1]))
 
-func _add_encounters() -> void:
-	var gameplay := get_node_or_null("Gameplay")
-	if gameplay == null:
-		return
-	# Greyhaven's first three optional fights are deliberately spaced along the
-	# east road and corruption approach, away from the initial player spawn.
-	for info in PATROLS:
-		var completed_id := "encounter_" + str(info["id"])
-		if GameState.world_progress.completed_events.has(completed_id):
-			continue
-		var marker := Area2D.new()
-		marker.name = "Encounter_" + str(info["id"])
-		marker.set_script(BATTLE_ENCOUNTER)
-		marker.set("encounter_id", str(info["id"]))
-		marker.set("encounter_name", str(info["name"]))
-		marker.set("enemy_path", "res://data/characters/%s.tres" % info["enemy"])
-		marker.position = info["position"]
-		gameplay.add_child(marker)
+func _clear_retired_encounter() -> void:
+	# Old saves can have been written just before entering a retired patrol.
+	# Keep earned rewards and history, but never leave an active patrol behind.
+	var pending: Variant = GameState.world_progress.get("pending_encounter")
+	if pending is Dictionary and pending.get("id") in RETIRED_PATROLS:
+		GameState.world_progress.erase("pending_encounter")
 
 func _add_elara() -> void:
 	if GameState.party.has("Elara"):
@@ -161,24 +148,69 @@ func _add_elara() -> void:
 	recruit.recruited.connect(_update_objective)
 	gameplay.add_child(recruit)
 
-func _add_notice_board() -> void:
-	var gameplay := get_node_or_null("Gameplay")
-	if gameplay == null:
-		return
-	var board := NOTICE_BOARD.new()
-	board.name = "GreyhavenNoticeBoard"
-	board.position = Vector2(1260, 650)
-	board.patrol_count = PATROLS.size()
-	board.patrols_cleared = _count_cleared_patrols()
-	board.reward_claimed.connect(_update_objective)
-	gameplay.add_child(board)
+func _add_prologue_waypoints() -> void:
+	_add_waypoint("GreyhavenNoticeBoard", "board", "Greyhaven Notice Board", "Read", Vector2(1260, 650))
+	_add_waypoint("WaysideWell", "well", "Wayside Well", "Examine", Vector2(1136, 884))
+	_add_waypoint("TravellersRest", "rest", "Travellers’ Rest", "Examine", Vector2(1404, 932))
+	_add_waypoint("ChapelThreshold", "chapel", "Ruined Chapel", "Survey", Vector2(1715, 582))
 
-func _count_cleared_patrols() -> int:
-	var cleared := 0
-	for patrol in PATROLS:
-		if GameState.world_progress.completed_events.has("encounter_" + str(patrol["id"])):
-			cleared += 1
-	return cleared
+func _add_waypoint(node_name: String, id: String, title: String, verb: String, at: Vector2) -> void:
+	var waypoint := WAYPOINT.new()
+	waypoint.name = node_name
+	waypoint.waypoint = id
+	waypoint.title = title
+	waypoint.verb = verb
+	waypoint.position = at
+	waypoint.inspected.connect(_on_waypoint_inspected)
+	$Gameplay.add_child(waypoint)
+
+func _on_waypoint_inspected(waypoint: String) -> void:
+	match waypoint:
+		"board":
+			_show_observation("Road notice: The old chapel is northeast, past the lantern. Mind the broken steps.")
+		"well":
+			_show_observation("The well rope is still damp. Someone drew water not long ago.")
+		"rest":
+			_show_observation("A rolled blanket and dry kindling wait beneath the shelter.")
+		"chapel":
+			GameState.record_completed_event(CHAPEL_SURVEY)
+			_update_objective()
+			_show_observation("Violet threads run through the mortar, but the ruined chapel is quiet.")
+
+func _show_observation(message: String) -> void:
+	if observation_panel == null:
+		observation_panel = PanelContainer.new()
+		observation_panel.name = "LandmarkObservation"
+		$HUD.add_child(observation_panel)
+		observation_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+		observation_panel.offset_left = -300
+		observation_panel.offset_right = 300
+		observation_panel.offset_top = -106
+		observation_panel.offset_bottom = -32
+		observation_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color(0.055, 0.049, 0.044, 0.94)
+		style.border_color = Color(0.53, 0.43, 0.29)
+		style.set_border_width_all(1)
+		style.set_corner_radius_all(7)
+		style.content_margin_left = 22
+		style.content_margin_right = 22
+		style.content_margin_top = 8
+		style.content_margin_bottom = 8
+		observation_panel.add_theme_stylebox_override("panel", style)
+		observation_label = Label.new()
+		observation_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		observation_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		observation_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		observation_label.add_theme_color_override("font_color", Color(0.97, 0.89, 0.74))
+		observation_panel.add_child(observation_label)
+		observation_timer = Timer.new()
+		observation_timer.one_shot = true
+		observation_timer.timeout.connect(observation_panel.hide)
+		add_child(observation_timer)
+	observation_label.text = message
+	observation_panel.show()
+	observation_timer.start(6.0)
 
 func _update_objective() -> void:
 	var hud := get_node_or_null("HUD")
@@ -190,12 +222,9 @@ func _update_objective() -> void:
 		objective_label.add_theme_font_size_override("font_size", 16)
 		objective_label.add_theme_color_override("font_color", Color(0.95, 0.85, 0.65))
 		hud.add_child(objective_label)
-	var cleared := _count_cleared_patrols()
-	if GameState.world_progress.completed_events.has(NOTICE_BOARD.CLAIMED_EVENT):
-		objective_label.text = "Greyhaven patrols complete. Bounty collected."
-	elif cleared == PATROLS.size():
-		objective_label.text = "Patrols cleared. Return to the notice board for your bounty."
-	elif not GameState.party.has("Elara"):
-		objective_label.text = "Find Elara at the notice board, northeast of the crossroads."
+	if not GameState.party.has("Elara"):
+		objective_label.text = "Meet Elara at the notice board, northeast of the crossroads."
+	elif not GameState.world_progress.completed_events.has(CHAPEL_SURVEY):
+		objective_label.text = "Follow the lanterns east and survey the ruined chapel."
 	else:
-		objective_label.text = "Clear the east road patrols: %d/%d" % [cleared, PATROLS.size()]
+		objective_label.text = "Prologue objectives complete. Explore Greyhaven at your own pace."

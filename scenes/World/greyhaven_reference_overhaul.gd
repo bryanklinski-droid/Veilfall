@@ -12,6 +12,8 @@ const CORRUPT := preload("res://assets/art/world/greyhaven_corrupt_growth.svg")
 const CHAPEL := preload("res://assets/art/world/greyhaven_ruined_chapel.svg")
 const BOARD := preload("res://assets/art/world/greyhaven_notice_board.svg")
 
+const PROLOGUE_PROPS := preload("res://assets/art/world/greyhaven_prologue_props.svg")
+
 func _ready() -> void:
 	z_index = 0
 	_add_organic_verges()
@@ -19,6 +21,7 @@ func _ready() -> void:
 	_add_landmarks()
 	_add_foreground()
 	_add_layered_verges()
+	_add_prologue_clearings()
 	_add_scene_lights()
 
 func _sprite(tex: Texture2D, pos: Vector2, sc: float, tint := Color.WHITE, rot := 0.0, zoff := 0) -> Sprite2D:
@@ -93,7 +96,7 @@ func _add_foreground() -> void:
 		_sprite(PINE,d[0],d[1],Color(0.25,0.36,0.28,0.94),d[2],260)
 
 func _add_layered_verges() -> void:
-	# The groups are hand-placed outside the road and encounter approach.
+	# The groups are hand-placed outside the road and landmark approaches.
 	# Small plants stay below actors and have no collisions.
 	var groves := [
 		[Vector2(739, 845), Vector2(802, 850), Vector2(851, 821), Vector2(821, 922)],
@@ -112,6 +115,70 @@ func _add_layered_verges() -> void:
 			[Vector2(1126, 584), 0.70], [Vector2(1170, 561), 0.81], [Vector2(1064, 530), 0.72]]:
 		var pine := _sprite(PINE, d[0], d[1], Color(0.74, 0.82, 0.67), 0.0, 12)
 		pine.offset.y = -57.0
+
+func _add_prologue_clearings() -> void:
+	# Cluster small scenes around visible anchors rather than carpeting the whole map.
+	_atlas_prop("WaysideWellArt", 0, Vector2(1136, 851), 0.39, 34)
+	_atlas_prop("TravellersRestArt", 320, Vector2(1404, 898), 0.44, 36)
+	_landmark_collision("WellStonework", Vector2(1136, 864), Vector2(57, 24))
+	_landmark_collision("ShelterBench", Vector2(1396, 922), Vector2(61, 18))
+	for d in [[Vector2(1194, 857), .31], [Vector2(1458, 906), .36], [Vector2(1649, 636), .33]]:
+		_sprite(LANTERN, d[0], d[1], Color(1.0, 0.91, 0.72), 0.0, 20)
+
+	for d in [[Vector2(1067, 846), .64], [Vector2(1100, 903), .69], [Vector2(1159, 918), .51],
+			[Vector2(1193, 886), .75], [Vector2(1238, 908), .62], [Vector2(1279, 940), .79],
+			[Vector2(1320, 923), .63], [Vector2(1355, 955), .84], [Vector2(1469, 943), .75],
+			[Vector2(1518, 892), .53], [Vector2(1540, 954), .73], [Vector2(1583, 865), .72],
+			[Vector2(1603, 684), .52], [Vector2(1638, 598), .64], [Vector2(1781, 596), .67],
+			[Vector2(1808, 545), .76], [Vector2(1850, 493), .77]]:
+		var low := _sprite(VERGE_BED, d[0], d[1], Color(0.91, 0.94, 0.78), 0.09)
+		low.z_index = 2
+
+	# Larger bushes and small flowering beds build up the north and cottage verges.
+	for d in [[Vector2(802, 454), .55], [Vector2(844, 480), .35], [Vector2(764, 513), .44],
+			[Vector2(861, 391), .50], [Vector2(1065, 463), .57], [Vector2(1122, 477), .41],
+			[Vector2(1174, 447), .52], [Vector2(1283, 506), .54], [Vector2(1342, 541), .66],
+			[Vector2(1401, 550), .46], [Vector2(1435, 515), .47], [Vector2(1492, 466), .56],
+			[Vector2(747, 771), .50], [Vector2(706, 835), .62], [Vector2(603, 864), .71]]:
+		_ellipse(d[0], Vector2(43, 10) * float(d[1]), Color(0.014, 0.024, 0.015, 0.33), 1)
+		_sprite(FOLIAGE, d[0], d[1], Color(0.82, 0.92, 0.76), -.07, 8)
+		var pos: Vector2 = d[0] + Vector2(18, 13)
+		var growth := _sprite(VERGE_BED, pos, float(d[1]) * 0.82, Color(0.86, 0.92, 0.73), .13)
+		growth.z_index = 3
+
+	# Mixed-height groves shape the view, leaving the road and paths open.
+	for d in [[Vector2(1091, 1000), .86], [Vector2(1150, 1036), 1.02], [Vector2(1220, 992), .66],
+			[Vector2(1317, 1057), .93], [Vector2(1413, 1035), .73], [Vector2(1484, 1077), 1.05],
+			[Vector2(1538, 1007), .87], [Vector2(1598, 957), .71], [Vector2(1667, 987), .90],
+			[Vector2(1551, 436), .84], [Vector2(1612, 399), .73], [Vector2(1822, 465), .85],
+			[Vector2(1904, 501), 1.00], [Vector2(1939, 447), .77]]:
+		_ellipse(d[0], Vector2(27, 8) * float(d[1]), Color(0.012, 0.018, 0.014, 0.37), 1)
+		var pine := _sprite(PINE, d[0], d[1], Color(0.68, 0.78, 0.61), 0.02, 2)
+		pine.offset.y = -58.0
+
+	for d in [[Vector2(1099, 861), .18], [Vector2(1172, 904), .16], [Vector2(1324, 898), .21],
+			[Vector2(1452, 936), .19], [Vector2(1582, 700), .16], [Vector2(1681, 614), .19],
+			[Vector2(1758, 589), .17], [Vector2(1844, 513), .24]]:
+		_sprite(STONE, d[0], d[1], Color(0.72, 0.76, 0.66), -.10, 1)
+
+func _atlas_prop(prop_name: String, atlas_x: int, at: Vector2, sc: float, ground_offset: int) -> void:
+	var tex := AtlasTexture.new()
+	tex.atlas = PROLOGUE_PROPS
+	tex.region = Rect2(atlas_x, 0, 320, 256)
+	tex.filter_clip = true
+	var sprite := _sprite(tex, at, sc, Color(0.89, 0.91, 0.82), 0.0, ground_offset)
+	sprite.name = prop_name
+
+func _landmark_collision(body_name: String, at: Vector2, size: Vector2) -> void:
+	var body := StaticBody2D.new()
+	body.name = body_name
+	body.position = at
+	var rect := RectangleShape2D.new()
+	rect.size = size
+	var shape := CollisionShape2D.new()
+	shape.shape = rect
+	body.add_child(shape)
+	add_child(body)
 
 func _add_scene_lights() -> void:
 	var falloff := Gradient.new()
@@ -134,6 +201,10 @@ func _add_scene_lights() -> void:
 	_place_light("NorthRoadLantern", glow, Vector2(1092, 397), amber, 1.48, 0.66)
 	_place_light("CrossroadsLantern", glow, Vector2(928, 921), amber, 1.82, 0.84)
 	_place_light("NoticeBoardLantern", glow, Vector2(1319, 657), amber, 1.52, 0.74)
+
+	_place_light("WellLantern", glow, Vector2(1200, 850), amber, 1.28, 0.57)
+	_place_light("ShelterLantern", glow, Vector2(1464, 899), amber, 1.36, 0.65)
+	_place_light("ChapelPathLantern", glow, Vector2(1655, 629), amber, 1.22, 0.61)
 
 	var violet := Color(0.78, 0.26, 1.0)
 	_place_light("ChapelThreshold", glow, Vector2(1718, 534), violet, 1.91, 0.88)
