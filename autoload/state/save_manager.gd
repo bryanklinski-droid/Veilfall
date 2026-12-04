@@ -9,6 +9,15 @@ var _session_active := false
 
 func _ready() -> void:
 	get_tree().scene_changed.connect(_on_scene_changed)
+	# This autoload is registered before TimeManager; connect once startup finishes.
+	call_deferred("_connect_clock")
+
+func _connect_clock() -> void:
+	TimeManager.day_changed.connect(func(_day: int) -> void: _on_scene_changed())
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		_on_scene_changed()
 
 func _on_scene_changed() -> void:
 	var scene := get_tree().current_scene
@@ -31,6 +40,7 @@ func save_game() -> void:
 		"companionless_defeats": GameState.companionless_defeats,
 		"escape_defeats": GameState.escape_defeats,
 		"world_progress": GameState.world_progress,
+		"game_minute": TimeManager.get_game_minute(),
 		"character_states": _capture_character_states()
 	}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
@@ -70,6 +80,7 @@ func load_game() -> bool:
 	GameState.escape_defeats = int(data.get("escape_defeats", 0))
 	GameState.world_progress = data.get("world_progress", GameState.world_progress)
 	_restore_character_states(data.get("character_states", {}))
+	TimeManager.restore_game_minute(int(data.get("game_minute", 360)))
 	_session_active = true
 	return true
 

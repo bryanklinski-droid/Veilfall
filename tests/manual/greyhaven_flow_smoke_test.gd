@@ -20,6 +20,7 @@ const CELL := "res://scenes/World/DungeonHoldingCell.tscn"
 const TAVERN := "res://scenes/World/GreyhavenTavern.tscn"
 const CAVES := "res://scenes/World/GoblinCaves.tscn"
 const CAVE_GUARD := "Gameplay/Encounter_goblin_caves_elite_03"
+const PATROL_STATE := preload("res://scenes/World/cave_patrol_state.gd")
 const CAVE_LOOT := "goblin_caves_vault_loot"
 const CAVE_CLEARED := "encounter_goblin_caves_guard"
 const FOREST := "res://scenes/World/DarkForestTrail.tscn"
@@ -58,7 +59,7 @@ func _ready() -> void:
 		tree.quit(1)
 		return
 	var mode := OS.get_cmdline_user_args()
-	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "gatehouse", "tavern", "after_tavern", "briefing", "reported", "forest", "trace", "forest_return", "cave_trail", "cave_fight", "cave_cell", "cave_return", "ledger", "greyhaven_return", "chapter_complete", "crypt_trail", "crypt_west", "crypt_east", "crypt_open", "captain", "captain_orders", "crypt_return", "approach_return", "back", "bond_reload", "cave_legacy"]:
+	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "gatehouse", "tavern", "after_tavern", "briefing", "reported", "forest", "trace", "forest_return", "cave_trail", "cave_fight", "cave_cell", "cave_return", "ledger", "greyhaven_return", "chapter_complete", "crypt_trail", "crypt_west", "crypt_east", "crypt_open", "captain", "captain_orders", "crypt_return", "approach_return", "back", "bond_reload", "cave_legacy", "cave_respawn", "cave_rescue", "cave_rescue_reload", "cave_legacy_capture"]:
 		tree.quit(1)
 		return
 	if mode[0] == "play" and SaveManager.has_save_file():
@@ -142,6 +143,14 @@ func _ready() -> void:
 		await _verify_back_save(title)
 	elif mode[0] == "cave_legacy":
 		await _verify_cave_legacy()
+	elif mode[0] == "cave_respawn":
+		await _prepare_cave_respawn()
+	elif mode[0] == "cave_rescue":
+		await _verify_cave_rescue(title)
+	elif mode[0] == "cave_rescue_reload":
+		await _verify_cave_rescue_reload(title)
+	elif mode[0] == "cave_legacy_capture":
+		await _verify_cave_legacy_capture(title)
 	else:
 		await _verify_bond_reload(title)
 	print("Greyhaven flow (%s): %d failures" % [mode[0], failures])
@@ -790,16 +799,32 @@ func _verify_cave_fight(title: Node) -> void:
 			break
 		manager.execute_action("defend")
 	await get_tree().scene_changed
-	_expect(get_tree().current_scene.scene_file_path == CELL and GameState.hero_captured, "Losing to the lookouts sends Aria to a real holding cell")
+	_expect(get_tree().current_scene.scene_file_path == CAVES and GameState.hero_captured and get_tree().current_scene.has_node("CaveEscape"), "A Goblin Cave loss moves Aria to the captives’ room, not a separate prison")
 
 func _verify_cave_cell(title: Node) -> void:
 	seed(1721)
 	(title.get("continue_button") as Button).pressed.emit()
 	await get_tree().scene_changed
-	var cell := get_tree().current_scene
-	if not _expect(cell.scene_file_path == CELL and GameState.hero_captured, "Continue preserves the captured state"):
+	var room := get_tree().current_scene
+	if not _expect(room.scene_file_path == CAVES and room.has_node("CaveEscape") and GameState.hero_captured, "Continue preserves the timed cave capture"):
 		return
-	await _escape_cell(cell)
+	var prisoner := room.get_node("Gameplay/Player") as CharacterBody2D
+	var captivity: Dictionary = GameState.world_progress.dungeon_capture
+	_expect(prisoner.world_text_open and room.get_node("HoldingRoom/Captives").visible, "Aria starts tied in the same room as the women")
+	_expect((room.get_node("Bounds/CellBars") as CollisionShape2D).disabled == false and room.get_node_or_null("Gameplay/CaptivesLatch") == null, "Capture does not unlock the regular vault route")
+	_tap_key(KEY_Z)
+	_expect(captivity.rope_cuts == 1 and prisoner.world_text_open, "One Z loosens one knot but does not free Aria")
+	captivity.escape_remaining = 0.01
+	await get_tree().create_timer(0.10).timeout
+	_expect(captivity.rope_cuts == 0 and prisoner.world_text_open and "caught you" in (room.get_node("HUD/Rescue") as Label).text, "When goblins return, the escape attempt resets")
+	for _attempt in range(3):
+		_tap_key(KEY_Z)
+	_expect(not prisoner.world_text_open and captivity.rope_cuts == 3, "Three Z presses free Aria to move")
+	_expect(not prisoner.test_move(Transform2D(0.0, Vector2(943, 261)), Vector2(103, 0)), "The path to the east hatch is physically clear")
+	prisoner.position = Vector2(1040, 261)
+	await _wait_for_physics()
+	_tap_key(KEY_Z)
+	await get_tree().scene_changed
 	var caves := get_tree().current_scene
 	if not _expect(caves.scene_file_path == CAVES and not GameState.hero_captured, "Escape clears capture and returns to the cave"):
 		return
@@ -834,9 +859,14 @@ func _verify_cave_cell(title: Node) -> void:
 				return
 			await get_tree().scene_changed
 			caves = get_tree().current_scene
-			if not _expect(caves.scene_file_path == CAVES and ("encounter_" + id) in GameState.world_progress.completed_events, "Victory permanently clears only " + id):
+			if not _expect(caves.scene_file_path == CAVES and ("encounter_" + id) in GameState.world_progress.completed_events, "Victory clears the selected encounter: " + id):
 				return
 			_expect(caves.get_node_or_null("Gameplay/Encounter_" + id) == null, "The cleared patrol is gone on return")
+			var deadlines := PATROL_STATE.patrol_deadlines()
+			if tier < 3:
+				_expect(int(deadlines.get(id, 0)) - TimeManager.get_game_minute() in [5700, 5760], "A real victory stamps a four-day deadline")
+			else:
+				_expect(not deadlines.has(id), "The elite sentries never enter the basic patrol respawn cycle")
 			if tier == 3 and index < 2:
 				_expect(caves.get_node_or_null("Gameplay/VaultLoot") == null, "The vault stays locked until all three elites fall")
 	_expect(GameState.party_gold > gold and GameState.party_experience > xp, "Cave victories grant gold and experience")
@@ -1244,3 +1274,72 @@ func _verify_cave_legacy() -> void:
 	cave = tree.current_scene
 	_expect(cave.get_node_or_null("Gameplay/VaultLoot") != null, "The three elites unlock loot without requiring any basic encounters")
 	_expect(cave.get_node_or_null("Gameplay/Encounter_goblin_caves_lookout_01") != null and cave.get_node_or_null("Gameplay/Encounter_goblin_caves_guard_07") != null, "Optional uncleared basic patrols remain after the vault opens")
+
+
+func _prepare_cave_respawn() -> void:
+	TimeManager.pause_time()
+	GameState.reset_new_game()
+	var events: Array = ["dungeon_tutorial_seen", CAVE_CLEARED, "encounter_goblin_caves_elite_01",
+		"encounter_goblin_caves_elite_02", "encounter_goblin_caves_elite_03",
+		"encounter_goblin_caves_lookout_01", "encounter_goblin_caves_guard_01"]
+	GameState.world_progress.completed_events.assign(events)
+	PATROL_STATE.record_defeat("goblin_caves_lookout_01")
+	TimeManager.advance_hour()
+	PATROL_STATE.record_defeat("goblin_caves_guard_01")
+	TimeManager.restore_game_minute(6119) # Day 5, 05:59: one minute before the first patrol is due.
+	get_tree().change_scene_to_file(CAVES)
+	await get_tree().scene_changed
+	var room := get_tree().current_scene
+	_expect(room.get_node_or_null("Gameplay/Encounter_goblin_caves_lookout_01") == null, "A defeated patrol stays gone one minute before four full days")
+	_expect(room.get_node_or_null("Gameplay/Encounter_goblin_caves_guard_01") == null, "Separate patrols have separate defeat times")
+	SaveManager.save_game()
+
+func _verify_cave_rescue(title: Node) -> void:
+	TimeManager.pause_time()
+	(title.get("continue_button") as Button).pressed.emit()
+	await get_tree().scene_changed
+	var room := get_tree().current_scene
+	_expect(TimeManager.get_game_minute() == 6119, "Continue keeps the exact in-game clock for patrol deadlines")
+	TimeManager.advance_minutes(1)
+	_expect(room.has_node("Gameplay/Encounter_goblin_caves_lookout_01"), "The first patrol returns exactly four days after its defeat")
+	_expect(not room.has_node("Gameplay/Encounter_goblin_caves_guard_01") and not room.has_node(CAVE_GUARD), "A later patrol and the defeated elites do not return early")
+	var player := room.get_node("Gameplay/Player") as CharacterBody2D
+	_expect(room.get_node("HoldingRoom/Captives").get_child_count() == 3, "Three women wait inside the room")
+	var latch := room.get_node_or_null("Gameplay/CaptivesLatch")
+	if not _expect(latch != null and _has_no_overhead_text(latch), "The holding-room latch uses ordinary Z interaction without a floating prompt"):
+		return
+	player.position = Vector2(1007, 337)
+	await _wait_for_physics()
+	_expect(player.test_move(Transform2D(0.0, player.position), Vector2(0, -90)), "Closed bars physically block entry")
+	_tap_key(KEY_Z)
+	await _wait_for_physics()
+	_expect(PATROL_STATE.rescued() and not room.get_node("HoldingRoom/Captives").visible, "Z frees all three women and records the rescue")
+	_expect(not player.test_move(Transform2D(0.0, player.position), Vector2(0, -90)), "The bars are open after rescue")
+	_expect(not GameState.world_progress.has(PATROL_STATE.KEY), "Rescuing the women permanently cancels pending patrol respawns")
+	TimeManager.restore_game_minute(12 * 1440)
+	TimeManager.set_time(0, 0)
+	_expect(not room.has_node("Gameplay/Encounter_goblin_caves_guard_01"), "A canceled patrol never returns even several days later")
+	_expect(room.has_node("Gameplay/Encounter_goblin_caves_lookout_01"), "A patrol already back when the rescue happened is not magically removed")
+	PATROL_STATE.record_defeat("goblin_caves_lookout_01")
+	_expect(not GameState.world_progress.has(PATROL_STATE.KEY), "Defeating a patrol after the rescue cannot schedule a return")
+	SaveManager.save_game()
+
+func _verify_cave_rescue_reload(title: Node) -> void:
+	(title.get("continue_button") as Button).pressed.emit()
+	await get_tree().scene_changed
+	var room := get_tree().current_scene
+	var player := room.get_node("Gameplay/Player") as Node2D
+	_expect(PATROL_STATE.rescued() and not room.get_node("HoldingRoom/Captives").visible and not room.has_node("Gameplay/CaptivesLatch"), "Continue keeps the room empty and does not repeat the rescue")
+	_expect(player.position == Vector2(1007, 335) and not room.has_node("Gameplay/Encounter_goblin_caves_guard_01"), "Continue retains the safe rescue checkpoint and canceled patrol")
+	# Simulate an older save made during Goblin Cave capture.
+	GameState.hero_captured = true
+	GameState.world_progress.current_scene = CELL
+	GameState.world_progress["dungeon_capture"] = {"origin": CAVES, "position": [720.0, 1096.0], "latch_open": true}
+	SaveManager.save_game()
+
+func _verify_cave_legacy_capture(title: Node) -> void:
+	(title.get("continue_button") as Button).pressed.emit()
+	await get_tree().scene_changed
+	var room := get_tree().current_scene
+	_expect(room.scene_file_path == CAVES and room.has_node("CaveEscape"), "An old cave prison save migrates into the new escape")
+	_expect(not room.get_node("HoldingRoom/Captives").visible, "Later capture does not bring resurrected captives back")

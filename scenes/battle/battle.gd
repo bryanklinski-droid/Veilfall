@@ -7,8 +7,10 @@ var battle_ui: BattleUI
 @export var show_debug := false
 
 const WORLD_SCENE := "res://scenes/World/WorldMap.tscn"
+const CAVE_PATROL_STATE := preload("res://scenes/World/cave_patrol_state.gd")
+const GOBLIN_CAVE := "res://scenes/World/GoblinCaves.tscn"
 const HOLDING_CELL := "res://scenes/World/DungeonHoldingCell.tscn"
-const CAPTURE_ORIGINS := ["res://scenes/World/GoblinCaves.tscn", "res://scenes/World/ShadowCrypt.tscn"]
+const CAPTURE_ORIGINS := [GOBLIN_CAVE, "res://scenes/World/ShadowCrypt.tscn"]
 const BATTLE_ORIGINS := [
 	"res://scenes/World/GreyhavenApproach.tscn",
 	"res://scenes/World/GoblinCaves.tscn",
@@ -80,6 +82,8 @@ func _on_battle_ended(victory: bool, rewards: Dictionary) -> void:
 			var completed_id := "encounter_" + encounter_id
 			if not GameState.world_progress.completed_events.has(completed_id):
 				GameState.world_progress.completed_events.append(completed_id)
+			if origin == GOBLIN_CAVE:
+				CAVE_PATROL_STATE.record_defeat(encounter_id)
 	var captured := not victory and origin in CAPTURE_ORIGINS and bool(pending.get("capture_on_defeat", false))
 	if captured:
 		GameState.hero_captured = true
@@ -89,7 +93,7 @@ func _on_battle_ended(victory: bool, rewards: Dictionary) -> void:
 			"latch_open": false,
 		}
 		GameState.world_progress.erase("return_position")
-		destination = HOLDING_CELL
+		destination = GOBLIN_CAVE if origin == GOBLIN_CAVE else HOLDING_CELL
 	GameState.world_progress.erase("pending_encounter")
 	GameState.world_progress["current_scene"] = destination
 	SaveManager.save_game()
@@ -97,7 +101,7 @@ func _on_battle_ended(victory: bool, rewards: Dictionary) -> void:
 	if victory:
 		battle_ui.show_result("VICTORY!  +%d XP  +%d gold\nReturning to the last area..." % [int(rewards.get("experience", 0)), int(rewards.get("gold", 0))])
 	elif captured:
-		battle_ui.show_result("CAPTURED. The dungeon guards take you to a holding cell.")
+		battle_ui.show_result("CAPTURED. The goblins take you to the holding room." if origin == GOBLIN_CAVE else "CAPTURED. The dungeon guards take you to a holding cell.")
 	else:
 		battle_ui.show_result("DEFEAT.  The party regroups.")
 	await get_tree().create_timer(1.8).timeout

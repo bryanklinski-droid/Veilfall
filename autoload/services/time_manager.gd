@@ -23,7 +23,8 @@ var elapsed_time: float = 0.0
 var time_elapsed_in_game: float = 0.0  # Track total in-game time
 
 func _process(delta: float) -> void:
-	if time_scale <= 0:
+	var scene := get_tree().current_scene
+	if time_scale <= 0 or scene == null or scene.scene_file_path == "res://scenes/title/TitleScreen.tscn":
 		return
 	
 	elapsed_time += delta * time_scale
@@ -74,6 +75,19 @@ func set_time(hour: int, minute: int) -> void:
 		cycle_changed.emit(current_cycle)
 	
 	time_changed.emit(current_hour, current_minute)
+
+func get_game_minute() -> int:
+	return (current_day - 1) * 1440 + current_hour * 60 + current_minute
+
+func restore_game_minute(value: int) -> void:
+	var total := clampi(value, 0, 1440 * 100000)
+	@warning_ignore("integer_division")
+	current_day = total / 1440 + 1
+	@warning_ignore("integer_division")
+	current_hour = (total % 1440) / 60
+	current_minute = total % 60
+	current_cycle = get_current_cycle()
+	elapsed_time = 0.0
 
 ## Get current time cycle
 func get_current_cycle() -> String:

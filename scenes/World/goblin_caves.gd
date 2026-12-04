@@ -10,6 +10,10 @@ const ENTRY_EXIT := Vector2(720, 1168)
 const LEDGER_CHECKPOINT := Vector2(720, 387)
 const WAYPOINT := preload("res://scenes/World/greyhaven_waypoint.gd")
 const PATROL := preload("res://scenes/World/cave_patrol.gd")
+const CAPTURE := preload("res://scenes/World/cave_capture.gd")
+const PATROL_STATE := preload("res://scenes/World/cave_patrol_state.gd")
+const RESCUE_LATCH := Vector2(1007, 301)
+const RESCUE_CHECKPOINT := Vector2(1007, 335)
 const TUTORIAL := preload("res://scenes/World/dungeon_tutorial.gd")
 const CHEST := preload("res://scenes/World/treasure_chest.tscn")
 const ENEMY := [
@@ -30,6 +34,8 @@ const FORMATIONS := [
 	[Vector3i(592, 480, 1), Vector3i(720, 487, 1), Vector3i(849, 480, 1)],
 ]
 
+var _legacy_cleared := false
+
 func _ready() -> void:
 	GameState.world_progress.current_scene = scene_file_path
 	if "goblin_caves" not in GameState.world_progress.visited_areas:
@@ -41,7 +47,7 @@ func _ready() -> void:
 			elites_defeated += 1
 	# The old inner guard flag still unlocks the vault for returning players
 	# and remains the rest of the chapter's completion flag.
-	var old_clear := CLEARED in events and elites_defeated == 0
+	_legacy_cleared = CLEARED in events and elites_defeated == 0
 	var vault_open := CLEARED in events or elites_defeated == FORMATIONS[3].size()
 	if vault_open and CLEARED not in events:
 		events.append(CLEARED)
@@ -57,21 +63,64 @@ func _ready() -> void:
 	exit.position = ENTRY_EXIT
 	exit.inspected.connect(_return_to_forest)
 	$Gameplay.add_child(exit)
+	_refresh_patrols()
+	TimeManager.time_changed.connect(_on_cave_clock_changed)
+	var capture: Variant = GameState.world_progress.get("dungeon_capture")
+	if GameState.hero_captured and capture is Dictionary and capture.get("origin") == scene_file_path:
+		if PATROL_STATE.rescued():
+			$HoldingRoom/Captives.hide()
+		var escape := CAPTURE.new()
+		escape.name = "CaveEscape"
+		add_child(escape)
+		escape.begin(self, capture)
+		return
+	if vault_open:
+		_add_vault()
+		_add_rescue()
+	else:
+		$HUD/Objective.text = "Press Z near a patrol to fight. Defeat the three elite sentries at the north vault (%d/3)." % elites_defeated
+	TUTORIAL.show_if_unseen(self, $Gameplay/Player)
+
+func _on_cave_clock_changed(_hour: int, _minute: int) -> void:
+	if get_tree().current_scene == self and not PATROL_STATE.rescued():
+		_refresh_patrols()
+
+func _refresh_patrols() -> void:
+	if _legacy_cleared:
+		return
+	var events: Array = GameState.world_progress.completed_events
+	var deadlines := PATROL_STATE.patrol_deadlines()
+	var now := TimeManager.get_game_minute()
+	var rescued := PATROL_STATE.rescued()
+	var changed := false
 	for tier in range(FORMATIONS.size()):
-		if old_clear:
-			break
 		if (tier == 0 and ("encounter_" + LEGACY[0] in events or "encounter_" + LEGACY[1] in events)) \
 			or (tier == 1 and "encounter_" + LEGACY[1] in events):
 			continue
 		for index in range(FORMATIONS[tier].size()):
 			var id := patrol_id(tier, index)
-			if "encounter_" + id not in events:
-				_add_patrol(tier, index, id, FORMATIONS[tier][index])
-	if vault_open:
-		_add_vault()
-	else:
-		$HUD/Objective.text = "Press Z near a patrol to fight. Defeat the three elite sentries at the north vault (%d/3)." % elites_defeated
-	TUTORIAL.show_if_unseen(self, $Gameplay/Player)
+			var flag := "encounter_" + id
+			var formation: Vector3i = FORMATIONS[tier][index]
+			if flag in events:
+				if tier == 3 or rescued:
+					continue
+				# Older saves with individually cleared patrols start a full timer
+				# when they first revisit this cave on a build with respawns.
+				if not deadlines.has(id):
+					deadlines[id] = now + PATROL_STATE.RESPAWN_MINUTES
+					changed = true
+				if now < int(deadlines[id]) or $Gameplay/Player.position.distance_to(_patrol_origin(tier, formation)) < 64:
+					continue
+				events.erase(flag)
+				deadlines.erase(id)
+				changed = true
+			if not $Gameplay.has_node("Encounter_" + id):
+				_add_patrol(tier, index, id, formation)
+	if changed:
+		SaveManager.save_game()
+
+func _patrol_origin(tier: int, formation: Vector3i) -> Vector2:
+	return Vector2(formation.x, formation.y + [210, 125, 0, 0][tier])
 
 func patrol_id(tier: int, index: int) -> String:
 	return "goblin_caves_%s_%02d" % [["lookout", "skirmisher", "guard", "elite"][tier], index + 1]
@@ -83,7 +132,9 @@ func _restore_arrival(vault_open: bool) -> void:
 	if not (saved[0] is float or saved[0] is int) or not (saved[1] is float or saved[1] is int):
 		return
 	var at := Vector2(float(saved[0]), float(saved[1]))
-	if Rect2(338, 371 if vault_open else 460, 758, 837 if vault_open else 748).has_point(at):
+	if vault_open and Rect2(934, 250 if PATROL_STATE.rescued() else 317, 150, 154 if PATROL_STATE.rescued() else 87).has_point(at):
+		$Gameplay/Player.position = at
+	elif Rect2(338, 371 if vault_open else 460, 758, 837 if vault_open else 748).has_point(at):
 		$Gameplay/Player.position = at
 	elif Rect2(338, 371, 758, 89).has_point(at) and not vault_open:
 		$Gameplay/Player.position = Vector2(720, 520)
@@ -97,7 +148,7 @@ func _add_patrol(tier: int, index: int, id: String, formation: Vector3i) -> void
 	for _member in range(formation.z):
 		group.enemy_paths.append(group.enemy_path)
 	group.capture_on_defeat = true
-	group.position = Vector2(formation.x, formation.y + [210, 125, 0, 0][tier])
+	group.position = _patrol_origin(tier, formation)
 	group.patrol_path = Vector2(19.0 if tier == 3 else 25.0, float(index % 3 - 1) * 7.0)
 	group.phase = float(index) * 0.9
 	group.sprite_tier = tier
@@ -118,6 +169,34 @@ func _add_vault() -> void:
 	chest.looted.connect(_show_loot)
 	$Gameplay.add_child(chest)
 	_update_ledger_objective()
+
+func _add_rescue() -> void:
+	if PATROL_STATE.rescued():
+		_open_holding_room()
+		return
+	$HUD/Backdrop.offset_bottom = 242
+	$HUD/Rescue.visible = true
+	var latch := WAYPOINT.new()
+	latch.name = "CaptivesLatch"
+	latch.position = RESCUE_LATCH
+	latch.inspected.connect(_rescue_captives)
+	$Gameplay.add_child(latch)
+
+func _rescue_captives(_key: String) -> void:
+	if PATROL_STATE.rescued():
+		return
+	GameState.world_progress.erase(PATROL_STATE.KEY)
+	GameState.world_progress["return_position"] = [RESCUE_CHECKPOINT.x, RESCUE_CHECKPOINT.y]
+	GameState.record_completed_event(PATROL_STATE.RESCUED)
+	$Gameplay/CaptivesLatch.queue_free()
+	_open_holding_room()
+	$HUD/Rescue.text = "Captives freed. Defeated patrols will not return."
+
+func _open_holding_room() -> void:
+	$Bounds/CellBars.set_deferred("disabled", true)
+	$HoldingRoom/Captives.hide()
+	$HoldingRoom/Bars.hide()
+	$HoldingRoom/LatchArt.hide()
 
 func _show_loot() -> void:
 	_update_ledger_objective()

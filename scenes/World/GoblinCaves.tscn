@@ -1,4 +1,4 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=17 format=3]
 
 [ext_resource type="Script" path="res://scenes/World/goblin_caves.gd" id="1_approach"]
 [ext_resource type="PackedScene" path="res://scenes/World/player.tscn" id="2_player"]
@@ -7,6 +7,8 @@
 [ext_resource type="Shader" path="res://shaders/road_grit.gdshader" id="5_grit"]
 [ext_resource type="Texture2D" path="res://assets/art/world/greyhaven_corrupt_growth.svg" id="6_growth"]
 [ext_resource type="Texture2D" path="res://assets/art/world/greyhaven_mossy_wall.svg" id="7_gate"]
+
+[ext_resource type="Texture2D" path="res://assets/art/world/cave_captive.svg" id="8_captive"]
 
 [sub_resource type="ShaderMaterial" id="road"]
 shader = ExtResource("5_grit")
@@ -24,6 +26,18 @@ size = Vector2(226, 24)
 [sub_resource type="RectangleShape2D" id="vault_wall"]
 size = Vector2(333, 28)
 
+[sub_resource type="RectangleShape2D" id="north_left"]
+size = Vector2(639, 30)
+
+[sub_resource type="RectangleShape2D" id="north_right"]
+size = Vector2(66, 30)
+
+[sub_resource type="RectangleShape2D" id="cell_side"]
+size = Vector2(25, 182)
+
+[sub_resource type="RectangleShape2D" id="cell_end"]
+size = Vector2(216, 21)
+
 [node name="GoblinCaves" type="Node2D"]
 script = ExtResource("1_approach")
 
@@ -33,7 +47,7 @@ color = Color(0.12,0.10,0.13,1)
 
 [node name="Road" type="Polygon2D" parent="."]
 material = SubResource("road")
-polygon = PackedVector2Array(322,336,493,329,639,345,849,332,1080,340,1156,367,1144,486,1160,678,1129,813,1150,935,1139,1093,1154,1190,1118,1230,865,1238,705,1226,495,1237,333,1225,299,1186,316,1040,294,931,307,806,286,725,300,536)
+polygon = PackedVector2Array(322,336,493,329,639,345,849,332,911,345,907,188,933,168,1079,172,1110,190,1112,345,1156,367,1144,486,1160,678,1129,813,1150,935,1139,1093,1154,1190,1118,1230,865,1238,705,1226,495,1237,333,1225,299,1186,316,1040,294,931,307,806,286,725,300,536)
 
 [node name="WestRidge" type="Polygon2D" parent="."]
 polygon = PackedVector2Array(311,492,356,486,362,511,337,546,338,614,359,638,346,682,322,701,313,758,349,793,342,847,308,891,305,831,317,807,293,727,310,663,301,606)
@@ -109,11 +123,89 @@ texture = ExtResource("7_gate")
 position = Vector2(720, 431)
 scale = Vector2(0.74, 0.50)
 
+[node name="HoldingRoom" type="Node2D" parent="."]
+
+[node name="Ledge" type="Polygon2D" parent="HoldingRoom"]
+polygon = PackedVector2Array(910,194,926,175,1078,177,1108,196,1108,211,1080,194,935,192,910,208)
+color = Color(0.095,0.079,0.101,1)
+
+[node name="Lamp" type="Sprite2D" parent="HoldingRoom"]
+position = Vector2(879, 367)
+texture = ExtResource("3_lantern")
+scale = Vector2(0.37, 0.37)
+
+[node name="Captives" type="Node2D" parent="HoldingRoom"]
+position = Vector2(1026, 221)
+
+[node name="WomanWest" type="Sprite2D" parent="HoldingRoom/Captives"]
+texture_filter = 1
+position = Vector2(-43, -14)
+texture = ExtResource("8_captive")
+region_enabled = true
+region_rect = Rect2(0, 0, 40, 54)
+
+[node name="WomanCenter" type="Sprite2D" parent="HoldingRoom/Captives"]
+texture_filter = 1
+position = Vector2(0, -10)
+texture = ExtResource("8_captive")
+region_enabled = true
+region_rect = Rect2(40, 0, 40, 54)
+
+[node name="WomanEast" type="Sprite2D" parent="HoldingRoom/Captives"]
+texture_filter = 1
+position = Vector2(43, -14)
+texture = ExtResource("8_captive")
+region_enabled = true
+region_rect = Rect2(80, 0, 40, 54)
+
+[node name="Bars" type="Polygon2D" parent="HoldingRoom"]
+polygon = PackedVector2Array(924,281,1093,281,1093,288,1085,288,1085,309,1079,309,1079,288,1058,288,1058,309,1052,309,1052,288,1031,288,1031,309,1025,309,1025,288,991,288,991,309,985,309,985,288,964,288,964,309,958,309,958,288,937,288,937,309,931,309,931,288,924,288)
+color = Color(0.29,0.27,0.28,1)
+z_index = 1
+
+[node name="LatchArt" type="Polygon2D" parent="HoldingRoom"]
+polygon = PackedVector2Array(1003,283,1012,283,1012,298,1003,298)
+color = Color(0.58,0.45,0.29,1)
+z_index = 2
+
+[node name="HatchArt" type="Polygon2D" parent="HoldingRoom"]
+visible = false
+polygon = PackedVector2Array(1048,248,1080,247,1086,273,1044,276)
+color = Color(0.106,0.087,0.094,1)
+
+[node name="HatchEdge" type="Polygon2D" parent="HoldingRoom/HatchArt"]
+polygon = PackedVector2Array(1048,251,1078,250,1083,271,1047,273,1048,269,1078,268,1075,254,1048,255)
+color = Color(0.51,0.40,0.31,1)
+
+[node name="HatchPull" type="Polygon2D" parent="HoldingRoom/HatchArt"]
+polygon = PackedVector2Array(1060,258,1070,257,1071,261,1060,262)
+color = Color(0.67,0.53,0.37,1)
+
 [node name="Bounds" type="StaticBody2D" parent="."]
 
 [node name="North" type="CollisionShape2D" parent="Bounds"]
-position = Vector2(720, 342)
-shape = SubResource("end_wall")
+position = Vector2(599.5, 342)
+shape = SubResource("north_left")
+
+[node name="NorthEnd" type="CollisionShape2D" parent="Bounds"]
+position = Vector2(1127, 342)
+shape = SubResource("north_right")
+
+[node name="CellWest" type="CollisionShape2D" parent="Bounds"]
+position = Vector2(907.5, 271)
+shape = SubResource("cell_side")
+
+[node name="CellEast" type="CollisionShape2D" parent="Bounds"]
+position = Vector2(1107, 271)
+shape = SubResource("cell_side")
+
+[node name="CellNorth" type="CollisionShape2D" parent="Bounds"]
+position = Vector2(1007, 186)
+shape = SubResource("cell_end")
+
+[node name="CellBars" type="CollisionShape2D" parent="Bounds"]
+position = Vector2(1007, 291)
+shape = SubResource("cell_end")
 
 [node name="West" type="CollisionPolygon2D" parent="Bounds"]
 polygon = PackedVector2Array(220,320,300,320,314,540,298,725,320,808,309,937,328,1040,321,1154,339,1230,220,1240)
@@ -171,3 +263,12 @@ offset_top = 101.0
 offset_right = 372.0
 theme_override_colors/font_color = Color(0.95,0.85,0.65,1)
 autowrap_mode = 3
+
+[node name="Rescue" type="Label" parent="HUD"]
+visible = false
+offset_left = 39.0
+offset_top = 155.0
+offset_right = 372.0
+theme_override_colors/font_color = Color(0.95,0.85,0.65,1)
+autowrap_mode = 3
+text = "Free the captives at the east holding room (Z). Until then, defeated patrols return after four days."

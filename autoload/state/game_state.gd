@@ -42,6 +42,7 @@ var companions = {
 }
 
 func reset_new_game() -> void:
+	TimeManager.restore_game_minute(360)
 	party = ["Aria"]
 	party_gold = 0
 	party_experience = 0

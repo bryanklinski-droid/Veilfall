@@ -241,6 +241,10 @@ func _on_continue_button_pressed() -> void:
 func _get_continue_scene() -> String:
 	# Only restore saved world scenes; older saves fall back to Greyhaven.
 	var saved_scene: Variant = GameState.world_progress.get("current_scene", "")
+	# Older Goblin Cave captures used the separate dungeon cell.
+	var capture: Variant = GameState.world_progress.get("dungeon_capture")
+	if GameState.hero_captured and capture is Dictionary and saved_scene == "res://scenes/World/DungeonHoldingCell.tscn" and capture.get("origin") == "res://scenes/World/GoblinCaves.tscn":
+		return "res://scenes/World/GoblinCaves.tscn"
 	if saved_scene is String and saved_scene.begins_with("res://scenes/World/") and saved_scene.ends_with(".tscn") and not saved_scene.contains("..") and ResourceLoader.exists(saved_scene, "PackedScene"):
 		return saved_scene
 	return WORLD_SCENE
