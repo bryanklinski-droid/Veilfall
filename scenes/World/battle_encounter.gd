@@ -38,7 +38,14 @@ func interact() -> void:
 	var player := get_parent().get_node_or_null("Player") as Node2D
 	if player == null:
 		return
-	GameState.world_progress["return_position"] = [player.global_position.x, player.global_position.y]
-	GameState.world_progress["pending_encounter"] = {"id": encounter_id, "enemy_path": enemy_path}
+	var start := player.global_position
+	var origin := get_tree().current_scene.scene_file_path
+	if get_tree().change_scene_to_file("res://scenes/battle/Battle.tscn") != OK:
+		return
+	GameState.world_progress["return_position"] = [start.x, start.y]
+	GameState.world_progress["pending_encounter"] = {
+		"id": encounter_id,
+		"enemy_path": enemy_path,
+		"return_scene": origin,
+	}
 	SaveManager.save_game()
-	get_tree().change_scene_to_file("res://scenes/battle/Battle.tscn")

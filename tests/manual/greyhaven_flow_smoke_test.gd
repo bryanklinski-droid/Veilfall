@@ -7,6 +7,10 @@ const WORLD := "res://scenes/World/WorldMap.tscn"
 const APPROACH := "res://scenes/World/GreyhavenApproach.tscn"
 const NORTH_EXIT := "Gameplay/NorthRoadToGreyhaven"
 const CHECKPOINT_EVENT := "greyhaven_north_checkpoint_checked"
+const SCOUT_ID := "greyhaven_approach_scout"
+const SCOUT := "Gameplay/Encounter_" + SCOUT_ID
+const SCOUT_CLEARED := "encounter_" + SCOUT_ID
+const SCOUT_ENTRY := Vector2(720, 468)
 const BATTLE := "res://scenes/battle/Battle.tscn"
 const CHEST := "Gameplay/RoadsideChest"
 const ENCOUNTER := preload("res://scenes/World/battle_encounter.gd")
@@ -32,7 +36,7 @@ func _ready() -> void:
 		tree.quit(1)
 		return
 	var mode := OS.get_cmdline_user_args()
-	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "back"]:
+	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "back"]:
 		tree.quit(1)
 		return
 	if mode[0] == "play" and SaveManager.has_save_file():
@@ -42,7 +46,7 @@ func _ready() -> void:
 
 	# Keep the runner alive while the game replaces its current scene.
 	reparent(tree.root)
-	tree.create_timer(8.0).timeout.connect(func() -> void:
+	tree.create_timer(18.0).timeout.connect(func() -> void:
 		push_error("Greyhaven flow timed out waiting for a scene.")
 		tree.quit(1)
 	)
@@ -62,6 +66,10 @@ func _ready() -> void:
 		await _verify_approach_save(title)
 	elif mode[0] == "checkpoint":
 		await _verify_checkpoint_save(title)
+	elif mode[0] == "scout_retry":
+		await _retry_scout(title)
+	elif mode[0] == "scout_cleared":
+		await _verify_scout_cleared(title)
 	else:
 		await _verify_back_save(title)
 	print("Greyhaven flow (%s): %d failures" % [mode[0], failures])
@@ -371,6 +379,7 @@ func _verify_approach_save(title: Node) -> void:
 	var player := approach.get_node("Gameplay/Player") as CharacterBody2D
 	_expect(player.position == Vector2(720, 742), "Continue starts at the southern entry before the checkpoint")
 	await _verify_arrow(player, KEY_UP, Vector2.UP, "Aria can walk to the checkpoint")
+	_expect(approach.get_node_or_null(SCOUT) == null, "No scout spawns until the barricade is checked")
 	var gate := approach.get_node("Gameplay/NorthCheckpoint") as Area2D
 	_expect(_has_no_overhead_text(gate), "The checkpoint has no floating interaction label")
 	player.position = gate.position + Vector2(0, 45)
@@ -378,7 +387,8 @@ func _verify_approach_save(title: Node) -> void:
 	_tap_key(KEY_Z)
 	_expect(GameState.world_progress.completed_events.count(CHECKPOINT_EVENT) == 1, "Checking the gate completes the new objective")
 	var objective := approach.get_node("HUD/Objective") as Label
-	_expect("road is barricaded" in objective.text, "The HUD explains why the gate is unavailable")
+	_expect("violet tracks" in objective.text, "The barricade gives a clear next objective")
+	_expect(approach.get_node_or_null(SCOUT) != null, "The tracks appear after checking the barricade")
 	_tap_key(KEY_Z)
 	_expect(GameState.world_progress.completed_events.count(CHECKPOINT_EVENT) == 1, "Repeated checks cannot duplicate the checkpoint event")
 
@@ -391,6 +401,88 @@ func _verify_checkpoint_save(title: Node) -> void:
 	var player := approach.get_node("Gameplay/Player") as CharacterBody2D
 	_expect(player.position == Vector2(720, 355), "Continue respawns at the checked gate")
 	_expect(GameState.world_progress.completed_events.count(CHECKPOINT_EVENT) == 1, "Continue remembers the checkpoint objective")
+	var scout := approach.get_node_or_null(SCOUT)
+	if not _expect(scout != null and _has_no_overhead_text(scout), "The Approach encounter has no floating label"):
+		return
+	player.position = SCOUT_ENTRY
+	await _wait_for_physics()
+	_tap_key(KEY_Z)
+	await get_tree().scene_changed
+	_expect(get_tree().current_scene.scene_file_path == BATTLE, "Z on the tracks enters the actual scout battle")
+	var pending: Dictionary = GameState.world_progress.get("pending_encounter", {})
+	_expect(pending.get("id") == SCOUT_ID and pending.get("return_scene") == APPROACH, "The battle records its encounter and origin")
+	# Leave the save in combat, then relaunch to test recovering the prior map.
+
+func _retry_scout(title: Node) -> void:
+	(title.get("continue_button") as Button).pressed.emit()
+	await get_tree().scene_changed
+	var approach := get_tree().current_scene
+	if not _expect(approach.scene_file_path == APPROACH, "Continue after quitting battle loads the Approach"):
+		return
+	var player := approach.get_node("Gameplay/Player") as CharacterBody2D
+	_expect(player.position == SCOUT_ENTRY, "Continue resumes where Aria investigated the tracks")
+	_expect(not GameState.world_progress.has("pending_encounter"), "Continue clears only the interrupted scout battle")
+	var before_gold: int = GameState.party_gold
+	var before_xp: int = GameState.party_experience
+	await _wait_for_physics()
+	_tap_key(KEY_Z)
+	await get_tree().scene_changed
+	var manager := get_tree().current_scene.get_node("BattleManager") as BattleManager
+	_expect(manager.party_units.size() == 2, "Aria and Elara both join the scout fight")
+
+	# Force a loss on the live encounter without changing any saved assets.
+	for unit in manager.party_units:
+		unit.current_hp = 1
+		unit.grab_immunity_turns = 20
+	for i in range(6):
+		if manager.battle_over:
+			break
+		_expect(manager.execute_action("defend"), "A party member can defend in the scout fight")
+	await get_tree().scene_changed
+	approach = get_tree().current_scene
+	if not _expect(approach.scene_file_path == APPROACH, "Defeat returns to the Approach, not the prologue"):
+		return
+	player = approach.get_node("Gameplay/Player") as CharacterBody2D
+	_expect(player.position == SCOUT_ENTRY, "Defeat restores the original interaction position")
+	_expect(approach.get_node_or_null(SCOUT) != null, "The scout is available again after a loss")
+	_expect(GameState.party_gold == before_gold and GameState.party_experience == before_xp, "Losing to the scout pays nothing")
+	await _wait_for_physics()
+	_tap_key(KEY_Z)
+	await get_tree().scene_changed
+	manager = get_tree().current_scene.get_node("BattleManager") as BattleManager
+	# Win at the shipped stats with normal attacks and struggle if grabbed.
+	for i in range(12):
+		if manager.battle_over:
+			break
+		var unit := manager.current_unit
+		if not _expect(unit != null and unit.is_player, "The scout passes control back to the party"):
+			return
+		if unit.is_restrained:
+			_expect(manager.execute_action("struggle"), "A restrained party member can struggle")
+		else:
+			_expect(manager.execute_action("attack", manager.enemy_units[0]), "A party member can attack the scout")
+	await get_tree().scene_changed
+	approach = get_tree().current_scene
+	_expect(approach.scene_file_path == APPROACH, "Victory returns to the Approach")
+	_expect(GameState.world_progress.completed_events.count(SCOUT_CLEARED) == 1, "Victory clears the live encounter exactly once")
+	_expect(approach.get_node_or_null(SCOUT) == null, "The tracks disappear after the scout is defeated")
+	_expect(GameState.party_gold == before_gold + 35 and GameState.party_experience == before_xp + 80, "Victory pays the scout's gold and XP once")
+	var balance := FileAccess.open(EXPECTED_GOLD, FileAccess.WRITE)
+	if _expect(balance != null, "The awarded gold can be verified at the next launch"):
+		balance.store_string(str(GameState.party_gold))
+		balance.close()
+
+func _verify_scout_cleared(title: Node) -> void:
+	(title.get("continue_button") as Button).pressed.emit()
+	await get_tree().scene_changed
+	var approach := get_tree().current_scene
+	if not _expect(approach.scene_file_path == APPROACH, "Continue after scout victory keeps the Approach"):
+		return
+	var player := approach.get_node("Gameplay/Player") as CharacterBody2D
+	_expect(player.position == SCOUT_ENTRY, "Continue recalls the Approach return position after victory")
+	_expect(approach.get_node_or_null(SCOUT) == null, "The defeated scout does not respawn after restart")
+	var balance := FileAccess.get_file_as_string(EXPECTED_GOLD)
+	_expect(balance.is_valid_int() and GameState.party_gold == int(balance), "Continuing cannot grant the scout reward again")
 	player.position = Vector2(720, 774)
 	await _wait_for_physics()
 	_tap_key(KEY_Z)
