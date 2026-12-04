@@ -9,79 +9,46 @@ const MAX_BOND = 1000
 const BOND_LEVEL_THRESHOLD = 200  # Points per level (0-4 = 5 levels)
 const MAX_BOND_LEVEL = 5
 
-var character_bonds: Dictionary = {}
-
-func _ready() -> void:
-	# Initialize bonds for all companions
-	for character_name in GameState.companions:
-		if not character_bonds.has(character_name):
-			character_bonds[character_name] = {
-				"points": 0,
-				"level": 0,
-				"events_triggered": []
-			}
-
-## Increase bond with a character
-func increase_bond(character_name: String, amount: int = 10) -> void:
-	if not GameState.companions.has(character_name):
-		return
-	
-	if not character_bonds.has(character_name):
-		character_bonds[character_name] = {
-			"points": 0,
-			"level": 0,
-			"events_triggered": []
-		}
-	
-	var bond_data = character_bonds[character_name]
-	var old_level = bond_data["level"]
-	
-	bond_data["points"] = min(MAX_BOND, bond_data["points"] + amount)
-	GameState.companions[character_name]["bond"] = bond_data["points"]
-	
-	# Check for level up
-	var new_level = int(bond_data["points"] / BOND_LEVEL_THRESHOLD)
-	new_level = min(MAX_BOND_LEVEL, new_level)
-	
-	if new_level > old_level:
-		bond_data["level"] = new_level
-		bond_level_increased.emit(character_name, new_level)
-		_trigger_bond_event(character_name, new_level)
-	
-	bond_increased.emit(character_name, bond_data["points"], MAX_BOND)
-
-## Decrease bond with a character
-func decrease_bond(character_name: String, amount: int = 10) -> void:
-	if not GameState.companions.has(character_name):
-		return
-	
-	if not character_bonds.has(character_name):
-		return
-	
-	var bond_data = character_bonds[character_name]
-	bond_data["points"] = max(0, bond_data["points"] - amount)
-	GameState.companions[character_name]["bond"] = bond_data["points"]
-	
-	bond_increased.emit(character_name, bond_data["points"], MAX_BOND)
-
-## Get bond level (0-5)
-func get_bond_level(character_name: String) -> int:
-	if character_bonds.has(character_name):
-		return character_bonds[character_name]["level"]
+# Companion bonds live in GameState, which SaveManager restores on Continue.
+# A second in-memory copy would start at zero after restarting the game.
+func get_bond_points(character_name: String) -> int:
+	var companion: Variant = GameState.companions.get(character_name)
+	if companion is Dictionary:
+		return clampi(int(companion.get("bond", 0)), 0, MAX_BOND)
 	return 0
 
-## Get bond percentage for current level
+## Increase bond with a character.
+func increase_bond(character_name: String, amount: int = 10) -> void:
+	if not GameState.companions.has(character_name) or amount <= 0:
+		return
+	var old_level := get_bond_level(character_name)
+	var points := mini(MAX_BOND, get_bond_points(character_name) + amount)
+	GameState.companions[character_name]["bond"] = points
+	var new_level := get_bond_level(character_name)
+	if new_level > old_level:
+		bond_level_increased.emit(character_name, new_level)
+		_trigger_bond_event(character_name, new_level)
+	bond_increased.emit(character_name, points, MAX_BOND)
+
+## Decrease bond with a character.
+func decrease_bond(character_name: String, amount: int = 10) -> void:
+	if not GameState.companions.has(character_name) or amount <= 0:
+		return
+	var points := maxi(0, get_bond_points(character_name) - amount)
+	GameState.companions[character_name]["bond"] = points
+	bond_increased.emit(character_name, points, MAX_BOND)
+
+## Get bond level (0-5).
+func get_bond_level(character_name: String) -> int:
+	return mini(MAX_BOND_LEVEL, floori(float(get_bond_points(character_name)) / BOND_LEVEL_THRESHOLD))
+
+## Get bond percentage for current level.
 func get_bond_percentage(character_name: String) -> float:
-	if not character_bonds.has(character_name):
-		return 0.0
-	
-	var bond_data = character_bonds[character_name]
-	var current_level_threshold = bond_data["level"] * BOND_LEVEL_THRESHOLD
-	var next_level_threshold = (bond_data["level"] + 1) * BOND_LEVEL_THRESHOLD
-	var progress = bond_data["points"] - current_level_threshold
-	var total = next_level_threshold - current_level_threshold
-	
-	return (float(progress) / float(total)) * 100.0 if total > 0 else 100.0
+	var level := get_bond_level(character_name)
+	if level == MAX_BOND_LEVEL:
+		return 100.0
+	var progress := get_bond_points(character_name) - level * BOND_LEVEL_THRESHOLD
+	return float(progress) / BOND_LEVEL_THRESHOLD * 100.0
 
 ## Get stat bonus from bond level
 func get_bond_stat_bonus(character_name: String, stat: String) -> int:
@@ -129,7 +96,14 @@ func _trigger_bond_event(character_name: String, level: int) -> void:
 
 ## Get all character bonds
 func get_all_bonds() -> Dictionary:
-	return character_bonds.duplicate(true)
+	var bonds := {}
+	for character_name in GameState.companions:
+		bonds[character_name] = {
+			"points": get_bond_points(character_name),
+			"level": get_bond_level(character_name),
+			"events_triggered": [],
+		}
+	return bonds
 
 ## Apply bond stat modifiers to a character
 func apply_bond_modifiers(character: CharacterData) -> void:

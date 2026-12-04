@@ -57,7 +57,7 @@ func _ready() -> void:
 		tree.quit(1)
 		return
 	var mode := OS.get_cmdline_user_args()
-	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "gatehouse", "tavern", "after_tavern", "briefing", "reported", "forest", "trace", "forest_return", "cave_trail", "cave_fight", "cave_cell", "cave_return", "ledger", "greyhaven_return", "chapter_complete", "crypt_trail", "crypt_west", "crypt_east", "crypt_open", "captain", "captain_orders", "crypt_return", "approach_return", "back"]:
+	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "gatehouse", "tavern", "after_tavern", "briefing", "reported", "forest", "trace", "forest_return", "cave_trail", "cave_fight", "cave_cell", "cave_return", "ledger", "greyhaven_return", "chapter_complete", "crypt_trail", "crypt_west", "crypt_east", "crypt_open", "captain", "captain_orders", "crypt_return", "approach_return", "back", "bond_reload"]:
 		tree.quit(1)
 		return
 	if mode[0] == "play" and SaveManager.has_save_file():
@@ -137,8 +137,10 @@ func _ready() -> void:
 		await _verify_crypt_return(title)
 	elif mode[0] == "approach_return":
 		await _verify_approach_return(title)
-	else:
+	elif mode[0] == "back":
 		await _verify_back_save(title)
+	else:
+		await _verify_bond_reload(title)
 	print("Greyhaven flow (%s): %d failures" % [mode[0], failures])
 	tree.quit(0 if failures == 0 else 1)
 
@@ -1157,6 +1159,31 @@ func _verify_back_save(title: Node) -> void:
 	_expect(GameState.world_progress.opened_chests.has(CHEST_ID), "Loot history survives both map transitions")
 	_expect(GameState.world_progress.completed_events.count(REPORT_EVENT) == 1, "The watch report persists when returning to the prologue")
 	_expect(GameState.world_progress.completed_events.count(TRACE_REPORTED) == 1, "The forest investigation stays completed after returning to the prologue")
+	# Elara was in three cave victories and the captain victory.
+	_expect(BondManager.get_bond_points("Elara") == 20, "Elara's four battle victories retain all earned bond points")
+	BondManager.increase_bond("Elara", 185)
+	_expect(BondManager.get_bond_points("Elara") == 205, "New bond gain starts at the persisted total")
+	_expect(BondManager.get_bond_stat_bonus("Elara", "attack") == 2, "Level 1 grants the existing attack bonus")
+	SaveManager.save_game()
+
+func _verify_bond_reload(title: Node) -> void:
+	(title.get("continue_button") as Button).pressed.emit()
+	await get_tree().scene_changed
+	_expect(BondManager.get_bond_points("Elara") == 205 and BondManager.get_bond_level("Elara") == 1, "Continue restores both Elara's points and her level")
+	var combatant := GameState.get_party_member("Elara").duplicate(true) as CharacterData
+	var original_attack := combatant.attack
+	BondManager.apply_bond_modifiers(combatant)
+	_expect(combatant.attack == original_attack + 2, "Continue preserves the combat bonus")
+	BondManager.decrease_bond("Elara", 10)
+	_expect(BondManager.get_bond_points("Elara") == 195 and BondManager.get_bond_level("Elara") == 0, "Dropping below a threshold immediately removes that tier")
+	BondManager.increase_bond("Elara", 10)
+	get_tree().change_scene_to_file(TITLE)
+	await get_tree().scene_changed
+	var new_title := get_tree().current_scene
+	(new_title.get("new_game_button") as Button).pressed.emit()
+	await get_tree().scene_changed
+	_expect(BondManager.get_bond_points("Elara") == 0 and BondManager.get_bond_stat_bonus("Elara", "attack") == 0, "New Game does not inherit bond points or combat bonuses")
+
 
 func _has_no_overhead_text(target: Node) -> bool:
 	return (target.find_children("*", "Label", true, false).is_empty()
