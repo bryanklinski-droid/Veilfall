@@ -6,9 +6,12 @@
 [ext_resource type="Resource" uid="uid://b5gjcxrwk8wq8" path="res://data/skills/arcane_strike.tres" id="3_skill1"]
 [ext_resource type="Resource" uid="uid://cm8k0vxpnbx7o" path="res://data/skills/restore.tres" id="4_skill2"]
 
+[ext_resource type="Texture2D" path="res://assets/art/characters/portraits/aria.webp" id="7_portrait"]
+
 [resource]
 script = ExtResource("1_e4lk0")
 display_name = "Aria"
+portrait = ExtResource("7_portrait")
 max_hp = 120
 hp = 120
 max_mp = 40

@@ -10,6 +10,7 @@ var waiting_for_input := false
 var status_label: Label
 var message_label: Label
 var keyboard_hint: Label
+var active_portrait: TextureRect
 var _go_back := Callable()
 var _choice_focus: StyleBoxFlat
 var choices: VBoxContainer
@@ -63,10 +64,30 @@ func _build_ui() -> void:
 	keyboard_hint.add_theme_color_override("font_color", Color(0.81, 0.78, 0.89))
 	column.add_child(keyboard_hint)
 
+	# The portrait never takes mouse or keyboard focus. On small screens
+	# the controls and readouts retain their full width.
+	var lane := HBoxContainer.new()
+	lane.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	lane.add_theme_constant_override("separation", 28)
+	column.add_child(lane)
+	var details := VBoxContainer.new()
+	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	details.add_theme_constant_override("separation", 18)
+	lane.add_child(details)
+
+	active_portrait = TextureRect.new()
+	active_portrait.name = "ActivePartyPortrait"
+	active_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	active_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	active_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lane.add_child(active_portrait)
+	get_viewport().size_changed.connect(_layout_portrait)
+	_layout_portrait()
+
 	status_label = Label.new()
 	status_label.add_theme_font_size_override("font_size", 19)
 	status_label.add_theme_color_override("font_color", Color(0.9, 0.89, 0.95))
-	column.add_child(status_label)
+	details.add_child(status_label)
 
 	message_label = Label.new()
 	message_label.text = "Choose an action."
@@ -74,17 +95,22 @@ func _build_ui() -> void:
 	message_label.custom_minimum_size.y = 52
 	message_label.add_theme_font_size_override("font_size", 20)
 	message_label.add_theme_color_override("font_color", Color(0.95, 0.78, 0.72))
-	column.add_child(message_label)
+	details.add_child(message_label)
 
 	var scroll := ScrollContainer.new()
 	scroll.follow_focus = true
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	column.add_child(scroll)
+	details.add_child(scroll)
 
 	choices = VBoxContainer.new()
 	choices.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	choices.add_theme_constant_override("separation", 8)
 	scroll.add_child(choices)
+
+func _layout_portrait() -> void:
+	var width := get_viewport().get_visible_rect().size.x
+	active_portrait.custom_minimum_size.x = clampf(width * 0.275, 236.0, 336.0)
+	active_portrait.visible = active_portrait.texture != null and width >= 840.0
 
 func _input(event: InputEvent) -> void:
 	if not waiting_for_input or not event is InputEventKey or not event.pressed:
@@ -286,6 +312,8 @@ func show_result(message: String) -> void:
 func _on_turn_changed(unit: CombatUnit) -> void:
 	update_battle_display()
 	if unit.is_player:
+		active_portrait.texture = unit.character_data.portrait
+		_layout_portrait()
 		show_action_menu(unit)
 	else:
 		waiting_for_input = false

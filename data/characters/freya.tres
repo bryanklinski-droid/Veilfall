@@ -2,9 +2,12 @@
 
 [ext_resource type="Script" uid="uid://bhyqbif28rel0" path="res://scripts/characters/character_data.gd" id="1_5dklm"]
 
+[ext_resource type="Texture2D" path="res://assets/art/characters/portraits/freya.webp" id="7_portrait"]
+
 [resource]
 script = ExtResource("1_5dklm")
 display_name = "Freya"
+portrait = ExtResource("7_portrait")
 max_hp = 115
 hp = 115
 max_mp = 20

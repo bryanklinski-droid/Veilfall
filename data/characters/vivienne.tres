@@ -2,9 +2,12 @@
 
 [ext_resource type="Script" uid="uid://bhyqbif28rel0" path="res://scripts/characters/character_data.gd" id="1_1aq6v"]
 
+[ext_resource type="Texture2D" path="res://assets/art/characters/portraits/vivienne.webp" id="7_portrait"]
+
 [resource]
 script = ExtResource("1_1aq6v")
 display_name = "Vivienne"
+portrait = ExtResource("7_portrait")
 max_mp = 60
 mp = 60
 attack = 7

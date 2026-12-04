@@ -1727,6 +1727,13 @@ func _verify_battle_keyboard() -> void:
 	if not _expect(_battle_focus_text() == "Attack", "Keyboard focus starts on Attack when the party's turn begins"):
 		return
 	_expect("Z Confirm" in ui.keyboard_hint.text and "X Back" in ui.keyboard_hint.text, "The battle screen shows the same Z and X controls as exploration")
+	var party_portraits: Array[Texture2D] = []
+	for member in ["Aria", "Elara", "Lyra", "Selene", "Vivienne", "Freya"]:
+		var portrait := GameState.get_party_member(member).portrait
+		if portrait != null and portrait not in party_portraits:
+			party_portraits.append(portrait)
+	_expect(party_portraits.size() == 6, "Aria and all five companions have distinct portrait art")
+	_expect(ui.active_portrait.texture == aria.character_data.portrait, "Aria's battle turn shows her new portrait")
 	var mp := aria.current_mp
 	_tap_key(KEY_DOWN)
 	_expect(_battle_focus_text() == "Skill", "Down moves focus to Skill")
@@ -1762,6 +1769,7 @@ func _verify_battle_keyboard() -> void:
 	_tap_key(KEY_Z)
 	_expect(InventoryManager.get_item_count(POTION) == 1 and elara.current_hp > 100 and aria.current_hp == 54, "Z uses one potion on the chosen ally")
 	_expect(manager.current_unit == elara and _battle_focus_text() == "Attack", "The next ally's turn gets working keyboard focus")
+	_expect(ui.active_portrait.texture == elara.character_data.portrait and ui.active_portrait.mouse_filter == Control.MOUSE_FILTER_IGNORE, "Elara's turn swaps portraits without taking menu focus")
 
 	var enemy_hp := enemy.current_hp
 	_tap_key(KEY_Z)
