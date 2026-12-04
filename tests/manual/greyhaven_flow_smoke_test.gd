@@ -225,8 +225,17 @@ func _continue_game(title: Node) -> void:
 	var recruit := world.get_node_or_null(ELARA) as Area2D
 	if not _expect(player != null and recruit != null, "Elara is available to recruit east of the crossroads sign"):
 		return
+	var sprite := recruit.get_node_or_null("ElaraSprite") as Sprite2D
+	_expect(sprite != null and sprite.texture != null, "Elara has an overworld sprite instead of a marker")
+	var prompt := recruit.get_node_or_null("RecruitPrompt") as Label
+	if not _expect(prompt != null, "Elara's sprite has a recruit prompt"):
+		return
+	player.global_position = recruit.global_position + Vector2(95, 0)
+	await _wait_for_physics()
+	_expect(not prompt.visible, "Elara's label stays hidden when passing at a distance")
 	player.global_position = recruit.global_position
 	await _wait_for_physics()
+	_expect(prompt.visible, "Elara's label appears above the sprite within interaction range")
 	_tap_key(KEY_Z)
 	_expect(GameState.party.count("Elara") == 1 and GameState.companions["Elara"]["recruited"], "Z recruits Elara")
 	await get_tree().process_frame
