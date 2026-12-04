@@ -63,9 +63,9 @@ func _open_report() -> void:
 		GameState.world_progress["return_position"] = [SAFE_CHECKPOINT.x, SAFE_CHECKPOINT.y]
 		GameState.record_completed_event(FOREST_REPORTED)
 	elif CHAPTER_COMPLETE in GameState.world_progress.completed_events:
-		line = "Your work kept Greyhaven safe. The next lead is the Shadow Crypt."
+		line = "The west lantern on the forest trail marks the way to the Shadow Crypt."
 	elif LEDGER in GameState.world_progress.completed_events:
-		line = "These shipments went to the Shadow Crypt. Now we know where to look. You've done Greyhaven a service. Take two potions from the watch supplies."
+		line = "These shipments went to the Shadow Crypt. Take two potions, then look for the west lantern on the forest trail."
 		GameState.world_progress["return_position"] = [SAFE_CHECKPOINT.x, SAFE_CHECKPOINT.y]
 		InventoryManager.add_item("small_potion", WATCH_SUPPLIES)
 		GameState.record_completed_event(CHAPTER_COMPLETE)

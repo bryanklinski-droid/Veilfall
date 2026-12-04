@@ -8,6 +8,10 @@ const GATEHOUSE := "res://scenes/World/GreyhavenGatehouse.tscn"
 const LEDGER := "goblin_caves_ledger_recovered"
 const CHAPTER_COMPLETE := "greyhaven_chapter_one_complete"
 const CHAPTER_POTIONS := "user://greyhaven_chapter_expected_potions.txt"
+const CRYPT := "res://scenes/World/ShadowCrypt.tscn"
+const WEST_WARD := "shadow_crypt_west_ward"
+const EAST_WARD := "shadow_crypt_east_ward"
+const CRYPT_OPEN := "shadow_crypt_gate_open"
 const CAVES := "res://scenes/World/GoblinCaves.tscn"
 const CAVE_GUARD := "Gameplay/Encounter_goblin_caves_guard"
 const CAVE_CLEARED := "encounter_goblin_caves_guard"
@@ -47,7 +51,7 @@ func _ready() -> void:
 		tree.quit(1)
 		return
 	var mode := OS.get_cmdline_user_args()
-	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "gatehouse", "reported", "forest", "trace", "forest_return", "cave_trail", "cave_fight", "cave_return", "ledger", "greyhaven_return", "chapter_complete", "approach_return", "back"]:
+	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "gatehouse", "reported", "forest", "trace", "forest_return", "cave_trail", "cave_fight", "cave_return", "ledger", "greyhaven_return", "chapter_complete", "crypt_trail", "crypt_west", "crypt_east", "crypt_open", "crypt_return", "approach_return", "back"]:
 		tree.quit(1)
 		return
 	if mode[0] == "play" and SaveManager.has_save_file():
@@ -103,6 +107,16 @@ func _ready() -> void:
 		await _verify_greyhaven_return(title)
 	elif mode[0] == "chapter_complete":
 		await _verify_chapter_complete(title)
+	elif mode[0] == "crypt_trail":
+		await _verify_crypt_trail(title)
+	elif mode[0] == "crypt_west":
+		await _verify_crypt_west(title)
+	elif mode[0] == "crypt_east":
+		await _verify_crypt_east(title)
+	elif mode[0] == "crypt_open":
+		await _verify_crypt_open(title)
+	elif mode[0] == "crypt_return":
+		await _verify_crypt_return(title)
 	elif mode[0] == "approach_return":
 		await _verify_approach_return(title)
 	else:
@@ -598,6 +612,7 @@ func _verify_forest(title: Node) -> void:
 	var player := forest.get_node("Gameplay/Player") as CharacterBody2D
 	_expect(player.position == Vector2(720, 742), "The briefing spawn does not bleed into forest coordinates")
 	_expect(forest.get_node_or_null("Gameplay/CaveEntrance") == null, "The cave fork is unavailable before the watch gets the report")
+	_expect(forest.get_node_or_null("Gameplay/CryptEntrance") == null, "The crypt is unavailable before Chapter 1 ends")
 	var stone := forest.get_node("Gameplay/OldTrailStone") as Area2D
 	_expect(_has_no_overhead_text(stone), "No floating prompt appears at the trail stone")
 	player.position = Vector2(720, 422)
@@ -790,6 +805,107 @@ func _verify_chapter_complete(title: Node) -> void:
 	_expect("Chapter 1 complete" in (gatehouse.get_node("HUD/Objective") as Label).text, "The completed chapter remains visible after reload")
 	var expected := FileAccess.get_file_as_string(CHAPTER_POTIONS)
 	_expect(expected.is_valid_int() and InventoryManager.get_item_count(POTION) == int(expected), "Continue keeps exactly the earned supplies")
+	player.position = Vector2(747, 575)
+	await _wait_for_physics()
+	_tap_key(KEY_Z)
+	await get_tree().scene_changed
+	_expect(get_tree().current_scene.scene_file_path == FOREST, "The party can follow the new lead into the forest")
+
+func _verify_crypt_trail(title: Node) -> void:
+	(title.get("continue_button") as Button).pressed.emit()
+	await get_tree().scene_changed
+	var forest := get_tree().current_scene
+	if not _expect(forest.scene_file_path == FOREST, "Continue restores the forest approach to the crypt"):
+		return
+	var exit := forest.get_node_or_null("Gameplay/CryptEntrance")
+	if not _expect(exit != null and _has_no_overhead_text(exit), "Chapter 1 unlocks a crypt entrance without a floating prompt"):
+		return
+	var player := forest.get_node("Gameplay/Player") as CharacterBody2D
+	player.position = Vector2(695, 462)
+	await _wait_for_physics()
+	_tap_key(KEY_Z)
+	await get_tree().scene_changed
+	var crypt := get_tree().current_scene
+	_expect(crypt.scene_file_path == CRYPT, "Z at the forest's west lantern enters Shadow Crypt")
+	_expect((crypt.get_node("Gameplay/Player") as Node2D).position == Vector2(720, 805), "The party enters at the south end")
+
+func _verify_crypt_west(title: Node) -> void:
+	(title.get("continue_button") as Button).pressed.emit()
+	await get_tree().scene_changed
+	var crypt := get_tree().current_scene
+	if not _expect(crypt.scene_file_path == CRYPT, "Continue restores Shadow Crypt"):
+		return
+	var player := crypt.get_node("Gameplay/Player") as CharacterBody2D
+	await _wait_for_physics()
+	var blocked := player.test_move(Transform2D(0.0, Vector2(720, 485)), Vector2(0, -160))
+	_expect(blocked, "The closed north seal physically blocks the chamber")
+	player.position = Vector2(720, 464)
+	await _wait_for_physics()
+	_tap_key(KEY_Z)
+	_expect(not CRYPT_OPEN in GameState.world_progress.completed_events, "Pressing Z before activating the wards cannot open the seal")
+	player.position = Vector2(478, 572)
+	await _wait_for_physics()
+	_tap_key(KEY_Z)
+	_tap_key(KEY_Z)
+	_expect(GameState.world_progress.completed_events.count(WEST_WARD) == 1, "The west ward can be activated only once")
+	_expect(not crypt.get_node("WestGlow").visible and crypt.get_node("EastGlow").visible, "The ward art clearly shows progress")
+	_expect(not CRYPT_OPEN in GameState.world_progress.completed_events, "A single ward cannot open the seal")
+
+func _verify_crypt_east(title: Node) -> void:
+	(title.get("continue_button") as Button).pressed.emit()
+	await get_tree().scene_changed
+	var crypt := get_tree().current_scene
+	if not _expect(crypt.scene_file_path == CRYPT, "Continue keeps the party in the crypt after one ward"):
+		return
+	var player := crypt.get_node("Gameplay/Player") as CharacterBody2D
+	_expect(player.position == Vector2(478, 588), "Continue resumes at the ward checkpoint")
+	_expect(GameState.world_progress.completed_events.count(WEST_WARD) == 1, "Continue remembers the west ward")
+	player.position = Vector2(962, 572)
+	await _wait_for_physics()
+	_tap_key(KEY_Z)
+	_expect(GameState.world_progress.completed_events.count(EAST_WARD) == 1, "Z activates the east ward")
+	_expect("Both wards" in (crypt.get_node("HUD/Objective") as Label).text, "Two wards point the player back to the seal")
+	player.position = Vector2(720, 464)
+	await _wait_for_physics()
+	_tap_key(KEY_Z)
+	await _wait_for_physics()
+	_expect(GameState.world_progress.completed_events.count(CRYPT_OPEN) == 1, "Both wards let Z open the seal")
+	_expect(not player.test_move(Transform2D(0.0, Vector2(720, 485)), Vector2(0, -160)), "After opening the seal, the chamber is physically reachable")
+
+func _verify_crypt_open(title: Node) -> void:
+	(title.get("continue_button") as Button).pressed.emit()
+	await get_tree().scene_changed
+	var crypt := get_tree().current_scene
+	if not _expect(crypt.scene_file_path == CRYPT, "Continue restores the opened crypt"):
+		return
+	var player := crypt.get_node("Gameplay/Player") as CharacterBody2D
+	_expect(player.position == Vector2(720, 486), "The seal records its own approach checkpoint")
+	await _wait_for_physics()
+	_expect((crypt.get_node("Bounds/Seal") as CollisionShape2D).disabled, "The opened route stays unlocked after restart")
+	player.position = Vector2(720, 835)
+	await _wait_for_physics()
+	_tap_key(KEY_Z)
+	await get_tree().scene_changed
+	var forest := get_tree().current_scene
+	_expect(forest.scene_file_path == FOREST, "The south exit returns from the crypt to the forest")
+	_expect((forest.get_node("Gameplay/Player") as Node2D).position == Vector2(720, 462), "The party returns to the west fork")
+
+func _verify_crypt_return(title: Node) -> void:
+	(title.get("continue_button") as Button).pressed.emit()
+	await get_tree().scene_changed
+	var forest := get_tree().current_scene
+	if not _expect(forest.scene_file_path == FOREST, "Continue after leaving the crypt restores the west fork"):
+		return
+	var player := forest.get_node("Gameplay/Player") as CharacterBody2D
+	_expect(player.position == Vector2(720, 462), "The west fork persists across restart")
+	player.position = Vector2(720, 774)
+	await _wait_for_physics()
+	_tap_key(KEY_Z)
+	await get_tree().scene_changed
+	var gatehouse := get_tree().current_scene
+	if not _expect(gatehouse.scene_file_path == GATEHOUSE, "The forest still connects back to the watch"):
+		return
+	player = gatehouse.get_node("Gameplay/Player") as CharacterBody2D
 	player.position = Vector2(720, 774)
 	await _wait_for_physics()
 	_tap_key(KEY_Z)

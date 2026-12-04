@@ -1,8 +1,11 @@
 extends Node2D
 
+const CRYPT := "res://scenes/World/ShadowCrypt.tscn"
+const CRYPT_FORK := Vector2(720, 462)
 const CAVES := "res://scenes/World/GoblinCaves.tscn"
 const CAVES_CLEARED := "encounter_goblin_caves_guard"
 const LEDGER := "goblin_caves_ledger_recovered"
+const CRYPT_OPEN := "shadow_crypt_gate_open"
 const CHAPTER_COMPLETE := "greyhaven_chapter_one_complete"
 const GATEHOUSE := "res://scenes/World/GreyhavenGatehouse.tscn"
 const GATEHOUSE_ARRIVAL := Vector2(720, 575)
@@ -22,11 +25,16 @@ func _ready() -> void:
 		$Gameplay/Player.position = CHECKPOINT
 	elif saved == [720.0, 529.0]:
 		$Gameplay/Player.position = Vector2(720, 529)
+	elif saved == [CRYPT_FORK.x, CRYPT_FORK.y]:
+		$Gameplay/Player.position = CRYPT_FORK
 	_add_waypoint("OldTrailStone", "trace", Vector2(743, 377))
 	_add_waypoint("BackToGatehouse", "return", Vector2(720, 814))
 	if TRACE_REPORTED in GameState.world_progress.completed_events:
 		_add_waypoint("CaveEntrance", "caves", Vector2(795, 529))
 		$CaveLantern.show()
+	if CHAPTER_COMPLETE in GameState.world_progress.completed_events:
+		_add_waypoint("CryptEntrance", "crypt", Vector2(650, 462))
+		$CryptLantern.show()
 	_update_objective()
 
 func _add_waypoint(node_name: String, key: String, at: Vector2) -> void:
@@ -45,12 +53,17 @@ func _on_inspected(key: String) -> void:
 	elif key == "caves" and TRACE_REPORTED in GameState.world_progress.completed_events:
 		if get_tree().change_scene_to_file(CAVES) == OK:
 			GameState.world_progress.erase("return_position")
+	elif key == "crypt" and CHAPTER_COMPLETE in GameState.world_progress.completed_events:
+		if get_tree().change_scene_to_file(CRYPT) == OK:
+			GameState.world_progress.erase("return_position")
 	elif key == "return" and get_tree().change_scene_to_file(GATEHOUSE) == OK:
 		GameState.world_progress["return_position"] = [GATEHOUSE_ARRIVAL.x, GATEHOUSE_ARRIVAL.y]
 
 func _update_objective() -> void:
-	if CHAPTER_COMPLETE in GameState.world_progress.completed_events:
-		objective.text = "The cave is secure. Z at the south end returns to Greyhaven."
+	if CRYPT_OPEN in GameState.world_progress.completed_events:
+		objective.text = "The crypt seal is open. The west lantern leads back inside."
+	elif CHAPTER_COMPLETE in GameState.world_progress.completed_events:
+		objective.text = "Shadow Crypt: press Z at the lantern on the west edge."
 	elif LEDGER in GameState.world_progress.completed_events:
 		objective.text = "Return south and bring the ledger to Captain Blake."
 	elif CAVES_CLEARED in GameState.world_progress.completed_events:

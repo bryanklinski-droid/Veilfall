@@ -1,0 +1,129 @@
+[gd_scene load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://scenes/World/shadow_crypt.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/World/player.tscn" id="2"]
+[ext_resource type="Texture2D" path="res://assets/art/world/greyhaven_stone.svg" id="3"]
+[ext_resource type="Texture2D" path="res://assets/art/world/greyhaven_corrupt_growth.svg" id="4"]
+[ext_resource type="Texture2D" path="res://assets/art/world/greyhaven_mossy_wall.svg" id="5"]
+[ext_resource type="Texture2D" path="res://assets/art/world/greyhaven_lantern.svg" id="6"]
+[sub_resource type="RectangleShape2D" id="seal"]
+size = Vector2(210, 26)
+[sub_resource type="RectangleShape2D" id="boundary"]
+size = Vector2(700, 16)
+
+[sub_resource type="CircleShape2D" id="stone_foot"]
+radius = 20.0
+
+[node name="ShadowCrypt" type="Node2D"]
+script = ExtResource("1")
+
+[node name="Floor" type="Polygon2D" parent="."]
+polygon = PackedVector2Array(-2000,-2000,3440,-2000,3440,3000,-2000,3000)
+color = Color(0.105,0.095,0.12,1)
+
+[node name="PassageFloor" type="Polygon2D" parent="."]
+polygon = PackedVector2Array(360,427,619,427,619,227,821,227,821,427,1080,427,1080,910,360,910)
+color = Color(0.21,0.185,0.20,1)
+
+[node name="WestStone" type="Sprite2D" parent="."]
+texture = ExtResource("3")
+position = Vector2(478,492)
+scale = Vector2(0.64,0.64)
+
+[node name="EastStone" type="Sprite2D" parent="."]
+texture = ExtResource("3")
+position = Vector2(962,492)
+scale = Vector2(0.64,0.64)
+
+[node name="WestGlow" type="Sprite2D" parent="."]
+texture = ExtResource("4")
+position = Vector2(478,486)
+scale = Vector2(0.30,0.30)
+
+[node name="EastGlow" type="Sprite2D" parent="."]
+texture = ExtResource("4")
+position = Vector2(962,486)
+scale = Vector2(0.30,0.30)
+
+[node name="Gate" type="Sprite2D" parent="."]
+texture = ExtResource("5")
+position = Vector2(720,408)
+scale = Vector2(0.70,0.72)
+
+[node name="EntryLantern" type="Sprite2D" parent="."]
+texture = ExtResource("6")
+position = Vector2(792,845)
+scale = Vector2(0.5,0.5)
+
+[node name="ChamberBanner" type="Polygon2D" parent="."]
+position = Vector2(720,270)
+polygon = PackedVector2Array(-24,-32,24,-32,24,22,0,35,-24,22)
+color = Color(0.49,0.11,0.19,1)
+
+[node name="Bounds" type="StaticBody2D" parent="."]
+
+[node name="Seal" type="CollisionShape2D" parent="Bounds"]
+position = Vector2(720,410)
+shape = SubResource("seal")
+
+[node name="WestStoneFoot" type="CollisionShape2D" parent="Bounds"]
+position = Vector2(478,497)
+shape = SubResource("stone_foot")
+
+[node name="EastStoneFoot" type="CollisionShape2D" parent="Bounds"]
+position = Vector2(962,497)
+shape = SubResource("stone_foot")
+
+[node name="WestBoundary" type="CollisionPolygon2D" parent="Bounds"]
+polygon = PackedVector2Array(340,410,619,410,619,427,360,427,360,910,340,910)
+
+[node name="EastBoundary" type="CollisionPolygon2D" parent="Bounds"]
+polygon = PackedVector2Array(821,410,1100,410,1100,910,1080,910,1080,427,821,427)
+
+[node name="ChamberWest" type="CollisionPolygon2D" parent="Bounds"]
+polygon = PackedVector2Array(599,211,619,211,619,427,599,427)
+
+[node name="ChamberEast" type="CollisionPolygon2D" parent="Bounds"]
+polygon = PackedVector2Array(821,211,841,211,841,427,821,427)
+
+[node name="ChamberNorth" type="CollisionPolygon2D" parent="Bounds"]
+polygon = PackedVector2Array(599,211,841,211,841,227,599,227)
+
+[node name="South" type="CollisionShape2D" parent="Bounds"]
+position = Vector2(720,910)
+shape = SubResource("boundary")
+
+[node name="Gameplay" type="Node2D" parent="."]
+
+[node name="Player" parent="Gameplay" instance=ExtResource("2")]
+position = Vector2(720,805)
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="Backdrop" type="ColorRect" parent="HUD"]
+offset_left = 18.0
+offset_top = 18.0
+offset_right = 389.0
+offset_bottom = 155.0
+color = Color(0.025, 0.023, 0.034, 0.87)
+mouse_filter = 2
+
+[node name="AreaName" type="Label" parent="HUD"]
+offset_left = 38.0
+offset_top = 29.0
+offset_right = 372.0
+theme_override_font_sizes/font_size = 25
+text = "SHADOW CRYPT"
+
+[node name="Controls" type="Label" parent="HUD"]
+offset_left = 39.0
+offset_top = 69.0
+theme_override_font_sizes/font_size = 12
+text = "ARROWS Move     Z Interact     X Menu"
+
+[node name="Objective" type="Label" parent="HUD"]
+offset_left = 39.0
+offset_top = 101.0
+offset_right = 372.0
+theme_override_colors/font_color = Color(0.95,0.85,0.65,1)
+autowrap_mode = 3

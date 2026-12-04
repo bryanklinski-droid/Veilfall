@@ -44,6 +44,13 @@ texture = ExtResource("3_lantern")
 position = Vector2(824, 529)
 scale = Vector2(0.38, 0.38)
 
+[node name="CryptLantern" type="Sprite2D" parent="."]
+visible = false
+texture = ExtResource("3_lantern")
+position = Vector2(615, 462)
+scale = Vector2(0.50, 0.50)
+modulate = Color(0.74,0.66,1,1)
+
 [node name="Bounds" type="StaticBody2D" parent="."]
 
 [node name="North" type="CollisionShape2D" parent="Bounds"]
