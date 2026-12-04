@@ -17,7 +17,7 @@ func _ready() -> void:
 		art.name = "Goblin%d" % (i + 1)
 		art.rank = GOBLIN_ART.rank_for_enemy(enemy_paths[i])
 		var side := (i * 2 - 1) if enemy_paths.size() > 1 else 0
-		art.position = Vector2(side * 24, side * 5)
+		art.position = Vector2(side * 29, side * 5)
 		add_child(art)
 		_figures.append(art)
 	_process(0.0)
