@@ -27,9 +27,9 @@ const TIER_NAMES := ["Goblin Lookouts", "Goblin Skirmishers", "Goblin Guards", "
 const FORMATIONS := [
 	[Vector3i(395, 813, 1), Vector3i(507, 814, 2), Vector3i(620, 788, 1), Vector3i(822, 798, 2),
 	 Vector3i(1020, 814, 1), Vector3i(430, 741, 2), Vector3i(934, 736, 1)],
-	[Vector3i(383, 659, 1), Vector3i(526, 683, 2), Vector3i(654, 660, 1), Vector3i(797, 680, 2),
+	[Vector3i(383, 659, 1), Vector3i(526, 683, 2), Vector3i(641, 660, 1), Vector3i(831, 680, 2),
 	 Vector3i(1038, 667, 1), Vector3i(487, 599, 2), Vector3i(904, 608, 1)],
-	[Vector3i(385, 549, 1), Vector3i(544, 541, 2), Vector3i(656, 571, 1), Vector3i(781, 566, 2),
+	[Vector3i(385, 549, 1), Vector3i(544, 551, 2), Vector3i(642, 571, 1), Vector3i(829, 566, 2),
 	 Vector3i(1034, 541, 1), Vector3i(470, 480, 2), Vector3i(961, 474, 1)],
 	[Vector3i(592, 480, 1), Vector3i(720, 487, 1), Vector3i(849, 480, 1)],
 ]

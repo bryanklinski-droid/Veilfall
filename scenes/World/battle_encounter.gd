@@ -1,5 +1,7 @@
 extends Area2D
 
+const GOBLIN_ART := preload("res://scenes/World/goblin_overworld_sprite.gd")
+
 # A one-time overworld battle marker. All progression is stored in SaveManager's
 # existing world_progress dictionary; no new autoload is required.
 @export var encounter_id := ""
@@ -30,6 +32,14 @@ func _ready() -> void:
 	_add_visual()
 
 func _add_visual() -> void:
+	var goblin_rank := GOBLIN_ART.rank_for_enemy(enemy_path)
+	if goblin_rank >= 0:
+		var sprite := GOBLIN_ART.new()
+		sprite.name = "GoblinSprite"
+		sprite.rank = goblin_rank
+		z_index = int(global_position.y)
+		add_child(sprite)
+		return
 	var marker := Polygon2D.new()
 	marker.polygon = PackedVector2Array([Vector2(0, -20), Vector2(17, -4), Vector2(11, 15), Vector2(-11, 15), Vector2(-17, -4)])
 	marker.color = Color(0.69, 0.22, 0.37, 0.85)

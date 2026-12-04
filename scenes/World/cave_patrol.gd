@@ -1,25 +1,23 @@
 extends "res://scenes/World/battle_encounter.gd"
 
-const SPRITES := preload("res://assets/art/world/cave_goblin_patrol.svg")
+const WALK := [GOBLIN_ART.Pose.STEP_A, GOBLIN_ART.Pose.SIDE, GOBLIN_ART.Pose.STEP_B, GOBLIN_ART.Pose.SIDE]
 var patrol_path := Vector2(23, 0)
 var phase := 0.0
 var sprite_tier := 0
 var _anchor := Vector2.ZERO
 var _elapsed := 0.0
-var _figures: Array[Sprite2D] = []
+var _distance := 0.0
+var _figures: Array[GOBLIN_ART] = []
 
 func _ready() -> void:
 	super._ready()
 	_anchor = position
 	for i in range(enemy_paths.size()):
-		var art := Sprite2D.new()
-		art.texture = SPRITES
-		art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		art.region_enabled = true
-		art.region_rect = Rect2(sprite_tier * 40, 0, 40, 44)
+		var art := GOBLIN_ART.new()
+		art.name = "Goblin%d" % (i + 1)
+		art.rank = GOBLIN_ART.rank_for_enemy(enemy_paths[i])
 		var side := (i * 2 - 1) if enemy_paths.size() > 1 else 0
-		art.position = Vector2(side * 17, -18 + side * 4)
-		art.scale = Vector2.ONE * (1.12 if sprite_tier == 3 else 1.0)
+		art.position = Vector2(side * 24, side * 5)
 		add_child(art)
 		_figures.append(art)
 	_process(0.0)
@@ -30,13 +28,16 @@ func _process(delta: float) -> void:
 		return
 	_elapsed += delta
 	var cycle := _elapsed * (1.15 + sprite_tier * 0.13) + phase
-	position = _anchor + patrol_path * sin(cycle)
+	var next := _anchor + patrol_path * sin(cycle)
+	_distance += position.distance_to(next)
+	position = next
 	z_index = int(global_position.y)
+	var heading := patrol_path.x * cos(cycle)
 	for i in range(_figures.size()):
-		_figures[i].flip_h = patrol_path.x * cos(cycle) < 0
-		var side := (i * 2 - 1) if _figures.size() > 1 else 0
-		_figures[i].position.y = -18 + side * 4 - absf(sin(_elapsed * 9.0 + i * 1.7)) * 2.0
+		var step := floori((_distance + i * 8.0) / 5.0) % WALK.size()
+		var pose: GOBLIN_ART.Pose = GOBLIN_ART.Pose.SIDE if absf(heading) < 4.0 else WALK[step]
+		_figures[i].set_pose(pose, heading < 0.0)
 
-# Patrols use their own sprites; other overworld encounters keep their marker.
+# Spawn one sprite per member above rather than adding a generic marker.
 func _add_visual() -> void:
 	pass

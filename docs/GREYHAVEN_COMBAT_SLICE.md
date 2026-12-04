@@ -16,3 +16,5 @@ Older saves keep their inventory, earned rewards and completed-event history. An
 Closing the game during a fight resumes from before that encounter, with its starting HP, MP, and consumables. Ending the fight saves item use together with the result.
 
 **Battle controls:** Use Up/Down to choose an action or target, Z to confirm, and X to return one menu at a time. Canceling a target does not use a turn, MP, or an item. Healing items only offer allies who can benefit.
+
+**Goblin sprites:** The transparent overworld atlas uses 56 × 56 cells. Columns are Scout, Lookout, Skirmisher, Guard, Elite Sentry, and Warlord; rows are front idle, side idle, two side steps, and back idle. West-facing steps are mirrored in-engine. Warlord art is ready for its existing enemy data, but the Warlord does not spawn in the current route.

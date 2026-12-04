@@ -480,6 +480,8 @@ func _verify_approach_save(title: Node) -> void:
 	var objective := approach.get_node("HUD/Objective") as Label
 	_expect("violet tracks" in objective.text, "The barricade gives a clear next objective")
 	_expect(approach.get_node_or_null(SCOUT) != null, "The tracks appear after checking the barricade")
+	var scout_art := approach.get_node_or_null(SCOUT + "/GoblinSprite") as Sprite2D
+	_expect(scout_art != null and scout_art.region_rect == Rect2(0, 0, 56, 56), "The Approach Scout uses its own overworld sprite")
 	_expect(get_tree().current_scene == approach, "The north barricade cannot be passed while the scout is active")
 	_tap_key(KEY_Z)
 	_expect(GameState.world_progress.completed_events.count(CHECKPOINT_EVENT) == 1, "Repeated checks cannot duplicate the checkpoint event")
@@ -802,11 +804,28 @@ func _verify_cave_fight(title: Node) -> void:
 	_expect(patrols.size() == 24, "The cave starts with 24 separate patrol encounters")
 	var lookup := caves.get_node("Gameplay/Encounter_goblin_caves_lookout_02") as Area2D
 	var before := lookup.position
-	await get_tree().create_timer(0.25).timeout
-	_expect(lookup.position.distance_to(before) > 1.0, "Visible goblins actually patrol after the tutorial")
+	var first_figure := lookup.get_node_or_null("Goblin1") as Sprite2D
+	if not _expect(first_figure != null, "A moving patrol has an animated sprite"):
+		return
+	var first_pose := first_figure.region_rect.position.y
+	var changed_pose := false
+	for _frame in range(7):
+		await get_tree().create_timer(0.08).timeout
+		changed_pose = changed_pose or first_figure.region_rect.position.y != first_pose
+	_expect(lookup.position.distance_to(before) > 1.0 and changed_pose, "Visible goblins move and change their walking frame")
+	var rank_columns: Array[int] = []
 	for patrol: Area2D in patrols:
 		var size: int = patrol.enemy_paths.size()
 		_expect(size >= 1 and size <= 2 and patrol.get_child_count() == size + 1 and _has_no_overhead_text(patrol), "Each patrol has one or two actual sprites and no floating prompt")
+		var first := patrol.get_node("Goblin1") as Sprite2D
+		var column := int(first.region_rect.position.x / 56.0)
+		if column not in rank_columns:
+			rank_columns.append(column)
+		if size == 2:
+			var second := patrol.get_node("Goblin2") as Sprite2D
+			_expect(absf(second.position.x - first.position.x) >= 46 and second.region_rect.position.x == first.region_rect.position.x, "Paired goblins share a rank but have clear space between sprites")
+	rank_columns.sort()
+	_expect(rank_columns == [1, 2, 3, 4], "The cave uses four distinct goblin rank sprites and never spawns the reserved Warlord")
 	_expect(not player.test_move(Transform2D(0.0, Vector2(720, 714)), Vector2(0, -120)), "The basic patrols do not gate the route north")
 	_expect(player.test_move(Transform2D(0.0, Vector2(720, 475)), Vector2(0, -100)), "The elite gate physically protects the vault")
 	_expect(player.test_move(Transform2D(0.0, Vector2(1035, 475)), Vector2(0, -100)), "The vault cannot be bypassed along the outer wall")
