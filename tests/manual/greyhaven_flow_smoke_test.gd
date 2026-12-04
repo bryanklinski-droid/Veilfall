@@ -61,7 +61,7 @@ func _ready() -> void:
 		tree.quit(1)
 		return
 	var mode := OS.get_cmdline_user_args()
-	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "gatehouse", "tavern", "after_tavern", "briefing", "reported", "forest", "trace", "forest_return", "cave_trail", "cave_fight", "cave_cell", "cave_return", "ledger", "greyhaven_return", "chapter_complete", "crypt_trail", "crypt_west", "crypt_east", "crypt_open", "captain", "captain_orders", "crypt_return", "approach_return", "back", "bond_reload", "cave_legacy", "cave_respawn", "cave_rescue", "cave_rescue_reload", "cave_legacy_capture", "save_interrupted", "save_primary_continue", "save_backup_continue", "save_unreadable", "reward_settlement", "reward_continue", "reward_retry", "potion_quit", "potion_retry", "potion_continue"]:
+	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "gatehouse", "tavern", "after_tavern", "briefing", "reported", "forest", "trace", "forest_return", "cave_trail", "cave_fight", "cave_cell", "cave_return", "ledger", "greyhaven_return", "chapter_complete", "crypt_trail", "crypt_west", "crypt_east", "crypt_open", "captain", "captain_orders", "crypt_return", "approach_return", "back", "bond_reload", "cave_legacy", "cave_respawn", "cave_rescue", "cave_rescue_reload", "cave_legacy_capture", "save_interrupted", "save_primary_continue", "save_backup_continue", "save_unreadable", "reward_settlement", "reward_continue", "reward_retry", "potion_quit", "potion_retry", "potion_continue", "no_grind_route"]:
 		tree.quit(1)
 		return
 	if mode[0] == "play" and SaveManager.has_save_file():
@@ -71,7 +71,7 @@ func _ready() -> void:
 
 	# Keep the runner alive while the game replaces its current scene.
 	reparent(tree.root)
-	tree.create_timer(100.0 if mode[0] == "cave_cell" else 18.0).timeout.connect(func() -> void:
+	tree.create_timer(100.0 if mode[0] == "cave_cell" else (26.0 if mode[0] == "no_grind_route" else 18.0)).timeout.connect(func() -> void:
 		push_error("Greyhaven flow timed out waiting for a scene.")
 		tree.quit(1)
 	)
@@ -173,6 +173,8 @@ func _ready() -> void:
 		await _verify_potion_retry(title)
 	elif mode[0] == "potion_continue":
 		await _verify_potion_continue(title)
+	elif mode[0] == "no_grind_route":
+		await _verify_no_grind_route()
 	else:
 		await _verify_bond_reload(title)
 	print("Greyhaven flow (%s): %d failures" % [mode[0], failures])
@@ -1592,3 +1594,90 @@ func _use_potion_in_fixture_battle(manager: BattleManager) -> void:
 	var aria := manager.party_units[0]
 	_expect(manager.execute_action("item", aria, null, POTION), "The party uses a real healing potion in combat")
 	_expect(not manager.battle_over and aria.current_hp > 54 and InventoryManager.get_item_count(POTION) == 1, "A live turn heals Aria and spends one potion in memory")
+
+
+func _verify_no_grind_route() -> void:
+	seed(2531)
+	TimeManager.pause_time()
+	SaveManager.delete_save()
+	GameState.reset_new_game()
+	InventoryManager.items.clear()
+	GameState.recruit_companion("Elara")
+	# Start at the forest fork after the watch report. Use starting stats and
+	# no optional loot or Scout experience, so leveling up isn't required.
+	GameState.world_progress.completed_events.append_array([REPORT_EVENT, TRACE, TRACE_REPORTED])
+	get_tree().change_scene_to_file(FOREST)
+	await get_tree().scene_changed
+	await _use_world_z(get_tree().current_scene, Vector2(745, 529))
+	await get_tree().scene_changed
+	var cave := get_tree().current_scene
+	if not _expect(cave.scene_file_path == CAVES, "The marked fork opens the cave on the low-level route"):
+		return
+	_tap_key(KEY_Z) # First-visit tutorial.
+	var objective := cave.get_node("HUD/Objective") as Label
+	_expect("optional" in objective.text and "elites (0/3)" in objective.text and objective.get_line_count() == 2, "The cave HUD distinguishes optional patrols from the required elites in two lines")
+	var player := cave.get_node("Gameplay/Player") as CharacterBody2D
+	await _wait_for_physics()
+	_send_key(KEY_UP, true)
+	await get_tree().create_timer(3.6).timeout
+	_send_key(KEY_UP, false)
+	_expect(get_tree().current_scene == cave and player.position.y < 550, "Ordinary movement past the basic patrols reaches the vault approach without forced battles")
+	for i in range(3):
+		var id: String = cave.patrol_id(3, i)
+		var marker := cave.get_node("Gameplay/Encounter_" + id) as Node2D
+		await _use_world_z(cave, marker.position + Vector2(0, 27))
+		await get_tree().scene_changed
+		var battle := get_tree().current_scene
+		if not _expect(battle.scene_file_path == BATTLE and GameState.world_progress.pending_encounter.id == id, "Z challenges the intended elite sentry"):
+			return
+		var manager := battle.get_node("BattleManager") as BattleManager
+		_expect(int(manager.party_units[0].character_data.level) == 1, "No leveling is necessary for the cave elites")
+		_fight_normally(manager)
+		if not _expect(manager.battle_over, "Normal combat actions finish the sentry fight"):
+			return
+		await get_tree().scene_changed
+		cave = get_tree().current_scene
+		if not _expect(not GameState.hero_captured and ("encounter_" + id) in GameState.world_progress.completed_events, "The party wins the sentry fight without grinding"):
+			return
+	_expect(InventoryManager.items.is_empty() and cave.has_node("Gameplay/VaultLoot"), "Three elite victories open the vault even without supplies")
+	await _use_world_z(cave, Vector2(765, 390))
+	_expect(LEDGER in GameState.world_progress.completed_events and not GameState.is_chest_open(CAVE_LOOT), "The ledger can be taken without relying on optional vault loot")
+	await _use_world_z(cave, Vector2(720, 1145))
+	await get_tree().scene_changed
+	await _use_world_z(get_tree().current_scene, Vector2(720, 774))
+	await get_tree().scene_changed
+	var gatehouse := get_tree().current_scene
+	await _use_world_z(gatehouse, Vector2(720, 410))
+	_expect(CHAPTER_COMPLETE in GameState.world_progress.completed_events and InventoryManager.get_item_count(POTION) == 2, "Only the two guaranteed watch potions are available for the Crypt route")
+	_tap_key(KEY_Z)
+	await _use_world_z(gatehouse, Vector2(747, 575))
+	await get_tree().scene_changed
+	await _use_world_z(get_tree().current_scene, Vector2(695, 462))
+	await get_tree().scene_changed
+	var crypt := get_tree().current_scene
+	await _use_world_z(crypt, Vector2(478, 572))
+	await _use_world_z(crypt, Vector2(962, 572))
+	await _use_world_z(crypt, Vector2(720, 464))
+	if not _expect(CRYPT_OPEN in GameState.world_progress.completed_events, "The no-grind route follows the actual wards and seal"):
+		return
+	await _use_world_z(crypt, CAPTAIN_ENTRY)
+	await get_tree().scene_changed
+	var manager := get_tree().current_scene.get_node("BattleManager") as BattleManager
+	_expect(manager.party_units[0].character_data.level == 1 and manager.party_units[1].character_data.level == 1, "Both party members fight the Captain at their starting level")
+	_fight_normally(manager)
+	if not _expect(manager.battle_over, "Normal combat actions finish the Captain fight without grinding"):
+		return
+	await get_tree().scene_changed
+	if not _expect(get_tree().current_scene.scene_file_path == CRYPT and CAPTAIN_CLEARED in GameState.world_progress.completed_events and not GameState.hero_captured, "The no-grind party wins and returns to the captain's chamber"):
+		return
+	await _use_world_z(get_tree().current_scene, Vector2(720, 353))
+	var basic_defeats := 0
+	for flag in GameState.world_progress.completed_events:
+		if PATROL_STATE.is_regular_patrol(str(flag).trim_prefix("encounter_")):
+			basic_defeats += 1
+	_expect(basic_defeats == 0 and ORDERS in GameState.world_progress.completed_events, "The party reaches the current story endpoint after skipping all 21 basic cave patrols")
+
+func _use_world_z(world: Node, at: Vector2) -> void:
+	(world.get_node("Gameplay/Player") as Node2D).position = at
+	await _wait_for_physics()
+	_tap_key(KEY_Z)

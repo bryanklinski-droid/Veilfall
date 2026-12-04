@@ -78,7 +78,7 @@ func _ready() -> void:
 		_add_vault()
 		_add_rescue()
 	else:
-		$HUD/Objective.text = "Press Z near a patrol to fight. Defeat the three elite sentries at the north vault (%d/3)." % elites_defeated
+		$HUD/Objective.text = "Basic patrols are optional (Z to fight).\nNorth vault: defeat the elites (%d/3)." % elites_defeated
 	TUTORIAL.show_if_unseen(self, $Gameplay/Player)
 
 func _on_cave_clock_changed(_hour: int, _minute: int) -> void:
