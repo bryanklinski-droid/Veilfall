@@ -1,12 +1,21 @@
-[gd_resource type="Resource" script_class="BossData" load_steps=3 format=3]
+[gd_resource type="Resource" script_class="BossData" load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/characters/boss_data.gd" id="1"]
-[ext_resource type="Resource" path="res://data/skills/arcane_strike.tres" id="2"]
+[ext_resource type="Script" path="res://scripts/resources/skill_data.gd" id="2"]
+
+[sub_resource type="Resource" id="ArcaneStrike"]
+script = ExtResource("2")
+skill_name = "Arcane Strike"
+description = "The captain channels a burst of arcane energy."
+skill_type = "Attack"
+mp_cost = 15
+power = 16
+target_type = "single_enemy"
 
 [resource]
 script = ExtResource("1")
 character_id = "crypt_captain"
-display_name = "Crimson Captain"
+display_name = "Aldric Vane, the Crimson Captain"
 level = 3
 max_hp = 86
 hp = 86
@@ -18,6 +27,6 @@ magic = 6
 speed = 6
 experience_reward = 220
 gold_reward = 120
-telegraphed_skill = ExtResource("2")
-telegraph_below_percent = 55
+one_time_phase_skill = SubResource("ArcaneStrike")
+phase_skill_below_percent = 55
 is_story_boss = true

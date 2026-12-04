@@ -7,6 +7,8 @@ var battle_ui: BattleUI
 @export var show_debug := false
 
 const WORLD_SCENE := "res://scenes/World/WorldMap.tscn"
+const HOLDING_CELL := "res://scenes/World/DungeonHoldingCell.tscn"
+const CAPTURE_ORIGINS := ["res://scenes/World/GoblinCaves.tscn", "res://scenes/World/ShadowCrypt.tscn"]
 const BATTLE_ORIGINS := [
 	"res://scenes/World/GreyhavenApproach.tscn",
 	"res://scenes/World/GoblinCaves.tscn",
@@ -40,12 +42,16 @@ func _ready() -> void:
 
 	var enemies: Array[CharacterData] = []
 	var pending: Dictionary = GameState.world_progress.get("pending_encounter", {})
-	battle_manager.standard_recovery = bool(pending.get("standard_recovery", false))
-	var enemy_path := str(pending.get("enemy_path", ""))
-	if enemy_path.begins_with("res://data/characters/") and enemy_path.ends_with(".tres") and ResourceLoader.exists(enemy_path):
-		var encounter_enemy := load(enemy_path) as CharacterData
-		if encounter_enemy != null:
-			enemies.append(encounter_enemy)
+	battle_manager.standard_recovery = bool(pending.get("standard_recovery", false)) or bool(pending.get("capture_on_defeat", false))
+	var paths: Variant = pending.get("enemy_paths", [])
+	if not paths is Array or paths.is_empty():
+		paths = [pending.get("enemy_path", "")]
+	for path in paths:
+		var enemy_path := str(path)
+		if enemy_path.begins_with("res://data/characters/") and enemy_path.ends_with(".tres") and ResourceLoader.exists(enemy_path):
+			var encounter_enemy := load(enemy_path) as CharacterData
+			if encounter_enemy != null:
+				enemies.append(encounter_enemy)
 	if enemies.is_empty():
 		for fallback_enemy in default_enemies:
 			if fallback_enemy != null:
@@ -74,12 +80,24 @@ func _on_battle_ended(victory: bool, rewards: Dictionary) -> void:
 			var completed_id := "encounter_" + encounter_id
 			if not GameState.world_progress.completed_events.has(completed_id):
 				GameState.world_progress.completed_events.append(completed_id)
+	var captured := not victory and origin in CAPTURE_ORIGINS and bool(pending.get("capture_on_defeat", false))
+	if captured:
+		GameState.hero_captured = true
+		GameState.world_progress["dungeon_capture"] = {
+			"origin": origin,
+			"position": GameState.world_progress.get("return_position", []),
+			"latch_open": false,
+		}
+		GameState.world_progress.erase("return_position")
+		destination = HOLDING_CELL
 	GameState.world_progress.erase("pending_encounter")
 	GameState.world_progress["current_scene"] = destination
 	SaveManager.save_game()
 
 	if victory:
 		battle_ui.show_result("VICTORY!  +%d XP  +%d gold\nReturning to the last area..." % [int(rewards.get("experience", 0)), int(rewards.get("gold", 0))])
+	elif captured:
+		battle_ui.show_result("CAPTURED. The dungeon guards take you to a holding cell.")
 	else:
 		battle_ui.show_result("DEFEAT.  The party regroups.")
 	await get_tree().create_timer(1.8).timeout

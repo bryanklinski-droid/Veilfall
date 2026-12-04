@@ -54,6 +54,11 @@ texture = ExtResource("3_lantern")
 position = Vector2(831, 575)
 scale = Vector2(0.46, 0.46)
 
+[node name="TavernLantern" type="Sprite2D" parent="."]
+texture = ExtResource("3_lantern")
+position = Vector2(615, 660)
+scale = Vector2(0.48, 0.48)
+
 [node name="Bounds" type="StaticBody2D" parent="."]
 
 [node name="North" type="CollisionShape2D" parent="Bounds"]

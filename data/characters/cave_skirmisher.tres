@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/characters/enemy_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+character_id = "cave_skirmisher"
+display_name = "Goblin Skirmisher"
+max_hp = 18
+hp = 18
+max_mp = 0
+mp = 0
+attack = 8
+defense = 2
+magic = 1
+speed = 5
+experience_reward = 38
+gold_reward = 14

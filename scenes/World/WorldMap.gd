@@ -2,7 +2,6 @@ extends Node2D
 
 const GREYHAVEN_LANDMARK := preload("res://scenes/World/greyhaven_landmark.gd")
 const GREYHAVEN_REFERENCE_OVERHAUL := preload("res://scenes/World/greyhaven_reference_overhaul.gd")
-const ELARA_RECRUIT := preload("res://scenes/World/greyhaven_elara.gd")
 const WAYPOINT := preload("res://scenes/World/greyhaven_waypoint.gd")
 const NORTH_APPROACH := "res://scenes/World/GreyhavenApproach.tscn"
 const NORTH_ROAD := Vector2(1000, 85)
@@ -31,7 +30,6 @@ func _ready() -> void:
 	_add_reference_overhaul()
 	_add_cottage_world_collision()
 	_restore_player_position()
-	_add_elara()
 	_add_prologue_waypoints()
 	_update_objective()
 	SaveManager.save_game()
@@ -140,19 +138,6 @@ func _clear_retired_encounter() -> void:
 	if pending is Dictionary and pending.get("id") in RETIRED_PATROLS:
 		GameState.world_progress.erase("pending_encounter")
 
-func _add_elara() -> void:
-	if GameState.party.has("Elara"):
-		return
-	var gameplay := get_node_or_null("Gameplay")
-	if gameplay == null:
-		return
-	var recruit := ELARA_RECRUIT.new()
-	recruit.name = "ElaraRecruit"
-	# Elara waits on the east verge, a short walk from the sign.
-	recruit.position = Vector2(1260, 710)
-	recruit.recruited.connect(_update_objective)
-	gameplay.add_child(recruit)
-
 func _add_prologue_waypoints() -> void:
 	_add_waypoint("CrossroadsSign", "crossroads", CROSSROADS)
 	_add_waypoint("WaysideWell", "well", Vector2(1136, 884))
@@ -181,9 +166,7 @@ func _on_waypoint_inspected(waypoint: String) -> void:
 			_update_objective()
 			_show_observation("Violet threads run through the mortar, but the ruined chapel is quiet.")
 		"north_road":
-			if not GameState.party.has("Elara"):
-				_show_observation("Meet Elara at the crossroads before heading to Greyhaven.")
-			elif not GameState.world_progress.completed_events.has(CHAPEL_SURVEY):
+			if not GameState.world_progress.completed_events.has(CHAPEL_SURVEY):
 				_show_observation("Survey the ruined chapel before heading to Greyhaven.")
 			elif get_tree().change_scene_to_file(NORTH_APPROACH) == OK:
 				# The prior map's coordinates must not carry into the next scene.
@@ -298,9 +281,7 @@ func _update_objective() -> void:
 		objective_label.add_theme_font_size_override("font_size", 16)
 		objective_label.add_theme_color_override("font_color", Color(0.95, 0.85, 0.65))
 		hud.add_child(objective_label)
-	if not GameState.party.has("Elara"):
-		objective_label.text = "Meet Elara just east of the crossroads sign."
-	elif not GameState.world_progress.completed_events.has(CHAPEL_SURVEY):
+	if not GameState.world_progress.completed_events.has(CHAPEL_SURVEY):
 		objective_label.text = "Follow the lanterns east and survey the ruined chapel."
 	else:
 		objective_label.text = "Follow the north road to Greyhaven. Press Z at the end."

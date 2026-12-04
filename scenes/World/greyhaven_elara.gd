@@ -1,6 +1,6 @@
 extends Area2D
 
-signal recruited
+signal approached
 
 const ELARA_FRONT := preload("res://assets/art/characters/elara_front.png")
 
@@ -35,9 +35,5 @@ func _ready() -> void:
 	add_child(sprite)
 
 func interact() -> void:
-	if GameState.party.has("Elara"):
-		return
-	GameState.recruit_companion("Elara")
-	if GameState.party.has("Elara"):
-		recruited.emit()
-		queue_free()
+	if not GameState.party.has("Elara"):
+		approached.emit()

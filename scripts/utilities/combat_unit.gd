@@ -6,8 +6,6 @@ var current_hp: int = 0
 var current_mp: int = 0
 var is_defending: bool = false
 var is_restrained: bool = false
-var charged_skill: SkillData
-var marked_target: CombatUnit
 var phase_skill_used := false
 var struggle_attempts: int = 0
 var grab_immunity_turns: int = 0

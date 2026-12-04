@@ -1,0 +1,133 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scenes/World/greyhaven_tavern.gd" id="1_approach"]
+[ext_resource type="PackedScene" path="res://scenes/World/player.tscn" id="2_player"]
+[ext_resource type="Texture2D" path="res://assets/art/world/greyhaven_lantern.svg" id="3_lantern"]
+[ext_resource type="Shader" path="res://shaders/road_grit.gdshader" id="5_grit"]
+[sub_resource type="ShaderMaterial" id="road"]
+shader = ExtResource("5_grit")
+
+[sub_resource type="RectangleShape2D" id="gate"]
+size = Vector2(222, 30)
+
+[sub_resource type="StyleBoxFlat" id="report"]
+bg_color = Color(0.052,0.044,0.037,0.97)
+border_color = Color(0.64,0.50,0.32,1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+content_margin_left = 20.0
+content_margin_right = 20.0
+content_margin_top = 12.0
+content_margin_bottom = 12.0
+
+[node name="GreyhavenTavern" type="Node2D"]
+script = ExtResource("1_approach")
+
+[node name="Floor" type="Polygon2D" parent="."]
+polygon = PackedVector2Array(-2000,-2000,3440,-2000,3440,2900,-2000,2900)
+color = Color(0.12,0.082,0.065,1)
+
+[node name="Road" type="Polygon2D" parent="."]
+material = SubResource("road")
+polygon = PackedVector2Array(618,333,822,333,804,510,817,900,623,900,636,555)
+
+[node name="Bar" type="Polygon2D" parent="."]
+polygon = PackedVector2Array(616,286,824,286,824,336,616,336)
+color = Color(0.30,0.19,0.12,1)
+
+[node name="CounterTop" type="Polygon2D" parent="."]
+polygon = PackedVector2Array(616,286,824,286,824,311,616,311)
+color = Color(0.51,0.34,0.23,1)
+
+[node name="BarLantern" type="Sprite2D" parent="."]
+texture = ExtResource("3_lantern")
+position = Vector2(642,295)
+scale = Vector2(0.39,0.39)
+
+[node name="Bounds" type="StaticBody2D" parent="."]
+
+[node name="North" type="CollisionShape2D" parent="Bounds"]
+position = Vector2(720, 334)
+shape = SubResource("gate")
+
+[node name="West" type="CollisionPolygon2D" parent="Bounds"]
+polygon = PackedVector2Array(568,319,619,319,638,548,625,885,568,916)
+
+[node name="East" type="CollisionPolygon2D" parent="Bounds"]
+polygon = PackedVector2Array(821,319,872,319,872,916,815,885,802,548)
+
+[node name="South" type="CollisionShape2D" parent="Bounds"]
+position = Vector2(720, 885)
+shape = SubResource("gate")
+
+[node name="Gameplay" type="Node2D" parent="."]
+
+[node name="Player" parent="Gameplay" instance=ExtResource("2_player")]
+position = Vector2(720, 742)
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="Backdrop" type="ColorRect" parent="HUD"]
+offset_left = 18.0
+offset_top = 18.0
+offset_right = 389.0
+offset_bottom = 155.0
+color = Color(0.025, 0.023, 0.034, 0.87)
+mouse_filter = 2
+
+[node name="AreaName" type="Label" parent="HUD"]
+offset_left = 38.0
+offset_top = 29.0
+offset_right = 372.0
+theme_override_font_sizes/font_size = 25
+text = "GREYHAVEN TAVERN"
+
+[node name="Controls" type="Label" parent="HUD"]
+offset_left = 39.0
+offset_top = 69.0
+theme_override_font_sizes/font_size = 12
+text = "ARROWS Move     Z Interact     X Menu"
+
+[node name="Objective" type="Label" parent="HUD"]
+offset_left = 39.0
+offset_top = 101.0
+offset_right = 372.0
+theme_override_colors/font_color = Color(0.95,0.85,0.65,1)
+autowrap_mode = 3
+
+
+[node name="Report" type="PanelContainer" parent="HUD"]
+visible = false
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -295.0
+offset_top = -182.0
+offset_right = 295.0
+offset_bottom = -18.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_styles/panel = SubResource("report")
+
+[node name="Lines" type="VBoxContainer" parent="HUD/Report"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Speaker" type="Label" parent="HUD/Report/Lines"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95,0.83,0.61,1)
+theme_override_font_sizes/font_size = 18
+
+[node name="Body" type="Label" parent="HUD/Report/Lines"]
+layout_mode = 2
+size_flags_vertical = 3
+autowrap_mode = 3
+
+[node name="CloseHint" type="Label" parent="HUD/Report/Lines"]
+layout_mode = 2
+horizontal_alignment = 2
+text = "Z: Close"

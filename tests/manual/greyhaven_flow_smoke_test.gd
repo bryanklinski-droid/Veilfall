@@ -16,6 +16,8 @@ const ORDERS := "shadow_crypt_orders_read"
 const WEST_WARD := "shadow_crypt_west_ward"
 const EAST_WARD := "shadow_crypt_east_ward"
 const CRYPT_OPEN := "shadow_crypt_gate_open"
+const CELL := "res://scenes/World/DungeonHoldingCell.tscn"
+const TAVERN := "res://scenes/World/GreyhavenTavern.tscn"
 const CAVES := "res://scenes/World/GoblinCaves.tscn"
 const CAVE_GUARD := "Gameplay/Encounter_goblin_caves_guard"
 const CAVE_CLEARED := "encounter_goblin_caves_guard"
@@ -55,7 +57,7 @@ func _ready() -> void:
 		tree.quit(1)
 		return
 	var mode := OS.get_cmdline_user_args()
-	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "gatehouse", "reported", "forest", "trace", "forest_return", "cave_trail", "cave_fight", "cave_return", "ledger", "greyhaven_return", "chapter_complete", "crypt_trail", "crypt_west", "crypt_east", "crypt_open", "captain", "captain_orders", "crypt_return", "approach_return", "back"]:
+	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "gatehouse", "tavern", "after_tavern", "briefing", "reported", "forest", "trace", "forest_return", "cave_trail", "cave_fight", "cave_cell", "cave_return", "ledger", "greyhaven_return", "chapter_complete", "crypt_trail", "crypt_west", "crypt_east", "crypt_open", "captain", "captain_orders", "crypt_return", "approach_return", "back"]:
 		tree.quit(1)
 		return
 	if mode[0] == "play" and SaveManager.has_save_file():
@@ -91,6 +93,12 @@ func _ready() -> void:
 		await _verify_scout_cleared(title)
 	elif mode[0] == "gatehouse":
 		await _verify_gatehouse(title)
+	elif mode[0] == "tavern":
+		await _verify_tavern(title)
+	elif mode[0] == "after_tavern":
+		await _verify_tavern_save(title)
+	elif mode[0] == "briefing":
+		await _verify_briefing(title)
 	elif mode[0] == "reported":
 		await _verify_reported_save(title)
 	elif mode[0] == "forest":
@@ -103,6 +111,8 @@ func _ready() -> void:
 		await _verify_cave_trail(title)
 	elif mode[0] == "cave_fight":
 		await _verify_cave_fight(title)
+	elif mode[0] == "cave_cell":
+		await _verify_cave_cell(title)
 	elif mode[0] == "cave_return":
 		await _verify_cave_return(title)
 	elif mode[0] == "ledger":
@@ -144,7 +154,7 @@ func _play(title: Node) -> void:
 	var player := world.get_node_or_null("Gameplay/Player") as CharacterBody2D
 	var chest := world.get_node_or_null(CHEST) as Area2D
 	_expect_no_enemies(world, "New Game spawns no enemy encounters")
-	await _verify_waypoint(world, player, NORTH_EXIT, "Meet Elara")
+	await _verify_waypoint(world, player, NORTH_EXIT, "Survey the ruined chapel")
 	player.global_position = Vector2(990, 930)
 	await _wait_for_physics()
 	var interactables := 0
@@ -152,7 +162,7 @@ func _play(title: Node) -> void:
 		if world.is_ancestor_of(target):
 			interactables += 1
 			_expect(_has_no_overhead_text(target), "%s has no floating interaction text" % target.name)
-	_expect(interactables == 8, "Elara, two chests, four landmarks and the north exit are interactable")
+	_expect(interactables == 7, "Two chests, four landmarks and the north exit are interactable")
 	if not _expect(player != null and chest != null, "Greyhaven contains Aria and a roadside chest"):
 		return
 	await _wait_for_physics()
@@ -304,40 +314,24 @@ func _continue_game(title: Node) -> void:
 	_expect(GameState.world_progress.completed_events.has(BOUNTY_EVENT), "Continue preserves earned legacy bounty history")
 	var balance := FileAccess.get_file_as_string(EXPECTED_GOLD)
 	_expect(balance.is_valid_int() and GameState.party_gold == int(balance), "Continue preserves the exact legacy gold balance")
-	var player := world.get_node_or_null("Gameplay/Player") as CharacterBody2D
-	var recruit := world.get_node_or_null(ELARA) as Area2D
-	if not _expect(player != null and recruit != null, "Elara is available to recruit east of the crossroads sign"):
-		return
-	var sprite := recruit.get_node_or_null("ElaraSprite") as Sprite2D
-	_expect(sprite != null and sprite.texture != null, "Elara has an overworld sprite instead of a marker")
-	player.global_position = recruit.global_position + Vector2(95, 0)
-	await _wait_for_physics()
-	_tap_key(KEY_Z)
-	_expect(not GameState.party.has("Elara"), "Z cannot recruit Elara out of range")
-	player.global_position = recruit.global_position
-	await _wait_for_physics()
-	_expect(_has_no_overhead_text(recruit), "Elara has no floating label even within range")
-	_tap_key(KEY_Z)
-	_expect(GameState.party.count("Elara") == 1 and GameState.companions["Elara"]["recruited"], "Z recruits Elara")
-	await get_tree().process_frame
-	_tap_key(KEY_Z)
-	_expect(world.get_node_or_null(ELARA) == null and GameState.party.count("Elara") == 1, "Recruitment cannot be repeated")
+	_expect(world.get_node_or_null(ELARA) == null, "Elara does not spawn in the Outskirts")
+	_expect(not GameState.party.has("Elara"), "Continuing does not recruit Elara")
 
 func _verify_recruited_save(title: Node) -> void:
 	var continue_button := title.get("continue_button") as Button
-	if not _expect(not continue_button.disabled, "The recruited party has a save"):
+	if not _expect(not continue_button.disabled, "The prologue has a save"):
 		return
 	continue_button.pressed.emit()
 	await get_tree().scene_changed
 	var world := get_tree().current_scene
-	_expect(GameState.party.count("Elara") == 1 and GameState.companions["Elara"]["recruited"], "Continue restores Elara to the party")
+	_expect(GameState.party == ["Aria"], "The prologue continues with Aria alone")
 	_expect(world.get_node_or_null(ELARA) == null, "The recruit marker stays gone after restart")
 	var player := world.get_node_or_null("Gameplay/Player") as CharacterBody2D
 	if not _expect(player != null, "Aria is present to explore the prologue"):
 		return
-	_expect_no_enemies(world, "The recruited prologue remains combat-free")
+	_expect_no_enemies(world, "The prologue remains combat-free")
 	var objective := world.get("objective_label") as Label
-	_expect("survey the ruined chapel" in objective.text, "After recruiting Elara the HUD points to the chapel")
+	_expect("survey the ruined chapel" in objective.text, "The opening objective points to the chapel")
 	var before: int = GameState.party_gold
 	await _verify_waypoint(world, player, NORTH_EXIT, "Survey the ruined chapel")
 	await _verify_crossroads_sign(world, player)
@@ -403,7 +397,7 @@ func _verify_survey_save(title: Node) -> void:
 	_expect(world.scene_file_path == WORLD, "The completed prologue continues in Greyhaven")
 	_expect_no_enemies(world, "The completed prologue still spawns no enemies")
 	_expect(GameState.world_progress.completed_events.count(CHAPEL_EVENT) == 1, "Continue preserves the chapel survey")
-	_expect(GameState.party.count("Elara") == 1, "Continue preserves recruited Elara")
+	_expect(GameState.party == ["Aria"], "Aria travels to Greyhaven alone")
 	var objective := world.get("objective_label") as Label
 	_expect("Follow the north road" in objective.text, "Continue points the player to the open north road")
 	var balance := FileAccess.get_file_as_string(EXPECTED_GOLD)
@@ -425,7 +419,7 @@ func _verify_survey_save(title: Node) -> void:
 	player = approach.get_node("Gameplay/Player") as CharacterBody2D
 	_expect(player.position == Vector2(720, 742), "Map travel drops old Outskirts coordinates")
 	_expect(GameState.world_progress.current_scene == APPROACH, "Travel records the new playable scene")
-	_expect(GameState.party.count("Elara") == 1, "The party crosses the map boundary together")
+	_expect(GameState.party == ["Aria"], "Solo Aria can enter the Approach")
 
 func _verify_approach_save(title: Node) -> void:
 	(title.get("continue_button") as Button).pressed.emit()
@@ -486,7 +480,7 @@ func _retry_scout(title: Node) -> void:
 	_tap_key(KEY_Z)
 	await get_tree().scene_changed
 	var manager := get_tree().current_scene.get_node("BattleManager") as BattleManager
-	_expect(manager.party_units.size() == 2, "Aria and Elara both join the scout fight")
+	_expect(manager.party_units.size() == 1, "Aria faces the scout before recruiting Elara")
 
 	# Force a loss on the live encounter without changing any saved assets.
 	for unit in manager.party_units:
@@ -549,7 +543,7 @@ func _verify_scout_cleared(title: Node) -> void:
 	var gatehouse := get_tree().current_scene
 	_expect(gatehouse.scene_file_path == GATEHOUSE, "Z at the cleared barricade enters Greyhaven Gatehouse")
 	_expect((gatehouse.get_node("Gameplay/Player") as Node2D).position == Vector2(720, 742), "The party arrives on the south side of the gatehouse")
-	_expect(GameState.party.count("Elara") == 1, "Elara crosses into Greyhaven with Aria")
+	_expect(GameState.party == ["Aria"], "Aria enters Greyhaven before meeting Elara")
 
 func _verify_gatehouse(title: Node) -> void:
 	(title.get("continue_button") as Button).pressed.emit()
@@ -559,7 +553,67 @@ func _verify_gatehouse(title: Node) -> void:
 		return
 	var player := gatehouse.get_node("Gameplay/Player") as CharacterBody2D
 	var report := gatehouse.get_node("HUD/Report") as PanelContainer
-	_expect(player.position == Vector2(720, 742), "Continue loads the entrance before the report")
+	_expect(player.position == Vector2(720, 742), "Continue loads the town entrance")
+	_expect("tavern" in (gatehouse.get_node("HUD/Objective") as Label).text, "Greyhaven directs Aria to the tavern")
+	player.position = Vector2(720, 410)
+	await _wait_for_physics()
+	_tap_key(KEY_Z)
+	_expect(report.visible and not GameState.world_progress.completed_events.has(REPORT_EVENT), "Blake sends Aria to find Elara before the briefing")
+	_tap_key(KEY_Z)
+	player.position = Vector2(695, 660)
+	await _wait_for_physics()
+	_tap_key(KEY_Z)
+	await get_tree().scene_changed
+	_expect(get_tree().current_scene.scene_file_path == TAVERN, "The west lantern leads to the tavern")
+
+func _verify_tavern(title: Node) -> void:
+	(title.get("continue_button") as Button).pressed.emit()
+	await get_tree().scene_changed
+	var tavern := get_tree().current_scene
+	if not _expect(tavern.scene_file_path == TAVERN, "Continue restores the tavern"):
+		return
+	var player := tavern.get_node("Gameplay/Player") as CharacterBody2D
+	var recruit := tavern.get_node_or_null(ELARA)
+	if not _expect(recruit != null and _has_no_overhead_text(recruit), "Elara waits by the bar without an overhead prompt"):
+		return
+	_expect(recruit.get_node_or_null("ElaraSprite") != null, "Elara still uses her overworld sprite")
+	var panel := tavern.get_node("HUD/Report") as PanelContainer
+	player.position = Vector2(728, 418)
+	await _wait_for_physics()
+	_tap_key(KEY_Z)
+	_expect(panel.visible and not GameState.party.has("Elara"), "Talking does not automatically recruit Elara")
+	_tap_key(KEY_Z)
+	_expect(not GameState.party.has("Elara"), "Elara turns down an unconvincing offer")
+	_tap_key(KEY_Z)
+	_tap_key(KEY_Z)
+	_tap_key(KEY_DOWN)
+	_tap_key(KEY_Z)
+	_expect(GameState.party.count("Elara") == 1, "Explaining the chapel clue convinces Elara to join")
+
+func _verify_tavern_save(title: Node) -> void:
+	(title.get("continue_button") as Button).pressed.emit()
+	await get_tree().scene_changed
+	var tavern := get_tree().current_scene
+	if not _expect(tavern.scene_file_path == TAVERN, "Continue returns to the tavern after recruiting Elara"):
+		return
+	var player := tavern.get_node("Gameplay/Player") as CharacterBody2D
+	_expect(player.position == Vector2(720, 431), "The tavern saves a safe checkpoint after recruitment")
+	_expect(tavern.get_node_or_null(ELARA) == null and GameState.party.count("Elara") == 1 and GameState.companions["Elara"]["recruited"], "Recruitment persists exactly once")
+	player.position = Vector2(720, 774)
+	await _wait_for_physics()
+	_tap_key(KEY_Z)
+	await get_tree().scene_changed
+	_expect(get_tree().current_scene.scene_file_path == GATEHOUSE, "The tavern door returns to Greyhaven")
+
+func _verify_briefing(title: Node) -> void:
+	(title.get("continue_button") as Button).pressed.emit()
+	await get_tree().scene_changed
+	var gatehouse := get_tree().current_scene
+	if not _expect(gatehouse.scene_file_path == GATEHOUSE, "Continue restores Greyhaven after leaving the bar"):
+		return
+	var player := gatehouse.get_node("Gameplay/Player") as CharacterBody2D
+	var report := gatehouse.get_node("HUD/Report") as PanelContainer
+	_expect(player.position == Vector2(720, 660), "The return checkpoint is next to the tavern")
 	_expect("Captain Blake" in (gatehouse.get_node("HUD/Objective") as Label).text, "The gatehouse gives a clear objective")
 	_expect(_has_no_overhead_text(gatehouse.get_node("Gameplay/WatchDoor")), "The watch door has no floating label")
 	_expect_no_enemies(gatehouse, "The gatehouse is safe")
@@ -696,22 +750,91 @@ func _verify_cave_fight(title: Node) -> void:
 	if not _expect(caves.scene_file_path == CAVES, "Continue loads the cave entrance"):
 		return
 	var player := caves.get_node("Gameplay/Player") as CharacterBody2D
-	var guard := caves.get_node_or_null(CAVE_GUARD)
-	if not _expect(guard != null and _has_no_overhead_text(guard), "The cave guard is available without a floating prompt"):
+	var tutorial := caves.get_node_or_null("DungeonTutorial")
+	if not _expect(tutorial != null, "First dungeon visit shows the tutorial"):
 		return
-	_expect(caves.get_node_or_null("Gameplay/LedgerCache") == null, "The ledger cannot be collected before defeating the guard")
-	player.position = Vector2(720, 522)
+	var warning := tutorial.get_node("Panel/Content/Body") as Label
+	_expect("dangerous" in warning.text and "captured" in warning.text, "The tutorial explains dungeon capture")
+	_tap_key(KEY_Z)
+	await get_tree().process_frame
+	_expect(caves.get_node_or_null("DungeonTutorial") == null and not bool(player.get("world_text_open")), "Dismissal releases movement and stays acknowledged")
+	player.position = Vector2(720, 731)
 	await _wait_for_physics()
-	var before_gold: int = GameState.party_gold
-	var before_xp: int = GameState.party_experience
+	_expect(player.test_move(Transform2D(0.0, Vector2(720, 728)), Vector2(0, -100)), "The entrance gate physically prevents skipping the first pack")
 	_tap_key(KEY_Z)
 	await get_tree().scene_changed
-	var battle := get_tree().current_scene
-	if not _expect(battle.scene_file_path == BATTLE, "Z starts the actual cave guard battle"):
+	var manager := get_tree().current_scene.get_node("BattleManager") as BattleManager
+	_expect(manager.enemy_units.size() == 3, "Three weak lookouts defend the entrance")
+	for unit in manager.party_units:
+		unit.current_hp = 1
+		unit.grab_immunity_turns = 20
+	for i in range(9):
+		if manager.battle_over:
+			break
+		manager.execute_action("defend")
+	await get_tree().scene_changed
+	_expect(get_tree().current_scene.scene_file_path == CELL and GameState.hero_captured, "Losing to the lookouts sends Aria to a real holding cell")
+
+func _verify_cave_cell(title: Node) -> void:
+	seed(1721)
+	(title.get("continue_button") as Button).pressed.emit()
+	await get_tree().scene_changed
+	var cell := get_tree().current_scene
+	if not _expect(cell.scene_file_path == CELL and GameState.hero_captured, "Continue preserves the captured state"):
 		return
-	var manager := battle.get_node("BattleManager") as BattleManager
-	_expect(manager.enemy_units[0].character_data.display_name == "Cave Guard", "The new fight loads its own enemy resource")
-	for i in range(16):
+	await _escape_cell(cell)
+	var caves := get_tree().current_scene
+	if not _expect(caves.scene_file_path == CAVES and not GameState.hero_captured, "Escape clears capture and returns to the cave"):
+		return
+	_expect(caves.get_node_or_null("DungeonTutorial") == null, "The dungeon tutorial does not repeat on escape")
+	var last_strength := 0
+	var positions := [Vector2(720, 731), Vector2(720, 634), Vector2(720, 522)]
+	var counts := [3, 2, 2]
+	var events := ["encounter_goblin_caves_lookouts", "encounter_goblin_caves_patrol", CAVE_CLEARED]
+	var gold: int = GameState.party_gold
+	var xp: int = GameState.party_experience
+	for index in range(3):
+		var player := caves.get_node("Gameplay/Player") as CharacterBody2D
+		player.position = positions[index]
+		await _wait_for_physics()
+		_tap_key(KEY_Z)
+		await get_tree().scene_changed
+		var battle := get_tree().current_scene
+		if not _expect(battle.scene_file_path == BATTLE, "The next goblin group starts real combat"):
+			return
+		var manager := battle.get_node("BattleManager") as BattleManager
+		_expect(manager.enemy_units.size() == counts[index], "The goblin group has the expected defenders")
+		var strength := 0
+		for enemy in manager.enemy_units:
+			strength = maxi(strength, enemy.character_data.max_hp)
+		_expect(strength > last_strength, "Individual goblins get tougher deeper in the cave")
+		last_strength = strength
+		_fight_normally(manager)
+		if not _expect(manager.battle_over, "The party can beat the goblins with normal actions"):
+			return
+		await get_tree().scene_changed
+		caves = get_tree().current_scene
+		if not _expect(caves.scene_file_path == CAVES and events[index] in GameState.world_progress.completed_events, "Victory permanently opens the next cave section"):
+			return
+	_expect(GameState.party_gold > gold and GameState.party_experience > xp, "Cave battles grant gold and experience")
+
+func _escape_cell(cell: Node) -> void:
+	var player := cell.get_node("Gameplay/Player") as CharacterBody2D
+	player.position = Vector2(720, 774)
+	await _wait_for_physics()
+	_tap_key(KEY_Z)
+	_expect(get_tree().current_scene == cell, "The cell door is locked until the latch is opened")
+	player.position = Vector2(720, 420)
+	await _wait_for_physics()
+	_tap_key(KEY_Z)
+	_expect("Latch released" in (cell.get_node("HUD/Objective") as Label).text, "Z opens the loose latch")
+	player.position = Vector2(720, 774)
+	await _wait_for_physics()
+	_tap_key(KEY_Z)
+	await get_tree().scene_changed
+
+func _fight_normally(manager: BattleManager) -> void:
+	for i in range(45):
 		if manager.battle_over:
 			break
 		var unit := manager.current_unit
@@ -719,15 +842,10 @@ func _verify_cave_fight(title: Node) -> void:
 			break
 		if unit.is_restrained:
 			manager.execute_action("struggle")
+		elif unit.current_hp < 30 and InventoryManager.has_item(POTION):
+			manager.execute_action("item", unit, null, POTION)
 		else:
-			manager.execute_action("attack", manager.enemy_units[0])
-	if not _expect(manager.battle_over, "Normal party actions finish the cave guard fight"):
-		return
-	await get_tree().scene_changed
-	caves = get_tree().current_scene
-	_expect(caves.scene_file_path == CAVES, "The battle returns the party to the dungeon")
-	_expect(GameState.world_progress.completed_events.count(CAVE_CLEARED) == 1, "Winning clears the cave guard")
-	_expect(GameState.party_gold == before_gold + 55 and GameState.party_experience == before_xp + 120, "The guard pays its own one-time rewards")
+			manager.execute_action("attack", manager.get_valid_targets(unit)[0])
 
 func _verify_cave_return(title: Node) -> void:
 	(title.get("continue_button") as Button).pressed.emit()
@@ -928,45 +1046,29 @@ func _verify_captain(title: Node) -> void:
 	if not _expect(manager.battle_over, "The fight can resolve in defeat"):
 		return
 	await get_tree().scene_changed
-	crypt = get_tree().current_scene
-	if not _expect(crypt.scene_file_path == CRYPT and crypt.get_node_or_null(CAPTAIN) != null, "Defeat returns to the chamber and leaves the fight retryable"):
+	var cell := get_tree().current_scene
+	if not _expect(cell.scene_file_path == CELL and GameState.hero_captured, "Defeat to the Captain captures Aria"):
 		return
-	_expect(GameState.corruption_level == corruption and GameState.party_gold == gold, "Defeat neither changes corruption nor pays rewards")
-	_expect(GameState.world_progress.completed_events.count(CRYPT_OPEN) == 1, "Defeat leaves the wards and seal open")
-	seed(1717)
+	_expect(GameState.corruption_level == corruption, "Dungeon capture does not trigger a separate defeat event")
+	await _escape_cell(cell)
+	crypt = get_tree().current_scene
+	if not _expect(crypt.scene_file_path == CRYPT and crypt.get_node_or_null(CAPTAIN) != null, "Escaping restores the unlocked chamber and retry"):
+		return
 	await _wait_for_physics()
 	_tap_key(KEY_Z)
 	await get_tree().scene_changed
 	battle = get_tree().current_scene
 	manager = battle.get_node("BattleManager") as BattleManager
-	var ui := battle.get_node("BattleUI") as BattleUI
 	var enemy := manager.enemy_units[0]
-	_expect(enemy.character_data.display_name == "Crimson Captain", "The actual captain resource is loaded")
-	var saw_warning := false
-	var defended := false
-	for i in range(26):
-		if manager.battle_over:
-			break
-		var unit := manager.current_unit
-		if unit == null or not unit.is_player:
-			break
-		if enemy.charged_skill != null:
-			saw_warning = "CHARGING" in ui.status_label.text
-			if unit.is_restrained:
-				manager.execute_action("struggle")
-			elif enemy.marked_target == unit:
-				defended = manager.execute_action("defend")
-			elif enemy.marked_target.is_restrained:
-				manager.execute_action("rescue", enemy.marked_target)
-			else:
-				manager.execute_action("defend")
-		elif unit.is_restrained:
-			manager.execute_action("struggle")
-		elif unit.current_hp < 25 and InventoryManager.has_item(POTION):
-			manager.execute_action("item", unit, null, POTION)
-		else:
-			manager.execute_action("attack", enemy)
-	_expect(saw_warning and defended and enemy.current_mp == 0, "The warning sticks through player turns and the marked hero can Defend before impact")
+	var ui := battle.get_node("BattleUI") as BattleUI
+	_expect(enemy.character_data.display_name == "Aldric Vane, the Crimson Captain", "The Captain has his own name")
+	var warned := [false]
+	manager.combat_message.connect(func(line: String) -> void:
+		if "readies" in line or "should Defend" in line:
+			warned[0] = true
+	)
+	_fight_normally(manager)
+	_expect(enemy.phase_skill_used and enemy.current_mp == 0 and not warned[0] and not "CHARGING" in ui.status_label.text, "The Captain uses Arcane Strike without a warning")
 	if not _expect(manager.battle_over, "Normal party actions resolve the boss fight"):
 		return
 	await get_tree().scene_changed

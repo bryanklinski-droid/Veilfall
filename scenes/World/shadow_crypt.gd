@@ -5,6 +5,7 @@ const CAPTAIN_CLEARED := "encounter_" + CAPTAIN
 const ORDERS := "shadow_crypt_orders_read"
 const ORDERS_CHECKPOINT := Vector2(720, 357)
 const ENCOUNTER := preload("res://scenes/World/battle_encounter.gd")
+const TUTORIAL := preload("res://scenes/World/dungeon_tutorial.gd")
 const WAYPOINT := preload("res://scenes/World/greyhaven_waypoint.gd")
 const FOREST := "res://scenes/World/DarkForestTrail.tscn"
 const WEST := "shadow_crypt_west_ward"
@@ -38,6 +39,7 @@ func _ready() -> void:
 	if OPEN not in GameState.world_progress.completed_events:
 		_add_point("NorthSeal", OPEN, Vector2(720, 422))
 	_add_point("BackToForest", "return", Vector2(720, 867))
+	TUTORIAL.show_if_unseen(self, $Gameplay/Player)
 	_refresh()
 
 func _add_point(node_name: String, key: String, at: Vector2) -> void:
@@ -85,17 +87,17 @@ func _refresh() -> void:
 	elif CAPTAIN_CLEARED in events:
 		if not $Gameplay.has_node("CaptainOrders"):
 			_add_point("CaptainOrders", ORDERS, Vector2(720, 305))
-		objective.text = "Captain defeated. Press Z at the banner to read his orders."
+		objective.text = "Vane defeated. Press Z at the banner to read his orders."
 	elif OPEN in events:
 		if not $Gameplay.has_node("Encounter_" + CAPTAIN):
 			var captain := ENCOUNTER.new()
 			captain.name = "Encounter_" + CAPTAIN
 			captain.encounter_id = CAPTAIN
 			captain.enemy_path = "res://data/characters/crypt_captain.tres"
-			captain.standard_recovery = true
+			captain.capture_on_defeat = true
 			captain.position = Vector2(772, 328)
 			$Gameplay.add_child(captain)
-		objective.text = "Seal lifted. Press Z near the Crimson Captain to challenge him."
+		objective.text = "Seal lifted. Press Z to challenge Aldric Vane, the Crimson Captain."
 	elif WEST in events and EAST in events:
 		objective.text = "Both wards are quiet. Press Z at the north seal."
 	elif WEST in events:

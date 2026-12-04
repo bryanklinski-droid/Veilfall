@@ -132,7 +132,7 @@ func _enemy_act() -> void:
 	var target: CombatUnit = targets.pick_random()
 	if current_unit.character_data is BossData:
 		var boss := current_unit.character_data as BossData
-		if _act_on_boss_charge(current_unit, boss, target):
+		if _try_boss_phase_skill(current_unit, boss, target):
 			if not battle_over:
 				_advance_turn()
 			return
@@ -160,26 +160,17 @@ func _enemy_act() -> void:
 	if not battle_over:
 		_advance_turn()
 
-func _act_on_boss_charge(unit: CombatUnit, boss: BossData, target: CombatUnit) -> bool:
-	if unit.charged_skill != null:
-		var skill := unit.charged_skill
-		var marked := unit.marked_target
-		unit.charged_skill = null
-		unit.marked_target = null
-		if marked == null or marked.is_defeated():
-			marked = target
-		if perform_skill(unit, skill, marked):
-			unit_acted.emit(unit, "skill")
-			return true
-	if boss.telegraphed_skill != null and not unit.phase_skill_used and unit.current_mp >= boss.telegraphed_skill.mp_cost:
-		if unit.current_hp * 100 <= boss.max_hp * boss.telegraph_below_percent:
-			unit.phase_skill_used = true
-			unit.charged_skill = boss.telegraphed_skill
-			unit.marked_target = target
-			_announce("%s readies %s. %s should Defend." % [boss.display_name, unit.charged_skill.skill_name, target.character_data.display_name])
-			unit_acted.emit(unit, "charge")
-			return true
-	return false
+func _try_boss_phase_skill(unit: CombatUnit, boss: BossData, target: CombatUnit) -> bool:
+	var skill := boss.one_time_phase_skill
+	if skill == null or unit.phase_skill_used:
+		return false
+	if unit.current_hp * 100 > boss.max_hp * boss.phase_skill_below_percent:
+		return false
+	if not perform_skill(unit, skill, target):
+		return false
+	unit.phase_skill_used = true
+	unit_acted.emit(unit, "skill")
+	return true
 
 func _is_valid_enemy_target(target: CombatUnit) -> bool:
 	return target != null and enemy_units.has(target) and not target.is_defeated()

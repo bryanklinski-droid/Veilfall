@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://scenes/World/goblin_caves.gd" id="1_approach"]
 [ext_resource type="PackedScene" path="res://scenes/World/player.tscn" id="2_player"]
@@ -6,11 +6,16 @@
 [ext_resource type="Texture2D" path="res://assets/art/world/greyhaven_stone.svg" id="4_wall"]
 [ext_resource type="Shader" path="res://shaders/road_grit.gdshader" id="5_grit"]
 [ext_resource type="Texture2D" path="res://assets/art/world/greyhaven_corrupt_growth.svg" id="6_growth"]
+[ext_resource type="Texture2D" path="res://assets/art/world/greyhaven_mossy_wall.svg" id="7_gate"]
+
 [sub_resource type="ShaderMaterial" id="road"]
 shader = ExtResource("5_grit")
 
 [sub_resource type="RectangleShape2D" id="gate"]
 size = Vector2(222, 30)
+
+[sub_resource type="RectangleShape2D" id="checkpoint_gate"]
+size = Vector2(230, 24)
 
 [node name="GoblinCaves" type="Node2D"]
 script = ExtResource("1_approach")
@@ -38,6 +43,21 @@ texture = ExtResource("3_lantern")
 position = Vector2(813, 649)
 scale = Vector2(0.46, 0.46)
 
+[node name="LookoutGateArt" type="Sprite2D" parent="."]
+texture = ExtResource("7_gate")
+position = Vector2(720, 645)
+scale = Vector2(0.74, 0.50)
+
+[node name="PatrolGateArt" type="Sprite2D" parent="."]
+texture = ExtResource("7_gate")
+position = Vector2(720, 542)
+scale = Vector2(0.74, 0.50)
+
+[node name="GuardGateArt" type="Sprite2D" parent="."]
+texture = ExtResource("7_gate")
+position = Vector2(720, 431)
+scale = Vector2(0.74, 0.50)
+
 [node name="Bounds" type="StaticBody2D" parent="."]
 
 [node name="North" type="CollisionShape2D" parent="Bounds"]
@@ -53,6 +73,18 @@ polygon = PackedVector2Array(821,320,872,320,872,916,815,885,802,548)
 [node name="South" type="CollisionShape2D" parent="Bounds"]
 position = Vector2(720, 885)
 shape = SubResource("gate")
+
+[node name="LookoutGate" type="CollisionShape2D" parent="Bounds"]
+position = Vector2(720, 648)
+shape = SubResource("checkpoint_gate")
+
+[node name="PatrolGate" type="CollisionShape2D" parent="Bounds"]
+position = Vector2(720, 545)
+shape = SubResource("checkpoint_gate")
+
+[node name="GuardGate" type="CollisionShape2D" parent="Bounds"]
+position = Vector2(720, 434)
+shape = SubResource("checkpoint_gate")
 
 [node name="Gameplay" type="Node2D" parent="."]
 

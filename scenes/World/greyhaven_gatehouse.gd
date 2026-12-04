@@ -1,5 +1,7 @@
 extends Node2D
 
+const TAVERN := "res://scenes/World/GreyhavenTavern.tscn"
+const TAVERN_ARRIVAL := Vector2(720, 660)
 const CAVES_CLEARED := "encounter_goblin_caves_guard"
 const LEDGER := "goblin_caves_ledger_recovered"
 const CHAPTER_COMPLETE := "greyhaven_chapter_one_complete"
@@ -24,13 +26,14 @@ func _ready() -> void:
 	if "GreyhavenGatehouse" not in GameState.world_progress.visited_areas:
 		GameState.world_progress.visited_areas.append("GreyhavenGatehouse")
 	var saved: Variant = GameState.world_progress.get("return_position", [])
-	for point in [SAFE_CHECKPOINT, FOREST_ARRIVAL]:
+	for point in [SAFE_CHECKPOINT, FOREST_ARRIVAL, TAVERN_ARRIVAL]:
 		if saved == [point.x, point.y]:
 			player.position = point
 			break
 	_add_waypoint("WatchDoor", "report", Vector2(720, 367))
 	_add_waypoint("SouthRoad", "return", Vector2(720, 814))
 	_add_waypoint("EastTrail", "forest", Vector2(799, 575))
+	_add_waypoint("TavernDoor", "tavern", Vector2(648, 660))
 	_update_objective()
 
 func _add_waypoint(node_name: String, id: String, at: Vector2) -> void:
@@ -42,8 +45,14 @@ func _add_waypoint(node_name: String, id: String, at: Vector2) -> void:
 	$Gameplay.add_child(point)
 
 func _on_inspected(id: String) -> void:
-	if id == "report":
-		_open_report()
+	if id == "tavern":
+		if get_tree().change_scene_to_file(TAVERN) == OK:
+			GameState.world_progress.erase("return_position")
+	elif id == "report":
+		if not GameState.party.has("Elara"):
+			_open_note(BLAKE.display_name, "You made it through the north road alone? Find Elara at the tavern. She knows these roads better than my watch.")
+		else:
+			_open_report()
 	elif id == "forest":
 		if REPORTED not in GameState.world_progress.completed_events:
 			_open_note("Watch notice", "Check in with Captain Blake at the watch door before taking the east trail.")
@@ -93,7 +102,9 @@ func _input(event: InputEvent) -> void:
 		player.set_world_text_open(false)
 
 func _update_objective() -> void:
-	if CHAPTER_COMPLETE in GameState.world_progress.completed_events:
+	if not GameState.party.has("Elara"):
+		objective.text = "Find Elara at the tavern. Press Z at the west lantern."
+	elif CHAPTER_COMPLETE in GameState.world_progress.completed_events:
 		objective.text = "Chapter 1 complete. Next lead: Shadow Crypt."
 	elif LEDGER in GameState.world_progress.completed_events:
 		objective.text = "Bring the cave ledger to Captain Blake."
