@@ -964,6 +964,7 @@ func _resume_capture_result(title: Node) -> void:
 	var player := cave.get_node("Gameplay/Player") as CharacterBody2D
 	_expect(float(capture.get("escape_remaining", 0.0)) > 19.9 and "20s" in (cave.get_node("HUD/Rescue") as Label).text, "The resumed escape starts with the full 20 seconds")
 	_expect(player.position == Vector2(943, 261) and player.world_text_open and int(capture.get("rope_cuts", 0)) == 0, "Aria starts at the holding-room checkpoint with all three knots")
+	_expect("Z  Loosen ropes" in (cave.get_node("HUD/Controls") as Label).text and "0 / 3" in (cave.get_node("HUD/Objective") as Label).text, "The capture HUD shows the correct key and knot count")
 	_tap_key(KEY_Z)
 	_expect(int(capture.get("rope_cuts", 0)) == 1 and player.world_text_open, "The first Z after loading loosens only one knot")
 
@@ -982,10 +983,14 @@ func _verify_cave_cell(title: Node) -> void:
 	_expect(captivity.rope_cuts == 1 and prisoner.world_text_open, "One Z loosens one knot but does not free Aria")
 	captivity.escape_remaining = 0.01
 	await get_tree().create_timer(0.10).timeout
-	_expect(captivity.rope_cuts == 0 and prisoner.world_text_open and "caught you" in (room.get_node("HUD/Rescue") as Label).text, "When goblins return, the escape attempt resets")
+	var objective := room.get_node("HUD/Objective") as Label
+	var countdown := room.get_node("HUD/Rescue") as Label
+	_expect(captivity.rope_cuts == 0 and prisoner.world_text_open and "caught you" in objective.text, "When goblins return, the escape attempt resets")
+	_expect("0 / 3" in objective.text and countdown.text == "Goblins return in 20s", "The reset HUD keeps the knot count and fresh timer separate")
 	for _attempt in range(3):
 		_tap_key(KEY_Z)
 	_expect(not prisoner.world_text_open and captivity.rope_cuts == 3, "Three Z presses free Aria to move")
+	_expect("right to the floor hatch" in objective.text and "Press Z" in objective.text, "The freed HUD names the hatch, its direction, and the interact key")
 	_expect(not prisoner.test_move(Transform2D(0.0, Vector2(943, 261)), Vector2(103, 0)), "The path to the east hatch is physically clear")
 	prisoner.position = Vector2(1040, 261)
 	await _wait_for_physics()

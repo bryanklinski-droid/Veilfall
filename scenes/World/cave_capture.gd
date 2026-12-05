@@ -12,7 +12,10 @@ var _capture: Dictionary
 var _ropes: Line2D
 var _saved_after := 0.0
 var _displayed_seconds := -1
-var _notice := ""
+var _retry_notice := false
+var _controls: Label
+var _objective: Label
+var _countdown: Label
 var _leaving := false
 
 func begin(cave: Node, capture: Dictionary) -> void:
@@ -35,8 +38,17 @@ func begin(cave: Node, capture: Dictionary) -> void:
 	point.inspected.connect(_escape)
 	_cave.get_node("Gameplay").add_child(point)
 	_cave.get_node("HoldingRoom/HatchArt").show()
-	_cave.get_node("HUD/Backdrop").offset_bottom = 242
-	_cave.get_node("HUD/Rescue").visible = true
+	# Reuse the cave HUD, keeping directions and the deadline on distinct lines.
+	var hud := _cave.get_node("HUD")
+	hud.get_node("Backdrop").offset_bottom = 223
+	_controls = hud.get_node("Controls")
+	_controls.add_theme_font_size_override("font_size", 16)
+	_objective = hud.get_node("Objective")
+	_objective.add_theme_font_size_override("font_size", 18)
+	_countdown = hud.get_node("Rescue")
+	_countdown.offset_top = 174
+	_countdown.add_theme_font_size_override("font_size", 22)
+	_countdown.show()
 	_refresh()
 
 func _process(delta: float) -> void:
@@ -60,7 +72,7 @@ func _input(event: InputEvent) -> void:
 	if event.physical_keycode == KEY_Z and int(_capture.get("rope_cuts", 0)) < CUTS_REQUIRED:
 		get_viewport().set_input_as_handled()
 		_capture["rope_cuts"] = int(_capture.get("rope_cuts", 0)) + 1
-		_notice = ""
+		_retry_notice = false
 		if int(_capture["rope_cuts"]) == CUTS_REQUIRED:
 			_player.set_world_text_open(false)
 		SaveManager.save_game()
@@ -70,17 +82,22 @@ func _refresh() -> void:
 	var knots := int(_capture.get("rope_cuts", 0))
 	_ropes.visible = knots < CUTS_REQUIRED
 	_displayed_seconds = ceili(float(_capture["escape_remaining"]))
-	var action := "Press Z to loosen the ropes (%d/3)." % knots
-	if knots >= CUTS_REQUIRED:
-		action = "You're free. Move east and press Z at the way out."
-	_cave.get_node("HUD/Controls").text = "ARROWS Move     Z Interact"
-	_cave.get_node("HUD/Objective").text = action
-	_cave.get_node("HUD/Rescue").text = "%sGoblins return in %ds." % [_notice, _displayed_seconds]
+	if knots < CUTS_REQUIRED:
+		_controls.text = "Z  Loosen ropes"
+		_objective.text = "Knots loosened: %d / %d" % [knots, CUTS_REQUIRED]
+		if _retry_notice:
+			_objective.text = "The goblins caught you. Try again.\n" + _objective.text
+	else:
+		_controls.text = "ARROWS  Move"
+		_objective.text = "Go right to the floor hatch.\nPress Z beside it to escape."
+	_countdown.text = "Goblins return in %ds" % _displayed_seconds
+	var countdown_color := Color(1.0, 0.68, 0.57) if _displayed_seconds <= 5 else Color(1.0, 0.85, 0.62)
+	_countdown.add_theme_color_override("font_color", countdown_color)
 
 func _restart() -> void:
 	_capture["escape_remaining"] = ESCAPE_SECONDS
 	_capture["rope_cuts"] = 0
-	_notice = "The guards caught you. Try again. "
+	_retry_notice = true
 	_player.position = START
 	_player.set_world_text_open(true)
 	_saved_after = 0.0
