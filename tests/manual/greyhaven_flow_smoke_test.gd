@@ -993,11 +993,23 @@ func _verify_cave_return(title: Node) -> void:
 	if not _expect(chest != null and _has_no_overhead_text(chest), "The three elites guard a real loot chest with no floating prompt"):
 		return
 	var before := InventoryManager.get_item_count("large_potion")
+	var rescue := caves.get_node("HUD/Rescue") as Label
+	var rescue_before := rescue.text
+	var objective := caves.get_node("HUD/Objective") as Label
 	player.position = Vector2(649, 389)
 	await _wait_for_physics()
 	_tap_key(KEY_Z)
+	var notice := caves.get_node_or_null("HUD/VaultLootNotice") as PanelContainer
+	_expect(notice != null and notice.visible and (notice.get_node("Message") as Label).text == "Found: Large Potion x2", "The vault names the item and quantity in a separate notice")
+	_expect(objective.text == "Search the violet stone for evidence (Z)." and rescue.visible and rescue.text == rescue_before, "Opening the chest preserves clean ledger and rescue directions")
+	if notice != null:
+		var notice_timer := notice.get_node("Timeout") as Timer
+		_expect(not notice_timer.is_stopped(), "The vault notice clears without blocking movement")
+		notice_timer.stop()
+		notice_timer.timeout.emit()
 	_tap_key(KEY_Z)
 	_expect(InventoryManager.get_item_count("large_potion") == before + 2, "Taking the vault loot grants two Large Potions only once")
+	_expect(notice == null or not notice.visible, "Rechecking the looted vault chest does not repeat the notice")
 	player.position = Vector2(765, 390)
 	await _wait_for_physics()
 	_tap_key(KEY_Z)
@@ -1015,6 +1027,7 @@ func _verify_ledger_save(title: Node) -> void:
 	_expect(player.position == Vector2(720, 387), "The ledger records its own safe checkpoint")
 	_expect(GameState.world_progress.completed_events.count(LEDGER) == 1, "Continue keeps the cave evidence")
 	_expect(GameState.is_chest_open(CAVE_LOOT) and InventoryManager.get_item_count("large_potion") == 2, "Continue persists vault loot and an opened chest")
+	_expect(not (caves.get_node("HUD/VaultLootNotice") as Control).visible, "Continue does not replay the vault loot notice")
 	_expect(not CHAPTER_COMPLETE in GameState.world_progress.completed_events, "Collecting the evidence alone does not finish the chapter")
 	player.position = Vector2(720, 1145)
 	await _wait_for_physics()

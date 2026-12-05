@@ -166,7 +166,7 @@ func _add_vault() -> void:
 	chest.chest_id = VAULT_LOOT
 	chest.item_id = "large_potion"
 	chest.amount = 2
-	chest.looted.connect(_show_loot)
+	chest.looted.connect(_show_loot.bind(chest))
 	$Gameplay.add_child(chest)
 	_update_ledger_objective()
 
@@ -198,9 +198,14 @@ func _open_holding_room() -> void:
 	$HoldingRoom/Bars.hide()
 	$HoldingRoom/LatchArt.hide()
 
-func _show_loot() -> void:
+func _show_loot(chest: Area2D) -> void:
 	_update_ledger_objective()
-	$HUD/Objective.text = "Found 2 Large Potions. " + $HUD/Objective.text
+	var item_id := str(chest.get("item_id"))
+	var item := load("res://data/items/%s.tres" % item_id) as ItemData
+	var reward_name := item.item_name if item != null and not item.item_name.is_empty() else item_id.capitalize()
+	$HUD/VaultLootNotice/Message.text = "Found: %s x%d" % [reward_name, int(chest.get("amount"))]
+	$HUD/VaultLootNotice.show()
+	$HUD/VaultLootNotice/Timeout.start()
 
 func _inspect_cache(_key: String) -> void:
 	if CLEARED not in GameState.world_progress.completed_events or LEDGER in GameState.world_progress.completed_events:
