@@ -84,7 +84,7 @@ func _on_battle_ended(victory: bool, rewards: Dictionary) -> void:
 		battle_ui.show_result("CAPTURED. The goblins take you to the holding room." if origin == GOBLIN_CAVE else "CAPTURED. The dungeon guards take you to a holding cell.")
 	else:
 		battle_ui.show_result("DEFEAT.  The party regroups.")
-	await get_tree().create_timer(1.8).timeout
+	await battle_ui.result_confirmed
 	get_tree().change_scene_to_file(destination)
 
 func _victory_summary(rewards: Dictionary) -> String:
@@ -108,7 +108,7 @@ func _victory_summary(rewards: Dictionary) -> String:
 		drops.append("%s x%d" % [name, amount])
 	if not drops.is_empty():
 		result += "\nLoot: " + ", ".join(drops)
-	return result + "\nReturning to the last area..."
+	return result
 
 func _settle_battle(victory: bool, rewards: Dictionary, encounter_id: String, origin: String, destination: String, captured: bool) -> void:
 	if victory:

@@ -71,6 +71,10 @@ func _ready() -> void:
 
 	# Keep the runner alive while the game replaces its current scene.
 	reparent(tree.root)
+	# Most phases check the destination, not the result UI. Clear their
+	# results with the same input a player uses once synchronous assertions run.
+	if mode[0] != "reward_settlement":
+		tree.scene_changed.connect(_connect_result_for_flow)
 	tree.create_timer(100.0 if mode[0] == "cave_cell" else (26.0 if mode[0] == "no_grind_route" else 18.0)).timeout.connect(func() -> void:
 		push_error("Greyhaven flow timed out waiting for a scene.")
 		tree.quit(1)
@@ -181,6 +185,19 @@ func _ready() -> void:
 		await _verify_bond_reload(title)
 	print("Greyhaven flow (%s): %d failures" % [mode[0], failures])
 	tree.quit(0 if failures == 0 else 1)
+
+func _connect_result_for_flow() -> void:
+	var battle := get_tree().current_scene
+	if battle.scene_file_path != BATTLE:
+		return
+	var manager := battle.get_node("BattleManager") as BattleManager
+	manager.battle_ended.connect(func(_victory: bool, _rewards: Dictionary) -> void:
+		_continue_battle_for_flow.call_deferred(battle)
+	, CONNECT_ONE_SHOT)
+
+func _continue_battle_for_flow(battle: Node) -> void:
+	if get_tree().current_scene == battle and _battle_focus_text() == "Continue (Z)":
+		_tap_key(KEY_Z)
 
 func _play(title: Node) -> void:
 	var continue_button := title.get("continue_button") as Button
@@ -1608,8 +1625,15 @@ func _verify_reward_settlement() -> void:
 	_expect("+8 XP" in ui.message_label.text and "+4 gold" in ui.message_label.text and "Loot: Small Potion x1" in ui.message_label.text, "Victory shows named loot and its count next to the earned XP and gold")
 	_expect(InventoryManager.get_item_count(POTION) == 1, "Victory lists the same one potion that entered the inventory")
 	_expect_paid_reward()
+	var battle := get_tree().current_scene
+	await get_tree().create_timer(2.1).timeout
+	if not _expect(get_tree().current_scene == battle, "The outcome stays open past the old automatic return"):
+		return
+	_tap_key(KEY_X)
+	_expect(get_tree().current_scene == battle and _battle_focus_text() == "Continue (Z)", "Only Continue closes the result; X does not skip it")
+	_tap_key(KEY_Z)
 	await get_tree().scene_changed
-	_expect(get_tree().current_scene.scene_file_path == CAVES, "A settled victory returns to the cave")
+	_expect(get_tree().current_scene.scene_file_path == CAVES, "A fresh Z press continues to the settled checkpoint")
 
 func _verify_reward_continue(title: Node) -> void:
 	TimeManager.pause_time()

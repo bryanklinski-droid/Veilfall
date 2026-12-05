@@ -2,6 +2,7 @@ class_name BattleUI
 extends CanvasLayer
 
 signal action_selected(action: String, target: CombatUnit)
+signal result_confirmed
 
 const RECENT_LIMIT := 3
 const COMPACT_HEIGHT := 600.0
@@ -407,11 +408,19 @@ func _refresh_combat_history() -> void:
 		row.max_lines_visible = 2 if index == 0 or not compact else 1
 
 func show_result(message: String) -> void:
-	waiting_for_input = false
 	keyboard_hint.hide()
 	_clear_choices()
 	show_message(message)
 	update_battle_display()
+	waiting_for_input = true
+	_add_choice("Continue (Z)", _confirm_result)
+
+func _confirm_result() -> void:
+	if not waiting_for_input:
+		return
+	waiting_for_input = false
+	_clear_choices()
+	result_confirmed.emit()
 
 func _on_turn_changed(unit: CombatUnit) -> void:
 	update_battle_display()
