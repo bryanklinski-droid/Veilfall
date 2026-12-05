@@ -61,7 +61,7 @@ func _ready() -> void:
 		tree.quit(1)
 		return
 	var mode := OS.get_cmdline_user_args()
-	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "gatehouse", "tavern", "after_tavern", "briefing", "reported", "forest", "trace", "forest_return", "cave_trail", "cave_fight", "cave_cell", "cave_return", "ledger", "greyhaven_return", "chapter_complete", "crypt_trail", "crypt_west", "crypt_east", "crypt_open", "captain", "captain_orders", "crypt_return", "approach_return", "back", "bond_reload", "cave_legacy", "cave_respawn", "cave_rescue", "cave_rescue_reload", "cave_legacy_capture", "save_interrupted", "save_primary_continue", "save_backup_continue", "save_unreadable", "reward_settlement", "reward_continue", "reward_retry", "potion_quit", "potion_retry", "potion_continue", "no_grind_route", "battle_keys"]:
+	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "gatehouse", "tavern", "after_tavern", "briefing", "reported", "forest", "trace", "forest_return", "cave_trail", "cave_fight", "cave_cell", "cave_return", "ledger", "greyhaven_return", "chapter_complete", "crypt_trail", "crypt_west", "crypt_east", "crypt_open", "captain", "captain_orders", "crypt_return", "approach_return", "back", "bond_reload", "cave_legacy", "cave_respawn", "cave_rescue", "cave_rescue_reload", "cave_legacy_capture", "save_interrupted", "save_primary_continue", "save_backup_continue", "save_unreadable", "reward_settlement", "reward_continue", "reward_retry", "potion_quit", "potion_retry", "potion_continue", "no_grind_route", "battle_keys", "capture_result_quit", "capture_result_resume"]:
 		tree.quit(1)
 		return
 	if mode[0] == "play" and SaveManager.has_save_file():
@@ -73,7 +73,7 @@ func _ready() -> void:
 	reparent(tree.root)
 	# Most phases check the destination, not the result UI. Clear their
 	# results with the same input a player uses once synchronous assertions run.
-	if mode[0] != "reward_settlement":
+	if mode[0] not in ["reward_settlement", "capture_result_quit"]:
 		tree.scene_changed.connect(_connect_result_for_flow)
 	tree.create_timer(100.0 if mode[0] == "cave_cell" else (26.0 if mode[0] == "no_grind_route" else 18.0)).timeout.connect(func() -> void:
 		push_error("Greyhaven flow timed out waiting for a scene.")
@@ -181,6 +181,10 @@ func _ready() -> void:
 		await _verify_no_grind_route()
 	elif mode[0] == "battle_keys":
 		await _verify_battle_keyboard()
+	elif mode[0] == "capture_result_quit":
+		await _quit_on_capture_result()
+	elif mode[0] == "capture_result_resume":
+		await _resume_capture_result(title)
 	else:
 		await _verify_bond_reload(title)
 	print("Greyhaven flow (%s): %d failures" % [mode[0], failures])
@@ -918,6 +922,47 @@ func _verify_cave_fight(title: Node) -> void:
 		manager.execute_action("defend")
 	await get_tree().scene_changed
 	_expect(get_tree().current_scene.scene_file_path == CAVES and GameState.hero_captured and get_tree().current_scene.has_node("CaveEscape"), "A Goblin Cave loss moves Aria to the captives’ room, not a separate prison")
+
+# The two result phases run in different processes with the same disposable profile.
+func _quit_on_capture_result() -> void:
+	TimeManager.pause_time()
+	_expect(SaveManager.delete_save(), "The capture result check uses a clean profile")
+	GameState.reset_new_game()
+	InventoryManager.items.clear()
+	GameState.world_progress.completed_events.append("dungeon_tutorial_seen")
+	get_tree().change_scene_to_file(CAVES)
+	await get_tree().scene_changed
+	var manager := await _enter_cave_patrol("goblin_caves_lookout_02")
+	if manager == null:
+		return
+	var battle := get_tree().current_scene
+	for unit in manager.party_units:
+		unit.current_hp = 1
+		unit.grab_immunity_turns = 10
+	manager.execute_action("defend")
+	if not _expect(manager.battle_over and GameState.hero_captured, "An actual cave defeat settles capture before Continue"):
+		return
+	var ui := battle.get_node("BattleUI") as BattleUI
+	_expect("CAPTURED" in ui.message_label.text and _battle_focus_text() == "Continue (Z)", "The capture result is waiting for the player")
+	var settled := FileAccess.get_file_as_string(SaveManager.SAVE_PATH)
+	await get_tree().create_timer(2.1).timeout
+	_expect(get_tree().current_scene == battle and not GameState.world_progress.dungeon_capture.has("escape_remaining"), "Reading the capture result does not start the escape countdown")
+	# Simulate the normal close notification without skipping the test output.
+	SaveManager.notification(NOTIFICATION_WM_CLOSE_REQUEST)
+	_expect(FileAccess.get_file_as_string(SaveManager.SAVE_PATH) == settled, "Closing on the capture result preserves the settled checkpoint")
+
+func _resume_capture_result(title: Node) -> void:
+	_tap_key(KEY_Z)
+	await get_tree().scene_changed
+	var cave := get_tree().current_scene
+	if not _expect(cave.scene_file_path == CAVES and cave.has_node("CaveEscape") and GameState.hero_captured, "Continue after closing on the result opens the cave holding room"):
+		return
+	var capture: Dictionary = GameState.world_progress.dungeon_capture
+	var player := cave.get_node("Gameplay/Player") as CharacterBody2D
+	_expect(float(capture.get("escape_remaining", 0.0)) > 19.9 and "20s" in (cave.get_node("HUD/Rescue") as Label).text, "The resumed escape starts with the full 20 seconds")
+	_expect(player.position == Vector2(943, 261) and player.world_text_open and int(capture.get("rope_cuts", 0)) == 0, "Aria starts at the holding-room checkpoint with all three knots")
+	_tap_key(KEY_Z)
+	_expect(int(capture.get("rope_cuts", 0)) == 1 and player.world_text_open, "The first Z after loading loosens only one knot")
 
 func _verify_cave_cell(title: Node) -> void:
 	seed(1721)
