@@ -212,8 +212,23 @@ func _play(title: Node) -> void:
 		"The cottage walkway is clear up to the door")
 	await _verify_controls(player, chest)
 	_expect(InventoryManager.get_item_count(POTION) == 3, "Roadside chest grants three potions")
+	var toast := world.get_node_or_null("HUD/LandmarkObservation") as PanelContainer
+	var toast_label := world.get("observation_label") as Label
+	_expect(toast != null and toast.visible and toast_label.text == "Found: Small Potion x3", "Opening the roadside chest names the reward and quantity on the HUD")
+	if toast != null:
+		var toast_timer := world.get("observation_timer") as Timer
+		_expect(not toast_timer.is_stopped(), "The reward notice will clear on its own")
+		toast_timer.stop()
+		toast_timer.timeout.emit()
 	_tap_key(KEY_Z)
 	_expect(InventoryManager.get_item_count(POTION) == 3, "Roadside chest pays out only once")
+	_expect(toast == null or not toast.visible, "Reopening the roadside chest does not repeat the notice")
+	var ruin_chest := world.get_node("Gameplay/RuinChest") as Area2D
+	player.global_position = ruin_chest.global_position
+	await _wait_for_physics()
+	_tap_key(KEY_Z)
+	_expect(InventoryManager.get_item_count("cell_key") == 1 and toast != null and toast.visible and toast_label.text == "Found: Cell Key x1", "The ruins chest shows the actual key reward, not a potion message")
+	player.global_position = chest.global_position
 	var old_gold: int = GameState.party_gold
 	var old_xp: int = GameState.party_experience
 	_spawn_qa_encounter(world).call("interact")
@@ -355,6 +370,7 @@ func _continue_game(title: Node) -> void:
 	var world := get_tree().current_scene
 	_expect(world.scene_file_path == WORLD, "Continue returns to Greyhaven")
 	_expect(GameState.is_chest_open(CHEST_ID), "Continue restores the opened chest")
+	_expect(world.get_node_or_null("HUD/LandmarkObservation") == null, "Continue does not replay a chest reward notice")
 	var expected_potions := FileAccess.get_file_as_string(EXPECTED_POTIONS)
 	_expect(expected_potions.is_valid_int() and InventoryManager.get_item_count(POTION) == int(expected_potions), "Continue restores the exact potion count after possible loot")
 	_expect(GameState.world_progress.completed_events.has(MARKER_ID) and world.get_node_or_null(GOBLIN) == null, "Continue preserves the cleared encounter")

@@ -31,6 +31,8 @@ func _ready() -> void:
 	_add_cottage_world_collision()
 	_restore_player_position()
 	_add_prologue_waypoints()
+	for chest in [$Gameplay/RoadsideChest, $Gameplay/RuinChest]:
+		chest.looted.connect(_on_chest_looted.bind(chest))
 	_update_objective()
 	SaveManager.save_game()
 
@@ -235,6 +237,12 @@ func _build_crossroads_panel() -> void:
 	close_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	close_hint.add_theme_color_override("font_color", Color(0.75, 0.67, 0.54))
 	rows.add_child(close_hint)
+
+func _on_chest_looted(chest: Area2D) -> void:
+	var item_id := str(chest.get("item_id"))
+	var item := load("res://data/items/%s.tres" % item_id) as ItemData
+	var reward_name := item.item_name if item != null and not item.item_name.is_empty() else item_id.capitalize()
+	_show_observation("Found: %s x%d" % [reward_name, int(chest.get("amount"))])
 
 func _show_observation(message: String) -> void:
 	if observation_panel == null:
