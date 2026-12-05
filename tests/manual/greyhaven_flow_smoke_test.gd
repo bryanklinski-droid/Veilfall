@@ -807,6 +807,11 @@ func _verify_cave_fight(title: Node) -> void:
 	var first_figure := lookup.get_node_or_null("Goblin1") as Sprite2D
 	if not _expect(first_figure != null, "A moving patrol has an animated sprite"):
 		return
+	var patrol_motion := preload("res://scenes/World/cave_patrol.gd")
+	var art := preload("res://scenes/World/goblin_overworld_sprite.gd")
+	_expect(patrol_motion.pose_at(0, 0.0, 0, 0.0, 1.0) == art.Pose.FRONT and patrol_motion.pose_at(0, 0.0, 0, 0.0, -1.0) == art.Pose.BACK, "Turns use front and back poses at opposite lane ends")
+	_expect(patrol_motion.pose_at(0, 7.0, 0, 28.0, 0.0) == art.Pose.STEP_B and patrol_motion.pose_at(3, 7.0, 0, 28.0, 0.0) == art.Pose.STEP_A, "Lookouts and elites do not share the same stride timing")
+	_expect(patrol_motion.pose_at(1, 0.0, 0, 28.0, 0.0) != patrol_motion.pose_at(1, 0.0, 1, 28.0, 0.0), "Paired goblins start their footfalls out of sync")
 	var first_pose := first_figure.region_rect.position.y
 	var changed_pose := false
 	for _frame in range(7):

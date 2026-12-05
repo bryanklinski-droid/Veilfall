@@ -1,6 +1,10 @@
 extends "res://scenes/World/battle_encounter.gd"
 
-const WALK := [GOBLIN_ART.Pose.STEP_A, GOBLIN_ART.Pose.SIDE, GOBLIN_ART.Pose.STEP_B, GOBLIN_ART.Pose.SIDE]
+# A stride covers two footfalls. The lighter entrance enemies take quicker
+# steps; trained guards and armored sentries keep their feet down longer.
+const STRIDE_PX: Array[float] = [13.0, 17.0, 20.0, 23.0]
+const CONTACT_FRACTION: Array[float] = [0.22, 0.28, 0.34, 0.38]
+const TURN_SPEED_PX := 5.5
 var patrol_path := Vector2(23, 0)
 var phase := 0.0
 var sprite_tier := 0
@@ -27,16 +31,33 @@ func _process(delta: float) -> void:
 	if player == null or player.world_text_open or player.menu_open:
 		return
 	_elapsed += delta
-	var cycle := _elapsed * (1.15 + sprite_tier * 0.13) + phase
-	var next := _anchor + patrol_path * sin(cycle)
+	var rate := 1.15 + sprite_tier * 0.13
+	var cycle := _elapsed * rate + phase
+	var across := sin(cycle)
+	var next := _anchor + patrol_path * across
 	_distance += position.distance_to(next)
 	position = next
 	z_index = int(global_position.y)
-	var heading := patrol_path.x * cos(cycle)
+	var horizontal_speed := patrol_path.x * rate * cos(cycle)
 	for i in range(_figures.size()):
-		var step := floori((_distance + i * 8.0) / 5.0) % WALK.size()
-		var pose: GOBLIN_ART.Pose = GOBLIN_ART.Pose.SIDE if absf(heading) < 4.0 else WALK[step]
-		_figures[i].set_pose(pose, heading < 0.0)
+		var pose := pose_at(sprite_tier, _distance, i, horizontal_speed, across)
+		var side_on := pose != GOBLIN_ART.Pose.FRONT and pose != GOBLIN_ART.Pose.BACK
+		_figures[i].set_pose(pose, side_on and horizontal_speed < 0.0)
+
+static func pose_at(tier: int, distance_px: float, member: int, horizontal_speed: float, across: float) -> GOBLIN_ART.Pose:
+	# As the path eases to a stop at its ends, turn through a full-body view
+	# rather than mirroring the profile in place.
+	if absf(horizontal_speed) < TURN_SPEED_PX:
+		return GOBLIN_ART.Pose.FRONT if across >= 0.0 else GOBLIN_ART.Pose.BACK
+	# Distance-driven cycles stay planted if the patrol stops and don't depend
+	# on frame rate. Partners start almost half a stride out of sync.
+	var progress := fposmod(distance_px / STRIDE_PX[tier] + float(member) * 0.43, 1.0)
+	var contact := CONTACT_FRACTION[tier]
+	if progress < contact:
+		return GOBLIN_ART.Pose.STEP_A
+	if progress >= 0.5 and progress < 0.5 + contact:
+		return GOBLIN_ART.Pose.STEP_B
+	return GOBLIN_ART.Pose.SIDE
 
 # Spawn one sprite per member above rather than adding a generic marker.
 func _add_visual() -> void:
