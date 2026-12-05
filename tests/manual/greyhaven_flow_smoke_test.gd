@@ -61,7 +61,7 @@ func _ready() -> void:
 		tree.quit(1)
 		return
 	var mode := OS.get_cmdline_user_args()
-	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "gatehouse", "tavern", "after_tavern", "briefing", "reported", "forest", "trace", "forest_return", "cave_trail", "cave_fight", "cave_cell", "cave_return", "ledger", "greyhaven_return", "chapter_complete", "crypt_trail", "crypt_west", "crypt_east", "crypt_open", "captain", "captain_orders", "crypt_return", "approach_return", "back", "bond_reload", "cave_legacy", "cave_respawn", "cave_rescue", "cave_rescue_reload", "cave_legacy_capture", "save_interrupted", "save_primary_continue", "save_backup_continue", "save_unreadable", "reward_settlement", "reward_continue", "reward_retry", "potion_quit", "potion_retry", "potion_continue", "no_grind_route", "battle_keys", "capture_result_quit", "capture_result_resume"]:
+	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "gatehouse", "tavern", "after_tavern", "briefing", "reported", "forest", "trace", "forest_return", "cave_trail", "cave_tutorial_quit", "cave_fight", "cave_cell", "cave_return", "ledger", "greyhaven_return", "chapter_complete", "crypt_trail", "crypt_west", "crypt_east", "crypt_open", "captain", "captain_orders", "crypt_return", "approach_return", "back", "bond_reload", "cave_legacy", "cave_respawn", "cave_rescue", "cave_rescue_reload", "cave_legacy_capture", "save_interrupted", "save_primary_continue", "save_backup_continue", "save_unreadable", "reward_settlement", "reward_continue", "reward_retry", "potion_quit", "potion_retry", "potion_continue", "no_grind_route", "battle_keys", "capture_result_quit", "capture_result_resume"]:
 		tree.quit(1)
 		return
 	if mode[0] == "play" and SaveManager.has_save_file():
@@ -117,6 +117,8 @@ func _ready() -> void:
 		await _verify_forest_return(title)
 	elif mode[0] == "cave_trail":
 		await _verify_cave_trail(title)
+	elif mode[0] == "cave_tutorial_quit":
+		await _verify_unread_dungeon_warning()
 	elif mode[0] == "cave_fight":
 		await _verify_cave_fight(title)
 	elif mode[0] == "cave_cell":
@@ -863,6 +865,22 @@ func _verify_cave_trail(title: Node) -> void:
 	_expect(caves.scene_file_path == CAVES, "Z at the marked fork enters Goblin Caves")
 	_expect((caves.get_node("Gameplay/Player") as Node2D).position == Vector2(720, 1096), "The party starts at the cave entrance")
 
+func _verify_unread_dungeon_warning() -> void:
+	_tap_key(KEY_Z)
+	await get_tree().scene_changed
+	var cave := get_tree().current_scene
+	if not _expect(cave.scene_file_path == CAVES and cave.has_node("DungeonTutorial"), "Continue shows the unread dungeon warning"):
+		return
+	var player := cave.get_node("Gameplay/Player") as CharacterBody2D
+	var before := player.position
+	_send_key(KEY_UP, true)
+	await _wait_for_physics()
+	_send_key(KEY_UP, false)
+	_expect(player.position == before and player.world_text_open, "The dungeon warning blocks movement until acknowledged")
+	SaveManager.notification(NOTIFICATION_WM_CLOSE_REQUEST)
+	var save: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SaveManager.SAVE_PATH))
+	_expect("dungeon_tutorial_seen" not in save.world_progress.completed_events, "Closing with the warning open keeps it unread in the checkpoint")
+
 func _verify_cave_fight(title: Node) -> void:
 	(title.get("continue_button") as Button).pressed.emit()
 	await get_tree().scene_changed
@@ -875,6 +893,8 @@ func _verify_cave_fight(title: Node) -> void:
 		return
 	var warning := tutorial.get_node("Panel/Content/Body") as Label
 	_expect("dangerous" in warning.text and "captured" in warning.text, "The tutorial explains dungeon capture")
+	var advance := tutorial.find_child("ContinueButton", true, false) as Button
+	_expect(advance != null and advance.text == "Continue (Z)" and get_viewport().gui_get_focus_owner() == advance, "The tutorial has a visible, focused Continue button")
 	_tap_key(KEY_Z)
 	await get_tree().process_frame
 	_expect(caves.get_node_or_null("DungeonTutorial") == null and not bool(player.get("world_text_open")), "Dismissal releases movement and stays acknowledged")
