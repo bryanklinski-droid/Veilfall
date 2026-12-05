@@ -15,6 +15,7 @@ var facing := Vector2.DOWN
 
 func _ready() -> void:
 	_create_menu()
+	TimeManager.time_changed.connect(_on_time_changed)
 	_update_animation(Vector2.ZERO)
 	_update_depth()
 
@@ -103,6 +104,8 @@ func toggle_menu() -> void:
 	menu_open = not menu_open
 	menu_panel.visible = menu_open
 	if menu_open:
+		var backdrop := get_tree().current_scene.get_node_or_null("HUD/Backdrop") as Control
+		menu_panel.position.y = maxf(174.0, backdrop.get_rect().end.y + 18.0) if backdrop else 174.0
 		_update_menu()
 
 func _create_menu() -> void:
@@ -111,9 +114,12 @@ func _create_menu() -> void:
 	add_child(menu_layer)
 
 	menu_panel = Panel.new()
-	menu_panel.position = Vector2(40, 40)
+	menu_panel.position = Vector2(40, 174)
 	menu_panel.size = Vector2(420, 300)
 	menu_panel.visible = false
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.045, 0.04, 0.06)
+	menu_panel.add_theme_stylebox_override("panel", style)
 	menu_layer.add_child(menu_panel)
 
 	var title := Label.new()
@@ -128,7 +134,11 @@ func _create_menu() -> void:
 	instructions.size = Vector2(380, 210)
 	menu_panel.add_child(instructions)
 
+func _on_time_changed(_hour: int, _minute: int) -> void:
+	if menu_open:
+		_update_menu()
+
 func _update_menu() -> void:
 	var instructions: Label = menu_panel.get_node("Instructions")
 	var companions := GameState.party.size() - 1
-	instructions.text = "Party: %d companion%s\nPotions: %d\nCorruption Stage: %d\nDays Remaining: %d\n\nArrow Keys — Move\nZ — Interact\nX — Close Menu" % [companions, "" if companions == 1 else "s", InventoryManager.get_item_count("small_potion"), GameState.corruption_stage, GameState.corruption_days_remaining]
+	instructions.text = "Party: %d companion%s\nPotions: %d\nCorruption Stage: %d\nDay %d, %s\n\nArrow Keys — Move\nZ — Interact\nX — Close Menu" % [companions, "" if companions == 1 else "s", InventoryManager.get_item_count("small_potion"), GameState.corruption_stage, TimeManager.current_day, TimeManager.get_time_string()]

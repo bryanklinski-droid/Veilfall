@@ -302,6 +302,13 @@ func _verify_controls(player: CharacterBody2D, chest: Area2D) -> void:
 	var menu := player.get("menu_panel") as Panel
 	_tap_key(KEY_X)
 	_expect(menu.visible, "X opens the world menu")
+	var hud_backdrop := get_tree().current_scene.get_node("HUD/Backdrop") as Control
+	_expect(not menu.get_rect().intersects(hud_backdrop.get_rect()), "The open menu does not overlap the area HUD")
+	var instructions := menu.get_node("Instructions") as Label
+	var original_minute := TimeManager.get_game_minute()
+	_expect(instructions.text.contains("Day %d, %s" % [TimeManager.current_day, TimeManager.get_time_string()]) and not instructions.text.contains("Days Remaining"), "The menu shows the real day and time instead of an inactive countdown")
+	TimeManager.set_time(14, 37)
+	_expect(instructions.text.contains("Day %d, 14:37" % TimeManager.current_day), "The open menu follows changes to the game clock")
 	var start := player.global_position
 	_send_key(KEY_RIGHT, true)
 	await _wait_for_physics()
@@ -311,6 +318,7 @@ func _verify_controls(player: CharacterBody2D, chest: Area2D) -> void:
 	_expect(InventoryManager.get_item_count(POTION) == 0, "The open menu blocks world interactions")
 	_tap_key(KEY_X)
 	_expect(not menu.visible, "X closes the world menu")
+	TimeManager.restore_game_minute(original_minute)
 	_tap_key(KEY_Z)
 
 func _verify_arrow(player: CharacterBody2D, key: Key, direction: Vector2, message: String) -> void:
@@ -1429,6 +1437,10 @@ func _verify_primary_continue(title: Node) -> void:
 	await get_tree().scene_changed
 	_expect(get_tree().current_scene.scene_file_path == CAVES and GameState.party_gold == 63 and not SaveManager.recovered_backup, "Continue prefers the newest complete primary over unfinished files")
 	_expect(InventoryManager.get_item_count(POTION) == 2 and TimeManager.get_game_minute() == 1806, "Primary recovery preserves inventory and the game clock")
+	var menu := get_tree().current_scene.get_node("Gameplay/Player").get("menu_panel") as Panel
+	_tap_key(KEY_X)
+	_expect(menu.visible and (menu.get_node("Instructions") as Label).text.contains("Day 2, 06:06"), "The field menu displays the restored day and time after Continue")
+	_tap_key(KEY_X)
 	GameState.party_gold = 87
 	_expect(SaveManager.save_game(), "A new committed checkpoint rotates an intact previous copy")
 	_write_save_fixture(SaveManager.SAVE_PATH, "{}")
