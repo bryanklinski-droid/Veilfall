@@ -1456,6 +1456,16 @@ func _verify_primary_continue(title: Node) -> void:
 	_tap_key(KEY_X)
 	_expect(not options.visible and get_viewport().gui_get_focus_owner() == continue_button, "X cancels replacement and restores safe focus")
 	_expect(FileAccess.get_file_as_string(SaveManager.SAVE_PATH) == primary_before and FileAccess.get_file_as_string(SaveManager.BACKUP_PATH) == backup_before, "Cancelling leaves the primary and backup intact")
+	_expect(DirAccess.remove_absolute(SaveManager.SAVE_STAGE) == OK, "Fixture removes old staging data")
+	_expect(DirAccess.make_dir_absolute(SaveManager.SAVE_STAGE) == OK, "Fixture blocks the first write for New Game")
+	(title.get("new_game_button") as Button).pressed.emit()
+	(title.get("replace_save_button") as Button).pressed.emit()
+	_expect(get_tree().current_scene == title and "Couldn't create the new save" in title.status_label.text, "A failed replacement stays on the title with an explanation")
+	var originals_intact := FileAccess.get_file_as_string(SaveManager.SAVE_PATH) == primary_before and FileAccess.get_file_as_string(SaveManager.BACKUP_PATH) == backup_before
+	_expect(DirAccess.remove_absolute(SaveManager.SAVE_STAGE) == OK, "Fixture unblocks staging")
+	if not _expect(originals_intact and not continue_button.disabled, "A failed New Game leaves both old save copies unchanged and Continue available"):
+		return
+	_write_save_fixture(SaveManager.SAVE_STAGE, "{unfinished")
 	_tap_key(KEY_Z)
 	await get_tree().scene_changed
 	_expect(get_tree().current_scene.scene_file_path == CAVES and GameState.party_gold == 63 and not SaveManager.recovered_backup, "Continue prefers the newest complete primary over unfinished files")

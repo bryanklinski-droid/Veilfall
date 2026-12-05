@@ -48,6 +48,20 @@ func save_completed_update(update: Callable) -> bool:
 func save_game() -> bool:
 	if _update_depth > 0:
 		return true # The enclosing synchronous update will save once.
+	return _write_checkpoint(true)
+
+func save_new_game() -> bool:
+	# Do not delete either copy or rotate the previous campaign into the
+	# backup until the fresh checkpoint has replaced the primary.
+	if not _write_checkpoint(false):
+		return false
+	recovered_backup = false
+	for path in [BACKUP_PATH, BACKUP_STAGE]:
+		if FileAccess.file_exists(path) and DirAccess.remove_absolute(path) != OK:
+			push_warning("Couldn't remove the old backup file after creating the new save.")
+	return true
+
+func _write_checkpoint(rotate_backup: bool) -> bool:
 	var data := {
 		"party": GameState.party,
 		"party_gold": GameState.party_gold,
@@ -81,7 +95,7 @@ func save_game() -> bool:
 
 	# Rotate only a usable primary. If recovery just loaded the backup, do
 	# not replace that good backup with the damaged primary.
-	if not _read_save(SAVE_PATH).is_empty():
+	if rotate_backup and not _read_save(SAVE_PATH).is_empty():
 		if DirAccess.copy_absolute(SAVE_PATH, BACKUP_STAGE) != OK or DirAccess.rename_absolute(BACKUP_STAGE, BACKUP_PATH) != OK:
 			push_warning("Couldn't update the backup. The previous save was left untouched.")
 			return false

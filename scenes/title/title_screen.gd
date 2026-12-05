@@ -274,13 +274,14 @@ func _start_new_game() -> void:
 
 	# Start from a genuinely clean state. Potions are inventory items found in the world,
 	# so a new game does not create a legacy potion counter or hand out free potions.
-	if not SaveManager.delete_save():
-		_show_save_error("Couldn't clear the previous save.")
-		return
+	var had_save := SaveManager.has_save_file()
 	GameState.reset_new_game()
 	InventoryManager.items.clear()
-	if not SaveManager.save_game():
-		_show_save_error("Couldn't create the new save.")
+	if not SaveManager.save_new_game():
+		var message := "Couldn't create the new save."
+		if had_save:
+			message += " Your previous save is unchanged."
+		_show_save_error(message)
 		return
 	await _transition_to_world()
 
