@@ -1,6 +1,8 @@
 extends Control
 
 const WORLD_SCENE := "res://scenes/World/WorldMap.tscn"
+const MENU_CONTROLS := "UP / DOWN  Select    Z  Confirm"
+const REPLACEMENT_CONTROLS := MENU_CONTROLS + "    X  Cancel"
 
 var title_label: Label
 var subtitle_label: Label
@@ -13,6 +15,7 @@ var new_game_button: Button
 var continue_button: Button
 var quit_button: Button
 var status_label: Label
+var controls_label: Label
 var transition_overlay: ColorRect
 var busy := false
 
@@ -142,11 +145,11 @@ func _setup_ui() -> void:
 	status_label.add_theme_color_override("font_color", Color(0.62, 0.56, 0.7))
 	root_box.add_child(status_label)
 
-	var controls_label := Label.new()
-	controls_label.text = "Arrow Keys: Move    Z: Interact    X: Menu"
+	controls_label = Label.new()
+	controls_label.text = MENU_CONTROLS
 	controls_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	controls_label.add_theme_font_size_override("font_size", 13)
-	controls_label.add_theme_color_override("font_color", Color(0.48, 0.44, 0.55))
+	controls_label.add_theme_font_size_override("font_size", 18)
+	controls_label.add_theme_color_override("font_color", Color(0.82, 0.76, 0.91))
 	root_box.add_child(controls_label)
 
 	# Fade overlay used while changing scenes.
@@ -203,7 +206,10 @@ func _make_menu_button(text_value: String) -> Button:
 	hover.border_color = Color(0.65, 0.38, 0.85, 1.0)
 	hover.set_border_width_all(2)
 	button.add_theme_stylebox_override("hover", hover)
-	button.add_theme_stylebox_override("focus", hover)
+	var focus := hover.duplicate()
+	focus.border_color = Color(0.88, 0.72, 1.0)
+	focus.set_border_width_all(3)
+	button.add_theme_stylebox_override("focus", focus)
 
 	var pressed := normal.duplicate()
 	pressed.bg_color = Color(0.26, 0.11, 0.35, 1.0)
@@ -248,23 +254,25 @@ func _on_new_game_button_pressed() -> void:
 	if busy or replacement_options.visible:
 		return
 	if SaveManager.has_save_file():
-		buttons_container.hide()
-		replacement_options.show()
+		_set_replacement_visible(true)
 		keep_save_button.grab_focus()
 		return
 	_start_new_game()
 
+func _set_replacement_visible(show_replacement: bool) -> void:
+	replacement_options.visible = show_replacement
+	buttons_container.visible = not show_replacement
+	controls_label.text = REPLACEMENT_CONTROLS if show_replacement else MENU_CONTROLS
+
 func _cancel_save_replacement() -> void:
-	replacement_options.hide()
-	buttons_container.show()
+	_set_replacement_visible(false)
 	_refresh_save_state()
 	_focus_start_action()
 
 func _confirm_save_replacement() -> void:
 	if busy or not replacement_options.visible:
 		return
-	replacement_options.hide()
-	buttons_container.show()
+	_set_replacement_visible(false)
 	_start_new_game()
 
 func _start_new_game() -> void:

@@ -207,7 +207,10 @@ func _play(title: Node) -> void:
 	var continue_button := title.get("continue_button") as Button
 	_expect(continue_button.disabled, "A fresh profile has no Continue option")
 	var new_game_button := title.get("new_game_button") as Button
-	new_game_button.pressed.emit()
+	var hint := title.get("controls_label") as Label
+	_expect("Select" in hint.text and "Z  Confirm" in hint.text and not "Interact" in hint.text, "Title shows menu controls rather than overworld controls")
+	_expect(get_viewport().gui_get_focus_owner() == new_game_button, "New Game has keyboard focus when no save exists")
+	_tap_key(KEY_Z)
 	await get_tree().scene_changed
 	var world := get_tree().current_scene
 	_expect(world.scene_file_path == WORLD, "New Game enters Greyhaven")
@@ -1557,21 +1560,41 @@ func _prepare_interrupted_save() -> void:
 
 func _verify_primary_continue(title: Node) -> void:
 	TimeManager.pause_time()
+	# Default arrow navigation uses the buttons' laid-out positions.
+	for frame in range(3):
+		await get_tree().process_frame
 	var primary_before := FileAccess.get_file_as_string(SaveManager.SAVE_PATH)
 	var backup_before := FileAccess.get_file_as_string(SaveManager.BACKUP_PATH)
 	var continue_button := title.get("continue_button") as Button
-	_expect(get_viewport().gui_get_focus_owner() == continue_button, "Continue has safe default focus when a save exists")
-	(title.get("new_game_button") as Button).pressed.emit()
+	var new_game_button := title.get("new_game_button") as Button
+	var keep_save_button := title.get("keep_save_button") as Button
+	var replace_save_button := title.get("replace_save_button") as Button
+	var hint := title.get("controls_label") as Label
+	_expect(get_viewport().gui_get_focus_owner() == continue_button and not "Cancel" in hint.text, "Continue has safe default focus when a save exists")
+	_tap_key(KEY_UP)
+	_expect(get_viewport().gui_get_focus_owner() == new_game_button, "Up selects New Game from Continue")
+	_tap_key(KEY_Z)
 	var options := title.get("replacement_options") as Control
 	if not _expect(options != null and options.visible, "New Game prompts before replacing an existing save"):
 		return
-	_expect(get_viewport().gui_get_focus_owner() == title.get("keep_save_button"), "Keep Save is the safe default")
+	_expect(get_viewport().gui_get_focus_owner() == keep_save_button, "Keep Save is the safe default")
+	_expect("Z  Confirm" in hint.text and "X  Cancel" in hint.text, "The replacement prompt advertises the working confirm and cancel keys")
 	_expect(FileAccess.get_file_as_string(SaveManager.SAVE_PATH) == primary_before and FileAccess.get_file_as_string(SaveManager.BACKUP_PATH) == backup_before, "Opening the prompt does not touch either save")
+	_tap_key(KEY_DOWN)
+	_expect(get_viewport().gui_get_focus_owner() == replace_save_button, "Down selects Replace Save without activating it")
+	_tap_key(KEY_UP)
+	_expect(get_viewport().gui_get_focus_owner() == keep_save_button, "Up returns to Keep Save")
 	_tap_key(KEY_Z)
-	_expect(not options.visible and get_viewport().gui_get_focus_owner() == continue_button, "Z on Keep Save safely returns to Continue")
-	(title.get("new_game_button") as Button).pressed.emit()
+	_expect(not options.visible and get_viewport().gui_get_focus_owner() == continue_button and not "Cancel" in hint.text, "Z on Keep Save restores Continue and its regular controls")
+	_tap_key(KEY_UP)
+	_tap_key(KEY_Z)
+	_tap_key(KEY_DOWN)
 	_tap_key(KEY_X)
-	_expect(not options.visible and get_viewport().gui_get_focus_owner() == continue_button, "X cancels replacement and restores safe focus")
+	_expect(not options.visible and get_viewport().gui_get_focus_owner() == continue_button and not "Cancel" in hint.text, "X cancels even with Replace Save highlighted and restores the regular controls")
+	_tap_key(KEY_UP)
+	_tap_key(KEY_Z)
+	_tap_key(KEY_ESCAPE)
+	_expect(not options.visible and get_viewport().gui_get_focus_owner() == continue_button, "Escape also restores safe focus")
 	_expect(FileAccess.get_file_as_string(SaveManager.SAVE_PATH) == primary_before and FileAccess.get_file_as_string(SaveManager.BACKUP_PATH) == backup_before, "Cancelling leaves the primary and backup intact")
 	_expect(DirAccess.remove_absolute(SaveManager.SAVE_STAGE) == OK, "Fixture removes old staging data")
 	_expect(DirAccess.make_dir_absolute(SaveManager.SAVE_STAGE) == OK, "Fixture blocks the first write for New Game")
