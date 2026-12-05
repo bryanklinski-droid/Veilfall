@@ -747,6 +747,9 @@ func _verify_briefing(title: Node) -> void:
 	_tap_key(KEY_Z)
 	_expect(report.visible and (report.get_node("Lines/Speaker") as Label).text == "Captain Blake", "Z opens Captain Blake's dialogue")
 	_expect("Dark Forest" in (report.get_node("Lines/Body") as Label).text, "The watch links the chapel to the Dark Forest")
+	_expect((report.get_node("Lines/CloseHint") as Label).text == "Z / X  Close", "The report shows both close keys")
+	var objective := gatehouse.get_node("HUD/Objective") as Label
+	_expect("Head east to the Dark Forest" in objective.text and "Press Z at the trail lantern" in objective.text, "Filing the report immediately names the east trail and how to use it")
 	_expect(GameState.world_progress.completed_events.count(REPORT_EVENT) == 1, "Speaking to the watch records the report")
 	var at := player.position
 	_send_key(KEY_UP, true)

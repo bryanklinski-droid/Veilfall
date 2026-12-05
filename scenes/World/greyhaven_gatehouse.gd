@@ -103,7 +103,7 @@ func _input(event: InputEvent) -> void:
 
 func _update_objective() -> void:
 	if not GameState.party.has("Elara"):
-		objective.text = "Find Elara at the tavern. Press Z at the west lantern."
+		objective.text = "Find Elara at the tavern.\nPress Z at the west lantern."
 	elif CHAPTER_COMPLETE in GameState.world_progress.completed_events:
 		objective.text = "Chapter 1 complete. Next lead: Shadow Crypt."
 	elif LEDGER in GameState.world_progress.completed_events:
@@ -115,6 +115,6 @@ func _update_objective() -> void:
 	elif FOREST_TRACE in GameState.world_progress.completed_events:
 		objective.text = "Tell Captain Blake what you found in the Dark Forest."
 	elif REPORTED in GameState.world_progress.completed_events:
-		objective.text = "Follow the east lantern. Press Z to enter the Dark Forest."
+		objective.text = "Head east to the Dark Forest.\nPress Z at the trail lantern."
 	else:
-		objective.text = "Report the chapel findings to Captain Blake. Press Z at the watch door."
+		objective.text = "Report to Captain Blake.\nPress Z at the watch door."
