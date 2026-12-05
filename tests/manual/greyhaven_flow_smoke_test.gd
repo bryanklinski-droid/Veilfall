@@ -1739,6 +1739,7 @@ func _verify_battle_keyboard() -> void:
 			party_portraits.append(portrait)
 	_expect(party_portraits.size() == 6, "Aria and all five companions have distinct portrait art")
 	_expect(ui.active_portrait.texture == aria.character_data.portrait, "Aria's battle turn shows her new portrait")
+	_expect(_visible_battle_history(ui).is_empty(), "A fresh battle starts without old action messages")
 	var mp := aria.current_mp
 	_tap_key(KEY_DOWN)
 	_expect(_battle_focus_text() == "Skill", "Down moves focus to Skill")
@@ -1776,18 +1777,39 @@ func _verify_battle_keyboard() -> void:
 	_expect(manager.current_unit == elara and _battle_focus_text() == "Attack", "The next ally's turn gets working keyboard focus")
 	_expect(ui.active_portrait.texture == elara.character_data.portrait and ui.active_portrait.mouse_filter == Control.MOUSE_FILTER_IGNORE, "Elara's turn swaps portraits without taking menu focus")
 
+	var potion_history := _visible_battle_history(ui)
+	_expect(potion_history.any(func(line: String): return "Small Potion on Elara" in line), "Potion feedback remains visible after the next ally gets a turn")
 	var enemy_hp := enemy.current_hp
 	_tap_key(KEY_Z)
 	_expect("Goblin Lookout" in _battle_focus_text(), "Keyboard opens the basic attack target picker")
+	_expect(not potion_history.is_empty() and _visible_battle_history(ui) == potion_history, "Target prompts do not replace or enter the recent combat history")
 	_tap_key(KEY_X)
 	_expect(_battle_focus_text() == "Attack" and enemy.current_hp == enemy_hp, "Backing out of an attack leaves the enemy unharmed")
+	aria.grab_immunity_turns = 10
+	elara.grab_immunity_turns = 10
+	for _action in range(3):
+		_tap_key(KEY_DOWN)
+	_tap_key(KEY_Z)
+	_expect(_visible_battle_history(ui).any(func(line: String): return "Goblin Lookout hits" in line), "Enemy damage remains visible after the player menu returns")
 	for _turn in range(14):
 		if manager.battle_over:
 			break
 		_tap_key(KEY_Z)
 	_expect(manager.battle_over and enemy.is_defeated() and not ui.keyboard_hint.visible, "The player can finish a real battle entirely by keyboard")
+	var final_history := _visible_battle_history(ui)
+	_expect(not final_history.is_empty() and final_history.size() <= 3 and "hits Goblin Lookout" in final_history[0] and not final_history.any(func(line: String): return "Small Potion" in line), "Victory retains the final hit and drops older messages from the three-row history")
 	await get_tree().scene_changed
 	_expect(get_tree().current_scene.scene_file_path == CAVES, "Keyboard combat returns to the normal cave checkpoint")
+
+func _visible_battle_history(ui: BattleUI) -> Array[String]:
+	var history := ui.find_child("RecentCombat", true, false)
+	var lines: Array[String] = []
+	if history == null:
+		return lines
+	for child in history.get_children():
+		if child is Label and child.visible and str(child.name).begins_with("Entry"):
+			lines.append(child.text)
+	return lines
 
 func _battle_focus_text() -> String:
 	var button := get_viewport().gui_get_focus_owner() as Button

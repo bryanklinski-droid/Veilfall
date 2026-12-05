@@ -3,6 +3,9 @@ extends CanvasLayer
 
 signal action_selected(action: String, target: CombatUnit)
 
+const RECENT_LIMIT := 3
+const COMPACT_HEIGHT := 600.0
+
 var battle_manager: BattleManager
 var selected_skill: SkillData = null
 var selected_item_id := ""
@@ -14,6 +17,14 @@ var active_portrait: TextureRect
 var _go_back := Callable()
 var _choice_focus: StyleBoxFlat
 var choices: VBoxContainer
+var _recent_combat: Array[String] = []
+var _recent_panel: PanelContainer
+var _recent_title: Label
+var _sidebar: VBoxContainer
+var _recent_rows: Array[Label] = []
+var _screen_margin: MarginContainer
+var _column: VBoxContainer
+var _details: VBoxContainer
 
 func _ready() -> void:
 	if battle_manager == null:
@@ -23,7 +34,8 @@ func _ready() -> void:
 		battle_manager.turn_changed.connect(_on_turn_changed)
 		battle_manager.unit_acted.connect(_on_unit_acted)
 		battle_manager.unit_defeated.connect(_on_unit_defeated)
-		battle_manager.combat_message.connect(show_message)
+		battle_manager.combat_message.connect(_record_combat_message)
+		battle_manager.battle_started.connect(_reset_combat_history)
 	update_battle_display()
 
 func _build_ui() -> void:
@@ -42,52 +54,50 @@ func _build_ui() -> void:
 	backdrop.color = Color(0.045, 0.035, 0.075)
 	root.add_child(backdrop)
 
-	var margin := MarginContainer.new()
-	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 28)
-	root.add_child(margin)
+	_screen_margin = MarginContainer.new()
+	_screen_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_child(_screen_margin)
 
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 18)
-	margin.add_child(column)
+	_column = VBoxContainer.new()
+	_screen_margin.add_child(_column)
 
 	var heading := Label.new()
 	heading.text = "VEILFALL  |  BATTLE"
 	heading.add_theme_font_size_override("font_size", 30)
 	heading.add_theme_color_override("font_color", Color(0.86, 0.67, 1.0))
-	column.add_child(heading)
+	_column.add_child(heading)
 
 	keyboard_hint = Label.new()
 	keyboard_hint.text = "UP / DOWN Select    Z Confirm    X Back"
 	keyboard_hint.add_theme_font_size_override("font_size", 15)
 	keyboard_hint.add_theme_color_override("font_color", Color(0.81, 0.78, 0.89))
-	column.add_child(keyboard_hint)
+	_column.add_child(keyboard_hint)
 
 	# The portrait never takes mouse or keyboard focus. On small screens
 	# the controls and readouts retain their full width.
 	var lane := HBoxContainer.new()
 	lane.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	lane.add_theme_constant_override("separation", 28)
-	column.add_child(lane)
-	var details := VBoxContainer.new()
-	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	details.add_theme_constant_override("separation", 18)
-	lane.add_child(details)
+	_column.add_child(lane)
+	_details = VBoxContainer.new()
+	_details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lane.add_child(_details)
 
+	_sidebar = VBoxContainer.new()
+	_sidebar.add_theme_constant_override("separation", 12)
+	lane.add_child(_sidebar)
 	active_portrait = TextureRect.new()
 	active_portrait.name = "ActivePartyPortrait"
 	active_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	active_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	active_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lane.add_child(active_portrait)
-	get_viewport().size_changed.connect(_layout_portrait)
-	_layout_portrait()
+	active_portrait.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_sidebar.add_child(active_portrait)
 
 	status_label = Label.new()
 	status_label.add_theme_font_size_override("font_size", 19)
 	status_label.add_theme_color_override("font_color", Color(0.9, 0.89, 0.95))
-	details.add_child(status_label)
+	_details.add_child(status_label)
 
 	message_label = Label.new()
 	message_label.text = "Choose an action."
@@ -95,22 +105,83 @@ func _build_ui() -> void:
 	message_label.custom_minimum_size.y = 52
 	message_label.add_theme_font_size_override("font_size", 20)
 	message_label.add_theme_color_override("font_color", Color(0.95, 0.78, 0.72))
-	details.add_child(message_label)
+	_details.add_child(message_label)
 
 	var scroll := ScrollContainer.new()
 	scroll.follow_focus = true
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	details.add_child(scroll)
+	scroll.custom_minimum_size.y = 44.0
+	_details.add_child(scroll)
 
 	choices = VBoxContainer.new()
 	choices.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	choices.add_theme_constant_override("separation", 8)
 	scroll.add_child(choices)
 
+	# Keep combat outcomes separate from transient controls and turn prompts.
+	# The footer spans the whole window and never takes focus from the choices.
+	_recent_panel = PanelContainer.new()
+	_recent_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var panel_style := StyleBoxFlat.new()
+	panel_style.bg_color = Color(0.083, 0.060, 0.123)
+	panel_style.border_color = Color(0.26, 0.19, 0.35)
+	panel_style.set_border_width_all(1)
+	panel_style.set_corner_radius_all(5)
+	for side in [SIDE_LEFT, SIDE_RIGHT, SIDE_TOP, SIDE_BOTTOM]:
+		panel_style.set_content_margin(side, 9.0 if side in [SIDE_LEFT, SIDE_RIGHT] else 6.0)
+	_recent_panel.add_theme_stylebox_override("panel", panel_style)
+	_column.add_child(_recent_panel)
+
+	var history := VBoxContainer.new()
+	history.name = "RecentCombat"
+	history.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	history.add_theme_constant_override("separation", 2)
+	_recent_panel.add_child(history)
+	_recent_title = Label.new()
+	_recent_title.text = "RECENT COMBAT"
+	_recent_title.add_theme_color_override("font_color", Color(0.86, 0.67, 1.0))
+	history.add_child(_recent_title)
+	for index in range(RECENT_LIMIT):
+		var row := Label.new()
+		row.name = "Entry%d" % index
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		row.max_lines_visible = 2
+		row.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		row.add_theme_color_override("font_color", Color(0.95, 0.88, 0.83) if index == 0 else Color(0.81, 0.77, 0.86))
+		history.add_child(row)
+		_recent_rows.append(row)
+	get_viewport().size_changed.connect(_layout_screen)
+	_layout_screen()
+
+func _screen_extent() -> Vector2:
+	return get_viewport().get_visible_rect().size.min(Vector2(get_window().size))
+
+func _layout_screen() -> void:
+	var extent := _screen_extent()
+	var compact := extent.y < COMPACT_HEIGHT or extent.x < 840.0
+	var text_scale := clampf(get_viewport().get_visible_rect().size.x / maxf(extent.x, 1.0), 1.0, 1.35) if compact else 1.0
+	for side in ["left", "right", "top", "bottom"]:
+		_screen_margin.add_theme_constant_override("margin_" + side, 16 if compact else 28)
+	_column.add_theme_constant_override("separation", 9 if compact else 12)
+	_details.add_theme_constant_override("separation", 8 if compact else 14)
+	status_label.add_theme_font_size_override("font_size", roundi(17.0 * text_scale) if compact else 19)
+	message_label.custom_minimum_size.y = 32.0 if compact else 42.0
+	_recent_title.add_theme_font_size_override("font_size", roundi(13.0 * text_scale))
+	for row in _recent_rows:
+		row.add_theme_font_size_override("font_size", roundi(15.0 * text_scale))
+	_layout_portrait()
+	_refresh_combat_history()
+
 func _layout_portrait() -> void:
-	var width := get_viewport().get_visible_rect().size.x
-	active_portrait.custom_minimum_size.x = clampf(width * 0.275, 236.0, 336.0)
-	active_portrait.visible = active_portrait.texture != null and width >= 840.0
+	var extent := _screen_extent()
+	var show_sidebar := active_portrait.texture != null and extent.x >= 840.0
+	_sidebar.custom_minimum_size.x = clampf(get_viewport().get_visible_rect().size.x * 0.29, 284.0, 356.0)
+	active_portrait.visible = show_sidebar
+	var holder := _sidebar if show_sidebar else _column
+	if _recent_panel.get_parent() != holder:
+		_recent_panel.reparent(holder, false)
+	_sidebar.visible = show_sidebar
 
 func _input(event: InputEvent) -> void:
 	if not waiting_for_input or not event is InputEventKey or not event.pressed:
@@ -302,6 +373,32 @@ func show_message(message: String) -> void:
 	if message_label != null:
 		message_label.text = message
 
+func _record_combat_message(message: String) -> void:
+	var clean := message.strip_edges()
+	if clean.is_empty():
+		return
+	_recent_combat.push_front(clean)
+	if _recent_combat.size() > RECENT_LIMIT:
+		_recent_combat.resize(RECENT_LIMIT)
+	_refresh_combat_history()
+
+func _reset_combat_history() -> void:
+	_recent_combat.clear()
+	_refresh_combat_history()
+
+func _refresh_combat_history() -> void:
+	if _recent_panel == null:
+		return
+	var extent := _screen_extent()
+	var compact := extent.y < COMPACT_HEIGHT or extent.x < 840.0
+	var shown := mini(2 if compact else RECENT_LIMIT, _recent_combat.size())
+	_recent_panel.visible = shown > 0
+	for index in range(_recent_rows.size()):
+		var row := _recent_rows[index]
+		row.visible = index < shown
+		row.text = _recent_combat[index] if index < shown else ""
+		row.max_lines_visible = 2 if index == 0 or not compact else 1
+
 func show_result(message: String) -> void:
 	waiting_for_input = false
 	keyboard_hint.hide()
@@ -318,6 +415,7 @@ func _on_turn_changed(unit: CombatUnit) -> void:
 	else:
 		waiting_for_input = false
 		_clear_choices()
+		show_message("%s is acting." % unit.character_data.display_name)
 
 func _on_unit_acted(_unit: CombatUnit, _action: String) -> void:
 	update_battle_display()
