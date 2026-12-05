@@ -1301,6 +1301,10 @@ func _verify_bond_reload(title: Node) -> void:
 	await get_tree().scene_changed
 	var new_title := get_tree().current_scene
 	(new_title.get("new_game_button") as Button).pressed.emit()
+	await get_tree().process_frame
+	_tap_key(KEY_DOWN)
+	_expect(get_viewport().gui_get_focus_owner() == new_title.get("replace_save_button"), "Down deliberately selects Replace Save")
+	_tap_key(KEY_Z)
 	await get_tree().scene_changed
 	_expect(BondManager.get_bond_points("Elara") == 0 and BondManager.get_bond_stat_bonus("Elara", "attack") == 0, "New Game does not inherit bond points or combat bonuses")
 
@@ -1436,7 +1440,23 @@ func _prepare_interrupted_save() -> void:
 
 func _verify_primary_continue(title: Node) -> void:
 	TimeManager.pause_time()
-	(title.get("continue_button") as Button).pressed.emit()
+	var primary_before := FileAccess.get_file_as_string(SaveManager.SAVE_PATH)
+	var backup_before := FileAccess.get_file_as_string(SaveManager.BACKUP_PATH)
+	var continue_button := title.get("continue_button") as Button
+	_expect(get_viewport().gui_get_focus_owner() == continue_button, "Continue has safe default focus when a save exists")
+	(title.get("new_game_button") as Button).pressed.emit()
+	var options := title.get("replacement_options") as Control
+	if not _expect(options != null and options.visible, "New Game prompts before replacing an existing save"):
+		return
+	_expect(get_viewport().gui_get_focus_owner() == title.get("keep_save_button"), "Keep Save is the safe default")
+	_expect(FileAccess.get_file_as_string(SaveManager.SAVE_PATH) == primary_before and FileAccess.get_file_as_string(SaveManager.BACKUP_PATH) == backup_before, "Opening the prompt does not touch either save")
+	_tap_key(KEY_Z)
+	_expect(not options.visible and get_viewport().gui_get_focus_owner() == continue_button, "Z on Keep Save safely returns to Continue")
+	(title.get("new_game_button") as Button).pressed.emit()
+	_tap_key(KEY_X)
+	_expect(not options.visible and get_viewport().gui_get_focus_owner() == continue_button, "X cancels replacement and restores safe focus")
+	_expect(FileAccess.get_file_as_string(SaveManager.SAVE_PATH) == primary_before and FileAccess.get_file_as_string(SaveManager.BACKUP_PATH) == backup_before, "Cancelling leaves the primary and backup intact")
+	_tap_key(KEY_Z)
 	await get_tree().scene_changed
 	_expect(get_tree().current_scene.scene_file_path == CAVES and GameState.party_gold == 63 and not SaveManager.recovered_backup, "Continue prefers the newest complete primary over unfinished files")
 	_expect(InventoryManager.get_item_count(POTION) == 2 and TimeManager.get_game_minute() == 1806, "Primary recovery preserves inventory and the game clock")
@@ -1473,6 +1493,8 @@ func _verify_unreadable_saves(title: Node) -> void:
 	_expect(get_tree().current_scene == title and "could not be loaded" in title.status_label.text, "If neither copy is valid, Continue stays on the title with an explanation")
 	_expect(FileAccess.get_file_as_string(SaveManager.SAVE_PATH) == "{truncated primary" and FileAccess.get_file_as_string(SaveManager.BACKUP_PATH) == "[]", "A failed Continue leaves both files untouched")
 	(title.get("new_game_button") as Button).pressed.emit()
+	_expect((title.get("replacement_options") as Control).visible, "Unreadable saves are also protected from accidental replacement")
+	(title.get("replace_save_button") as Button).pressed.emit()
 	await get_tree().scene_changed
 	_expect(get_tree().current_scene.scene_file_path == WORLD and GameState.party_gold == 0 and not PATROL_STATE.rescued(), "New Game replaces the invalid save with fresh progress")
 	_expect(not FileAccess.file_exists(SaveManager.SAVE_STAGE) and not FileAccess.file_exists(SaveManager.BACKUP_STAGE), "Fresh saves leave no stale staging files")

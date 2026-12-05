@@ -6,6 +6,9 @@ var title_label: Label
 var subtitle_label: Label
 var menu_panel: PanelContainer
 var buttons_container: VBoxContainer
+var replacement_options: VBoxContainer
+var keep_save_button: Button
+var replace_save_button: Button
 var new_game_button: Button
 var continue_button: Button
 var quit_button: Button
@@ -17,13 +20,25 @@ func _ready() -> void:
 	_setup_ui()
 	_refresh_save_state()
 	_play_intro_animation()
-	new_game_button.grab_focus()
+	_focus_start_action()
+
+func _focus_start_action() -> void:
+	if continue_button.disabled:
+		new_game_button.grab_focus()
+	else:
+		continue_button.grab_focus()
 
 func _unhandled_key_input(event: InputEvent) -> void:
+	if not event.pressed or event.echo:
+		return
+	if replacement_options.visible and event.physical_keycode in [KEY_X, KEY_ESCAPE]:
+		get_viewport().set_input_as_handled()
+		_cancel_save_replacement()
+		return
 	# Z is the game's universal confirm/interact key. Godot's UI buttons normally
 	# activate with ui_accept (Enter/Space), so explicitly route Z to the focused
 	# menu button without changing the project's global UI mappings.
-	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_Z:
+	if event.physical_keycode == KEY_Z:
 		var focused := get_viewport().gui_get_focus_owner()
 		if focused is Button and not focused.disabled:
 			get_viewport().set_input_as_handled()
@@ -119,6 +134,7 @@ func _setup_ui() -> void:
 	quit_button = _make_menu_button("QUIT")
 	quit_button.pressed.connect(_on_quit_button_pressed)
 	buttons_container.add_child(quit_button)
+	_build_replacement_options()
 
 	status_label = Label.new()
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -140,6 +156,28 @@ func _setup_ui() -> void:
 	transition_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	transition_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(transition_overlay)
+
+func _build_replacement_options() -> void:
+	replacement_options = VBoxContainer.new()
+	replacement_options.add_theme_constant_override("separation", 12)
+	replacement_options.alignment = BoxContainer.ALIGNMENT_CENTER
+	menu_panel.add_child(replacement_options)
+
+	var warning := Label.new()
+	warning.text = "Starting a new game replaces your\ncurrent save and its backup."
+	warning.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	replacement_options.add_child(warning)
+
+	keep_save_button = _make_menu_button("KEEP SAVE")
+	keep_save_button.pressed.connect(_cancel_save_replacement)
+	replacement_options.add_child(keep_save_button)
+
+	replace_save_button = _make_menu_button("REPLACE SAVE")
+	replace_save_button.pressed.connect(_confirm_save_replacement)
+	replacement_options.add_child(replace_save_button)
+	keep_save_button.focus_neighbor_bottom = keep_save_button.get_path_to(replace_save_button)
+	replace_save_button.focus_neighbor_top = replace_save_button.get_path_to(keep_save_button)
+	replacement_options.hide()
 
 func _make_menu_button(text_value: String) -> Button:
 	var button := Button.new()
@@ -207,8 +245,29 @@ func _set_menu_enabled(enabled: bool) -> void:
 	continue_button.disabled = (not enabled) or (not SaveManager.has_save_file())
 
 func _on_new_game_button_pressed() -> void:
-	if busy:
+	if busy or replacement_options.visible:
 		return
+	if SaveManager.has_save_file():
+		buttons_container.hide()
+		replacement_options.show()
+		keep_save_button.grab_focus()
+		return
+	_start_new_game()
+
+func _cancel_save_replacement() -> void:
+	replacement_options.hide()
+	buttons_container.show()
+	_refresh_save_state()
+	_focus_start_action()
+
+func _confirm_save_replacement() -> void:
+	if busy or not replacement_options.visible:
+		return
+	replacement_options.hide()
+	buttons_container.show()
+	_start_new_game()
+
+func _start_new_game() -> void:
 	busy = true
 	_set_menu_enabled(false)
 	status_label.text = "Beginning a new journey..."
@@ -226,7 +285,7 @@ func _on_new_game_button_pressed() -> void:
 	await _transition_to_world()
 
 func _on_continue_button_pressed() -> void:
-	if busy:
+	if busy or replacement_options.visible:
 		return
 	if not SaveManager.has_save_file():
 		_refresh_save_state()
@@ -246,6 +305,7 @@ func _show_save_error(message: String) -> void:
 	busy = false
 	_set_menu_enabled(true)
 	status_label.text = message
+	_focus_start_action()
 
 func _get_continue_scene() -> String:
 	# Only restore saved world scenes; older saves fall back to Greyhaven.
