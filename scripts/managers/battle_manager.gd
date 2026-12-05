@@ -218,11 +218,14 @@ func perform_skill(attacker: CombatUnit, skill: SkillData, target: CombatUnit) -
 			_check_battle_end()
 	return true
 
-func can_receive_item(item: ItemData, target: CombatUnit) -> bool:
+func get_item_recovery(item: ItemData, target: CombatUnit) -> Vector2i:
 	if item == null or item.is_key_item or target == null or not target.is_player or target.is_defeated():
-		return false
-	return (item.hp_restore > 0 and target.current_hp < target.character_data.max_hp) \
-		or (item.mp_restore > 0 and target.current_mp < target.character_data.max_mp)
+		return Vector2i.ZERO
+	# The item menu and the actual action use the same caps.
+	return Vector2i(
+		clampi(item.hp_restore, 0, maxi(0, target.character_data.max_hp - target.current_hp)),
+		clampi(item.mp_restore, 0, maxi(0, target.character_data.max_mp - target.current_mp)),
+	)
 
 func _use_item(user: CombatUnit, item_id: String, target: CombatUnit) -> bool:
 	if item_id.is_empty() or InventoryManager.get_item_count(item_id) <= 0:
@@ -231,23 +234,28 @@ func _use_item(user: CombatUnit, item_id: String, target: CombatUnit) -> bool:
 	if not ResourceLoader.exists(item_path):
 		return false
 	var item := load(item_path) as ItemData
-	if not can_receive_item(item, target):
+	var recovery := get_item_recovery(item, target)
+	if recovery == Vector2i.ZERO:
 		return false
-	var old_hp := target.current_hp
-	var old_mp := target.current_mp
-	target.restore_hp(item.hp_restore)
-	target.restore_mp(item.mp_restore)
+	if recovery.x > 0:
+		target.restore_hp(recovery.x)
+	if recovery.y > 0:
+		target.restore_mp(recovery.y)
 	InventoryManager.remove_item(item_id, 1)
-	_announce_recovery(user, item.item_name, target, target.current_hp - old_hp, target.current_mp - old_mp)
+	_announce_recovery(user, item.item_name, target, recovery.x, recovery.y)
 	return true
 
-func _announce_recovery(user: CombatUnit, source_name: String, target: CombatUnit, hp_gained: int, mp_gained: int = 0) -> void:
+static func format_recovery(recovery: Vector2i) -> String:
 	var restored := PackedStringArray()
-	if hp_gained > 0:
-		restored.append("+%d HP" % hp_gained)
-	if mp_gained > 0:
-		restored.append("+%d MP" % mp_gained)
-	var suffix := " (%s)" % ", ".join(restored) if not restored.is_empty() else ""
+	if recovery.x > 0:
+		restored.append("+%d HP" % recovery.x)
+	if recovery.y > 0:
+		restored.append("+%d MP" % recovery.y)
+	return ", ".join(restored)
+
+func _announce_recovery(user: CombatUnit, source_name: String, target: CombatUnit, hp_gained: int, mp_gained: int = 0) -> void:
+	var restored := format_recovery(Vector2i(hp_gained, mp_gained))
+	var suffix := " (%s)" % restored if not restored.is_empty() else ""
 	_announce("%s uses %s on %s%s." % [get_combat_name(user), source_name, get_combat_name(target), suffix])
 
 func _on_unit_killed(unit: CombatUnit) -> void:

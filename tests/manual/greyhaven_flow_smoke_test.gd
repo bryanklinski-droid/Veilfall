@@ -1758,13 +1758,14 @@ func _verify_battle_keyboard() -> void:
 	_tap_key(KEY_Z)
 	_expect("Small Potion x2" == _battle_focus_text(), "Z opens the items list and shows the correct count")
 	_tap_key(KEY_Z)
+	_expect(_battle_focus_text() == "Aria  54/120 HP  (+50 HP)", "A badly hurt target previews the potion’s full 50 HP")
 	_tap_key(KEY_DOWN)
 	_expect(_battle_focus_text() == "Back" and elara.current_hp == elara.character_data.max_hp, "Potion targeting skips a full-health ally")
 	_tap_key(KEY_X)
 	elara.current_hp = elara.character_data.max_hp - 7 # A potion should report only the HP this target can gain.
 	_tap_key(KEY_Z)
 	_tap_key(KEY_DOWN)
-	_expect("Elara" in _battle_focus_text(), "Down selects Elara as the item target")
+	_expect(_battle_focus_text() == "Elara  %d/%d HP  (+7 HP)" % [elara.current_hp, elara.character_data.max_hp], "Elara’s target row previews only the 7 HP she is missing")
 	_tap_key(KEY_X)
 	_expect("Small Potion x2" == _battle_focus_text() and InventoryManager.get_item_count(POTION) == 2, "Canceling an item target does not consume it")
 	_tap_key(KEY_Z)
@@ -1816,6 +1817,25 @@ func _verify_paired_battle_keyboard() -> void:
 	var name_a := base_name + " A"
 	var name_b := base_name + " B"
 	_expect(first_hp == second.current_hp and name_a in ui.status_label.text and name_b in ui.status_label.text, "Matching, full-health goblins get distinct labels in the HP list")
+	var aria := manager.party_units[0]
+	var elara := manager.party_units[1]
+	aria.current_hp = aria.character_data.max_hp
+	aria.current_mp = aria.character_data.max_mp - 4
+	elara.current_hp = elara.character_data.max_hp - 5
+	elara.current_mp = elara.character_data.max_mp
+	InventoryManager.items.clear()
+	InventoryManager.add_item("mana_potion", 1)
+	_tap_key(KEY_DOWN)
+	_tap_key(KEY_DOWN)
+	_tap_key(KEY_Z)
+	_expect(_battle_focus_text() == "Mana Potion x1", "Mana Potion can be reached through the keyboard item list")
+	_tap_key(KEY_Z)
+	_expect(_battle_focus_text() == "Aria  %d/%d MP  (+4 MP)" % [aria.current_mp, aria.character_data.max_mp], "A mana potion previews MP, not HP, with the actual recovery cap")
+	_tap_key(KEY_DOWN)
+	_expect(_battle_focus_text() == "Back", "A hurt ally with full MP is not shown as a mana potion target")
+	_tap_key(KEY_X)
+	_tap_key(KEY_X)
+	_expect(manager.current_unit == aria and _battle_focus_text() == "Attack" and InventoryManager.get_item_count("mana_potion") == 1 and aria.current_mp == aria.character_data.max_mp - 4, "Canceling the mana preview leaves the turn, potion, and MP untouched")
 	_tap_key(KEY_Z)
 	_expect(_battle_focus_text().begins_with(name_a + " "), "The first identical-looking target is marked A")
 	_tap_key(KEY_DOWN)

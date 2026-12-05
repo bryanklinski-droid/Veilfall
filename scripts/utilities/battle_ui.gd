@@ -317,21 +317,28 @@ func _show_items() -> void:
 func _choose_item(item_id: String) -> void:
 	selected_item_id = item_id
 	var item := load("res://data/items/%s.tres" % item_id) as ItemData
-	var targets: Array[CombatUnit] = []
+	_clear_choices()
 	for unit in battle_manager.party_units:
-		if battle_manager.can_receive_item(item, unit):
-			targets.append(unit)
-	_choose_target("item", targets)
+		var recovery := battle_manager.get_item_recovery(item, unit)
+		if recovery == Vector2i.ZERO:
+			continue
+		var stats := PackedStringArray()
+		if recovery.x > 0:
+			stats.append("%d/%d HP" % [unit.current_hp, unit.character_data.max_hp])
+		if recovery.y > 0:
+			stats.append("%d/%d MP" % [unit.current_mp, unit.character_data.max_mp])
+		var label := "%s  %s  (%s)" % [battle_manager.get_combat_name(unit), ", ".join(stats), BattleManager.format_recovery(recovery)]
+		_add_choice(label, Callable(self, "_confirm_target").bind("item", unit))
+	show_message("Choose a target." if choices.get_child_count() > 0 else "No one can use this item right now.")
+	_add_back(_show_items)
 
 func _choose_target(action: String, targets: Array[CombatUnit]) -> void:
 	_clear_choices()
 	var previous := Callable(self, "_show_actions")
 	if action == "skill":
 		previous = _show_skills
-	elif action == "item":
-		previous = _show_items
 	if targets.is_empty():
-		show_message("No one can use this item right now." if action == "item" else "No valid targets.")
+		show_message("No valid targets.")
 	else:
 		show_message("Choose a target.")
 		for target in targets:
