@@ -4,16 +4,25 @@ const GATEHOUSE := "res://scenes/World/GreyhavenGatehouse.tscn"
 const ELARA := preload("res://scenes/World/greyhaven_elara.gd")
 const WAYPOINT := preload("res://scenes/World/greyhaven_waypoint.gd")
 const CHECKPOINT := Vector2(720, 431)
+const ANSWERS := [
+	"It's a job. I'll pay you later.",
+	"I saw violet veins in the chapel. Help me find out what's spreading.",
+]
 
 @onready var player: CharacterBody2D = $Gameplay/Player
 @onready var panel: PanelContainer = $HUD/Report
 @onready var body: Label = $HUD/Report/Lines/Body
 @onready var hint: Label = $HUD/Report/Lines/CloseHint
+@onready var choices: VBoxContainer = $HUD/Report/Lines/Choices
+@onready var choice_style := $HUD/Report/Lines/Choices/First.get_theme_stylebox("panel") as StyleBoxFlat
+@onready var selected_choice_style := choice_style.duplicate() as StyleBoxFlat
 var elara: Area2D
 var choosing := false
 var option := 0
 
 func _ready() -> void:
+	selected_choice_style.bg_color = Color(0.29, 0.18, 0.081)
+	selected_choice_style.border_color = Color(0.91, 0.68, 0.34)
 	GameState.world_progress.current_scene = scene_file_path
 	if GameState.world_progress.get("return_position", []) == [CHECKPOINT.x, CHECKPOINT.y]:
 		player.position = CHECKPOINT
@@ -38,14 +47,19 @@ func _offer() -> void:
 	choosing = true
 	option = 0
 	$HUD/Report/Lines/Speaker.text = "Elara"
+	body.text = "I don't sign on without knowing what I'm walking into. Why me?"
+	choices.show()
 	_draw_choice()
 	panel.show()
 	player.set_world_text_open(true)
 
 func _draw_choice() -> void:
-	var first := "›" if option == 0 else "  "
-	var second := "›" if option == 1 else "  "
-	body.text = "I don't sign on without knowing what I'm walking into. Why me?\n%s It's a job. I'll pay you later.\n%s I saw violet veins in the chapel. Help me find out what's spreading." % [first, second]
+	for i in range(ANSWERS.size()):
+		var row := choices.get_child(i) as PanelContainer
+		var label := row.get_node("Text") as Label
+		var selected := i == option
+		row.add_theme_stylebox_override("panel", selected_choice_style if selected else choice_style)
+		label.text = ("%s %s" % ["›" if selected else " ", ANSWERS[i]])
 	hint.text = "↑ ↓: Choose    Z: Answer    X: Leave"
 
 func _input(event: InputEvent) -> void:
@@ -64,6 +78,7 @@ func _input(event: InputEvent) -> void:
 			_close()
 		else:
 			choosing = false
+			choices.hide()
 			hint.text = "Z: Close"
 			if option == 0:
 				body.text = "I've heard that promise before. If there's something more to it, I'm still listening."
@@ -73,11 +88,10 @@ func _input(event: InputEvent) -> void:
 				GameState.recruit_companion("Elara")
 				elara.queue_free()
 				_update_objective()
-	elif event.physical_keycode == KEY_Z:
-		_close()
 
 func _close() -> void:
 	choosing = false
+	choices.hide()
 	panel.hide()
 	player.set_world_text_open(false)
 

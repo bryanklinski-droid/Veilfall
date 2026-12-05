@@ -649,13 +649,26 @@ func _verify_tavern(title: Node) -> void:
 	await _wait_for_physics()
 	_tap_key(KEY_Z)
 	_expect(panel.visible and not GameState.party.has("Elara"), "Talking does not automatically recruit Elara")
+	var choices := panel.get_node_or_null("Lines/Choices") as VBoxContainer
+	if not _expect(choices != null and choices.visible, "Elara’s answers appear as separate rows"):
+		return
+	var first := choices.get_node("First") as PanelContainer
+	var second := choices.get_node("Second") as PanelContainer
+	var selected_style := first.get_theme_stylebox("panel")
+	_expect(selected_style != second.get_theme_stylebox("panel") and (first.get_node("Text") as Label).text.begins_with("›"), "The selected reply has both a highlight and a marker")
+	_tap_key(KEY_DOWN)
+	_expect(second.get_theme_stylebox("panel") == selected_style and (second.get_node("Text") as Label).text.begins_with("›"), "Down moves the highlight and marker to the second reply")
+	_tap_key(KEY_X)
+	_expect(not panel.visible and not GameState.party.has("Elara"), "X leaves without answering")
 	_tap_key(KEY_Z)
-	_expect(not GameState.party.has("Elara"), "Elara turns down an unconvincing offer")
+	_expect(first.get_theme_stylebox("panel") == selected_style, "Reopening the conversation resets the selection")
+	_tap_key(KEY_Z)
+	_expect(not GameState.party.has("Elara") and not choices.visible, "Elara turns down an unconvincing offer and hides the choices")
 	_tap_key(KEY_Z)
 	_tap_key(KEY_Z)
 	_tap_key(KEY_DOWN)
 	_tap_key(KEY_Z)
-	_expect(GameState.party.count("Elara") == 1, "Explaining the chapel clue convinces Elara to join")
+	_expect(GameState.party.count("Elara") == 1 and not choices.visible, "Explaining the chapel clue convinces Elara to join")
 
 func _verify_tavern_save(title: Node) -> void:
 	(title.get("continue_button") as Button).pressed.emit()

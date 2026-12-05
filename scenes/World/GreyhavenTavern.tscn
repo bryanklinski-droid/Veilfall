@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://scenes/World/greyhaven_tavern.gd" id="1_approach"]
 [ext_resource type="PackedScene" path="res://scenes/World/player.tscn" id="2_player"]
@@ -21,6 +21,22 @@ content_margin_left = 20.0
 content_margin_right = 20.0
 content_margin_top = 12.0
 content_margin_bottom = 12.0
+
+[sub_resource type="StyleBoxFlat" id="choice"]
+content_margin_left = 12.0
+content_margin_top = 4.0
+content_margin_right = 12.0
+content_margin_bottom = 4.0
+bg_color = Color(0.084, 0.065, 0.047, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.33, 0.25, 0.19, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
 
 [node name="GreyhavenTavern" type="Node2D"]
 script = ExtResource("1_approach")
@@ -125,6 +141,27 @@ theme_override_font_sizes/font_size = 18
 [node name="Body" type="Label" parent="HUD/Report/Lines"]
 layout_mode = 2
 size_flags_vertical = 3
+autowrap_mode = 3
+
+[node name="Choices" type="VBoxContainer" parent="HUD/Report/Lines"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="First" type="PanelContainer" parent="HUD/Report/Lines/Choices"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("choice")
+
+[node name="Text" type="Label" parent="HUD/Report/Lines/Choices/First"]
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="Second" type="PanelContainer" parent="HUD/Report/Lines/Choices"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("choice")
+
+[node name="Text" type="Label" parent="HUD/Report/Lines/Choices/Second"]
+layout_mode = 2
 autowrap_mode = 3
 
 [node name="CloseHint" type="Label" parent="HUD/Report/Lines"]
