@@ -56,7 +56,7 @@ func _ready() -> void:
 
 	var body := Label.new()
 	body.name = "Body"
-	body.text = "Dungeons are dangerous. If you're defeated in one, you'll be captured. Check your HP and supplies before heading deeper."
+	body.text = "Dungeons are dangerous. If you're defeated in one, you'll be captured. Press X outside combat to check party HP, MP, and potions."
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(body)
 

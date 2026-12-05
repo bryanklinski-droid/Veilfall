@@ -248,6 +248,14 @@ func _play(title: Node) -> void:
 	var recovery_world := get_tree().current_scene
 	_expect(recovery_world.scene_file_path == WORLD, "Defeat returns to Greyhaven")
 	_expect(int(GameState.player_stats["hp"]) == expected_hp, "Defeat restores Aria to half HP")
+	var recovery_player := recovery_world.get_node("Gameplay/Player") as CharacterBody2D
+	var recovery_menu := recovery_player.get("menu_panel") as Panel
+	_tap_key(KEY_X)
+	var vitals := recovery_menu.get_node_or_null("PartyVitals") as Label
+	var aria := GameState.get_party_member("Aria")
+	var actual := "Aria  %d/%d HP  %d/%d MP" % [expected_hp, aria.max_hp, int(GameState.player_stats["mp"]), aria.max_mp]
+	_expect(recovery_menu.visible and vitals != null and actual in vitals.text, "The X menu shows Aria’s remaining HP and MP after a defeat")
+	_tap_key(KEY_X)
 	_expect(GameState.party_gold == old_gold and GameState.party_experience == old_xp, "Defeat awards no gold or XP")
 	_expect(not GameState.world_progress.completed_events.has(MARKER_ID), "Defeat does not clear the encounter")
 	_expect(not GameState.world_progress.has("pending_encounter"), "Defeat clears the pending encounter")
@@ -679,6 +687,11 @@ func _verify_tavern_save(title: Node) -> void:
 	var player := tavern.get_node("Gameplay/Player") as CharacterBody2D
 	_expect(player.position == Vector2(720, 431), "The tavern saves a safe checkpoint after recruitment")
 	_expect(tavern.get_node_or_null(ELARA) == null and GameState.party.count("Elara") == 1 and GameState.companions["Elara"]["recruited"], "Recruitment persists exactly once")
+	_tap_key(KEY_X)
+	var menu := player.get("menu_panel") as Panel
+	var vitals := menu.get_node_or_null("PartyVitals") as Label
+	_expect(menu.visible and vitals != null and "Elara  160/160 HP  25/25 MP" in vitals.text, "Continue shows Elara’s HP and MP alongside Aria’s")
+	_tap_key(KEY_X)
 	player.position = Vector2(720, 774)
 	await _wait_for_physics()
 	_tap_key(KEY_Z)

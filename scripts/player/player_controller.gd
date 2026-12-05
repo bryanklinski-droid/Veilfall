@@ -120,7 +120,7 @@ func _create_menu() -> void:
 
 	menu_panel = Panel.new()
 	menu_panel.position = Vector2(40, 174)
-	menu_panel.size = Vector2(420, 320)
+	menu_panel.size = Vector2(525, 320)
 	menu_panel.visible = false
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.045, 0.04, 0.06)
@@ -136,8 +136,16 @@ func _create_menu() -> void:
 	var instructions := Label.new()
 	instructions.name = "Instructions"
 	instructions.position = Vector2(20, 60)
-	instructions.size = Vector2(380, 240)
+	instructions.size = Vector2(180, 240)
+	instructions.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	menu_panel.add_child(instructions)
+
+	var vitals := Label.new()
+	vitals.name = "PartyVitals"
+	vitals.position = Vector2(218, 60)
+	vitals.size = Vector2(287, 240)
+	vitals.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	menu_panel.add_child(vitals)
 
 func _on_time_changed(_hour: int, _minute: int) -> void:
 	if menu_open:
@@ -158,3 +166,21 @@ func _update_menu() -> void:
 		"X — Close Menu",
 	])
 	instructions.text = "\n".join(lines)
+	var vitals: Label = menu_panel.get_node("PartyVitals")
+	vitals.text = _party_vitals_text()
+
+func _party_vitals_text() -> String:
+	var lines := PackedStringArray(["Party HP / MP", ""])
+	for member_id in GameState.party:
+		var member := GameState.get_party_member(member_id)
+		if member == null:
+			continue
+		var hp := member.hp
+		var mp := member.mp
+		if member_id == "Aria":
+			hp = int(GameState.player_stats.get("hp", hp))
+			mp = int(GameState.player_stats.get("mp", mp))
+		# Use the same ceiling as battles, including the companion's bond bonus.
+		var max_hp := member.max_hp + BondManager.get_bond_stat_bonus(member.display_name, "max_hp")
+		lines.append("%s  %d/%d HP  %d/%d MP" % [member.display_name, maxi(1, hp), max_hp, maxi(0, mp), member.max_mp])
+	return "\n".join(lines)
