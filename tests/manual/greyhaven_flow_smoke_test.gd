@@ -305,6 +305,7 @@ func _verify_controls(player: CharacterBody2D, chest: Area2D) -> void:
 	var hud_backdrop := get_tree().current_scene.get_node("HUD/Backdrop") as Control
 	_expect(not menu.get_rect().intersects(hud_backdrop.get_rect()), "The open menu does not overlap the area HUD")
 	var instructions := menu.get_node("Instructions") as Label
+	_expect(instructions.text.contains("Small Potion: 0\nLarge Potion: 0\nMana Potion: 0"), "A fresh inventory displays zero for all three potions")
 	var original_minute := TimeManager.get_game_minute()
 	_expect(instructions.text.contains("Day %d, %s" % [TimeManager.current_day, TimeManager.get_time_string()]) and not instructions.text.contains("Days Remaining"), "The menu shows the real day and time instead of an inactive countdown")
 	TimeManager.set_time(14, 37)
@@ -1417,6 +1418,8 @@ func _prepare_interrupted_save() -> void:
 	GameState.party_gold = 63
 	TimeManager.restore_game_minute(1806)
 	InventoryManager.add_item(POTION, 2)
+	InventoryManager.add_item("large_potion", 3)
+	InventoryManager.add_item("mana_potion", 4)
 	_expect(SaveManager.save_game(), "The next save atomically replaces the first")
 	var before := FileAccess.get_file_as_string(SaveManager.SAVE_PATH)
 	GameState.party_gold = 87
@@ -1440,6 +1443,8 @@ func _verify_primary_continue(title: Node) -> void:
 	var menu := get_tree().current_scene.get_node("Gameplay/Player").get("menu_panel") as Panel
 	_tap_key(KEY_X)
 	_expect(menu.visible and (menu.get_node("Instructions") as Label).text.contains("Day 2, 06:06"), "The field menu displays the restored day and time after Continue")
+	var instructions := menu.get_node("Instructions") as Label
+	_expect(instructions.text.contains("Small Potion: 2\nLarge Potion: 3\nMana Potion: 4"), "Continue displays separate counts for all three saved potion types")
 	_tap_key(KEY_X)
 	GameState.party_gold = 87
 	_expect(SaveManager.save_game(), "A new committed checkpoint rotates an intact previous copy")

@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_i8k3j")
 item_id = "large_potion"
-display_name = "Large Potion"
+item_name = "Large Potion"
 description = "A powerful healing potion that restores a substantial amount of HP."
 item_type = "consumable"
 hp_restore = 80

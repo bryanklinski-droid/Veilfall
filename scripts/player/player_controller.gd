@@ -6,6 +6,11 @@ extends CharacterBody2D
 
 const SPRITE_BASE_POSITION := Vector2(0.0, -35.0)
 const SPRITE_BASE_SCALE := Vector2(0.15, 0.15)
+const MENU_POTIONS: Dictionary[String, ItemData] = {
+	"small_potion": preload("res://data/items/small_potion.tres"),
+	"large_potion": preload("res://data/items/large_potion.tres"),
+	"mana_potion": preload("res://data/items/mana_potion.tres"),
+}
 
 var menu_open := false
 var world_text_open := false
@@ -115,7 +120,7 @@ func _create_menu() -> void:
 
 	menu_panel = Panel.new()
 	menu_panel.position = Vector2(40, 174)
-	menu_panel.size = Vector2(420, 300)
+	menu_panel.size = Vector2(420, 320)
 	menu_panel.visible = false
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.045, 0.04, 0.06)
@@ -131,7 +136,7 @@ func _create_menu() -> void:
 	var instructions := Label.new()
 	instructions.name = "Instructions"
 	instructions.position = Vector2(20, 60)
-	instructions.size = Vector2(380, 210)
+	instructions.size = Vector2(380, 240)
 	menu_panel.add_child(instructions)
 
 func _on_time_changed(_hour: int, _minute: int) -> void:
@@ -141,4 +146,15 @@ func _on_time_changed(_hour: int, _minute: int) -> void:
 func _update_menu() -> void:
 	var instructions: Label = menu_panel.get_node("Instructions")
 	var companions := GameState.party.size() - 1
-	instructions.text = "Party: %d companion%s\nPotions: %d\nCorruption Stage: %d\nDay %d, %s\n\nArrow Keys — Move\nZ — Interact\nX — Close Menu" % [companions, "" if companions == 1 else "s", InventoryManager.get_item_count("small_potion"), GameState.corruption_stage, TimeManager.current_day, TimeManager.get_time_string()]
+	var lines := PackedStringArray(["Party: %d companion%s" % [companions, "" if companions == 1 else "s"]])
+	for item_id in MENU_POTIONS:
+		lines.append("%s: %d" % [MENU_POTIONS[item_id].item_name, InventoryManager.get_item_count(item_id)])
+	lines.append_array([
+		"Corruption Stage: %d" % GameState.corruption_stage,
+		"Day %d, %s" % [TimeManager.current_day, TimeManager.get_time_string()],
+		"",
+		"Arrow Keys — Move",
+		"Z — Interact",
+		"X — Close Menu",
+	])
+	instructions.text = "\n".join(lines)
