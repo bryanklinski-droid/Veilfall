@@ -1500,6 +1500,9 @@ func _verify_reward_settlement() -> void:
 	_fight_normally(manager)
 	_expect(crossed_threshold[0], "A real victory crosses Elara's bond threshold during payout")
 	_expect(manager.battle_over, "The fight finishes by normal battle actions")
+	var ui := get_tree().current_scene.get_node("BattleUI") as BattleUI
+	_expect("+8 XP" in ui.message_label.text and "+4 gold" in ui.message_label.text and "Loot: Small Potion x1" in ui.message_label.text, "Victory shows named loot and its count next to the earned XP and gold")
+	_expect(InventoryManager.get_item_count(POTION) == 1, "Victory lists the same one potion that entered the inventory")
 	_expect_paid_reward()
 	await get_tree().scene_changed
 	_expect(get_tree().current_scene.scene_file_path == CAVES, "A settled victory returns to the cave")
@@ -1797,6 +1800,7 @@ func _verify_battle_keyboard() -> void:
 			break
 		_tap_key(KEY_Z)
 	_expect(manager.battle_over and enemy.is_defeated() and not ui.keyboard_hint.visible, "The player can finish a real battle entirely by keyboard")
+	_expect("VICTORY!" in ui.message_label.text and "Loot:" not in ui.message_label.text, "A victory without any drops does not show an empty loot line")
 	var final_history := _visible_battle_history(ui)
 	_expect(not final_history.is_empty() and final_history.size() <= 3 and "hits Goblin Lookout" in final_history[0] and not final_history.any(func(line: String): return "Small Potion" in line), "Victory retains the final hit and drops older messages from the three-row history")
 	await get_tree().scene_changed

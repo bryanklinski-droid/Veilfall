@@ -79,13 +79,36 @@ func _on_battle_ended(victory: bool, rewards: Dictionary) -> void:
 	SaveManager.save_completed_update(_settle_battle.bind(victory, rewards, str(pending.get("id", "")), origin, destination, captured))
 
 	if victory:
-		battle_ui.show_result("VICTORY!  +%d XP  +%d gold\nReturning to the last area..." % [int(rewards.get("experience", 0)), int(rewards.get("gold", 0))])
+		battle_ui.show_result(_victory_summary(rewards))
 	elif captured:
 		battle_ui.show_result("CAPTURED. The goblins take you to the holding room." if origin == GOBLIN_CAVE else "CAPTURED. The dungeon guards take you to a holding cell.")
 	else:
 		battle_ui.show_result("DEFEAT.  The party regroups.")
 	await get_tree().create_timer(1.8).timeout
 	get_tree().change_scene_to_file(destination)
+
+func _victory_summary(rewards: Dictionary) -> String:
+	var experience := maxi(0, int(rewards.get("experience", 0)))
+	var gold := maxi(0, int(rewards.get("gold", 0)))
+	var result := "VICTORY!  +%d XP  +%d gold" % [experience, gold]
+	var items: Dictionary = rewards.get("items", {})
+	var item_ids := items.keys()
+	item_ids.sort()
+	var drops := PackedStringArray()
+	for item_id in item_ids:
+		var amount := int(items[item_id])
+		if amount <= 0:
+			continue
+		var name := str(item_id).capitalize()
+		var path := "res://data/items/%s.tres" % item_id
+		if ResourceLoader.exists(path):
+			var item := load(path) as ItemData
+			if item != null and not item.item_name.strip_edges().is_empty():
+				name = item.item_name
+		drops.append("%s x%d" % [name, amount])
+	if not drops.is_empty():
+		result += "\nLoot: " + ", ".join(drops)
+	return result + "\nReturning to the last area..."
 
 func _settle_battle(victory: bool, rewards: Dictionary, encounter_id: String, origin: String, destination: String, captured: bool) -> void:
 	if victory:
