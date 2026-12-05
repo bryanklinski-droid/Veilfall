@@ -1307,7 +1307,7 @@ func _verify_captain(title: Node) -> void:
 			warned[0] = true
 	)
 	_fight_normally(manager)
-	_expect(enemy.phase_skill_used and enemy.current_mp == 0 and not warned[0] and not "CHARGING" in ui.status_label.text, "The Captain uses Arcane Strike without a warning")
+	_expect(enemy.phase_skill_used and enemy.current_mp == 0 and not warned[0] and not "CHARGING" in ui.enemy_status_label.text, "The Captain uses Arcane Strike without a warning")
 	if not _expect(manager.battle_over, "Normal party actions resolve the boss fight"):
 		return
 	await get_tree().scene_changed
@@ -2011,7 +2011,7 @@ func _verify_paired_battle_keyboard() -> void:
 	var base_name := first.character_data.display_name
 	var name_a := base_name + " A"
 	var name_b := base_name + " B"
-	_expect(first_hp == second.current_hp and name_a in ui.status_label.text and name_b in ui.status_label.text, "Matching, full-health goblins get distinct labels in the HP list")
+	_expect(first_hp == second.current_hp and name_a in ui.enemy_status_label.text and name_b in ui.enemy_status_label.text, "Matching, full-health goblins get distinct labels in the HP list")
 	var aria := manager.party_units[0]
 	var elara := manager.party_units[1]
 	aria.current_hp = aria.character_data.max_hp
@@ -2040,7 +2040,7 @@ func _verify_paired_battle_keyboard() -> void:
 	_tap_key(KEY_Z)
 	_expect(second.is_defeated() and first.current_hp == first_hp, "Confirming B hits B, not A")
 	_expect(_visible_battle_history(ui).any(func(line: String): return ("hits " + name_b + " for") in line), "The damage report uses the same B label as targeting")
-	_expect((name_b + "    HP 0/") in ui.status_label.text and "[DEFEATED]" in ui.status_label.text, "The defeated goblin remains identifiable on the HP list")
+	_expect((name_b + "    HP 0/") in ui.enemy_status_label.text and "[DEFEATED]" in ui.enemy_status_label.text, "The defeated goblin remains identifiable on the HP list")
 	_tap_key(KEY_Z)
 	_expect(_battle_focus_text().begins_with(name_a + " ") and ui.choices.get_child_count() == 2, "The survivor stays A and the defeated B is no longer selectable")
 	for _turn in range(18):

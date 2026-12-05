@@ -6,12 +6,20 @@ signal result_confirmed(retry_save: bool)
 
 const RECENT_LIMIT := 3
 const COMPACT_HEIGHT := 600.0
+const STATUS_GROUP_GAP := 24
+const PARTY_COLUMN_GAP := 18
 
 var battle_manager: BattleManager
 var selected_skill: SkillData = null
 var selected_item_id := ""
 var waiting_for_input := false
-var status_label: Label
+var enemy_status_label: Label
+var _status_groups: BoxContainer
+var _party_status: Label
+var _party_status_extra: Label
+var _party_lines: Array[String] = []
+var _lane: HBoxContainer
+var _compact := false
 var message_label: Label
 var keyboard_hint: Label
 var active_portrait: TextureRect
@@ -76,17 +84,17 @@ func _build_ui() -> void:
 
 	# The portrait never takes mouse or keyboard focus. On small screens
 	# the controls and readouts retain their full width.
-	var lane := HBoxContainer.new()
-	lane.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	lane.add_theme_constant_override("separation", 28)
-	_column.add_child(lane)
+	_lane = HBoxContainer.new()
+	_lane.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_lane.add_theme_constant_override("separation", 28)
+	_column.add_child(_lane)
 	_details = VBoxContainer.new()
 	_details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	lane.add_child(_details)
+	_lane.add_child(_details)
 
 	_sidebar = VBoxContainer.new()
 	_sidebar.add_theme_constant_override("separation", 12)
-	lane.add_child(_sidebar)
+	_lane.add_child(_sidebar)
 	active_portrait = TextureRect.new()
 	active_portrait.name = "ActivePartyPortrait"
 	active_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -95,10 +103,16 @@ func _build_ui() -> void:
 	active_portrait.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_sidebar.add_child(active_portrait)
 
-	status_label = Label.new()
-	status_label.add_theme_font_size_override("font_size", 19)
-	status_label.add_theme_color_override("font_color", Color(0.9, 0.89, 0.95))
-	_details.add_child(status_label)
+	_status_groups = BoxContainer.new()
+	_details.add_child(_status_groups)
+
+	var party_group := _add_status_group("PARTY")
+	var party_columns := HBoxContainer.new()
+	party_columns.add_theme_constant_override("separation", PARTY_COLUMN_GAP)
+	party_group.add_child(party_columns)
+	_party_status = _add_status_label(party_columns)
+	_party_status_extra = _add_status_label(party_columns)
+	enemy_status_label = _add_status_label(_add_status_group("ENEMIES"))
 
 	message_label = Label.new()
 	message_label.text = "Choose an action."
@@ -155,19 +169,42 @@ func _build_ui() -> void:
 	get_viewport().size_changed.connect(_layout_screen)
 	_layout_screen()
 
+func _add_status_group(title: String) -> VBoxContainer:
+	var group := VBoxContainer.new()
+	group.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var heading := Label.new()
+	heading.text = title
+	heading.add_theme_font_size_override("font_size", 17)
+	heading.add_theme_color_override("font_color", Color(0.86, 0.67, 1.0))
+	group.add_child(heading)
+	_status_groups.add_child(group)
+	return group
+
+func _add_status_label(parent: Container) -> Label:
+	var label := Label.new()
+	label.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	label.add_theme_color_override("font_color", Color(0.9, 0.89, 0.95))
+	parent.add_child(label)
+	return label
+
 func _screen_extent() -> Vector2:
 	return get_viewport().get_visible_rect().size.min(Vector2(get_window().size))
 
 func _layout_screen() -> void:
 	var extent := _screen_extent()
-	var compact := extent.y < COMPACT_HEIGHT or extent.x < 840.0
-	var text_scale := clampf(get_viewport().get_visible_rect().size.x / maxf(extent.x, 1.0), 1.0, 1.35) if compact else 1.0
+	_compact = extent.y < COMPACT_HEIGHT or extent.x < 840.0
+	var text_scale := clampf(get_viewport().get_visible_rect().size.x / maxf(extent.x, 1.0), 1.0, 1.35) if _compact else 1.0
 	for side in ["left", "right", "top", "bottom"]:
-		_screen_margin.add_theme_constant_override("margin_" + side, 16 if compact else 28)
-	_column.add_theme_constant_override("separation", 9 if compact else 12)
-	_details.add_theme_constant_override("separation", 8 if compact else 14)
-	status_label.add_theme_font_size_override("font_size", roundi(17.0 * text_scale) if compact else 19)
-	message_label.custom_minimum_size.y = 32.0 if compact else 42.0
+		_screen_margin.add_theme_constant_override("margin_" + side, 16 if _compact else 28)
+	_column.add_theme_constant_override("separation", 9 if _compact else 12)
+	_details.add_theme_constant_override("separation", 8 if _compact else 14)
+	for label in [_party_status, _party_status_extra, enemy_status_label]:
+		label.add_theme_font_size_override("font_size", roundi(16.0 * text_scale) if _compact else 19)
+		label.add_theme_constant_override("line_spacing", 1)
+	choices.add_theme_constant_override("separation", 6 if _compact else 7)
+	for child in choices.get_children():
+		child.custom_minimum_size.y = 36 if _compact else 42
+	message_label.custom_minimum_size.y = 32.0 if _compact else 42.0
 	_recent_title.add_theme_font_size_override("font_size", roundi(13.0 * text_scale))
 	for row in _recent_rows:
 		row.add_theme_font_size_override("font_size", roundi(15.0 * text_scale))
@@ -183,6 +220,28 @@ func _layout_portrait() -> void:
 	if _recent_panel.get_parent() != holder:
 		_recent_panel.reparent(holder, false)
 	_sidebar.visible = show_sidebar
+	_layout_status()
+
+func _layout_status() -> void:
+	var available := get_viewport().get_visible_rect().size.x
+	available -= 2 * _screen_margin.get_theme_constant("margin_left")
+	if _sidebar.visible:
+		available -= _sidebar.get_combined_minimum_size().x + _lane.get_theme_constant("separation")
+
+	var split := _compact and _party_lines.size() > 3
+	var cut := ceili(_party_lines.size() / 2.0) if split else _party_lines.size()
+	_party_status.text = "\n".join(_party_lines.slice(0, cut))
+	_party_status_extra.text = "\n".join(_party_lines.slice(cut))
+	var enemy_width := enemy_status_label.get_minimum_size().x
+	var party_width := _party_status.get_minimum_size().x
+	var extra_width := _party_status_extra.get_minimum_size().x + PARTY_COLUMN_GAP
+	if split and party_width + extra_width > available:
+		split = false
+		_party_status.text = "\n".join(_party_lines)
+		party_width = _party_status.get_minimum_size().x
+	_party_status_extra.visible = split
+	_status_groups.vertical = party_width + (extra_width if split else 0.0) + STATUS_GROUP_GAP + enemy_width > available
+	_status_groups.add_theme_constant_override("separation", 6 if _status_groups.vertical else STATUS_GROUP_GAP)
 
 func _input(event: InputEvent) -> void:
 	if not waiting_for_input or not event is InputEventKey or not event.pressed:
@@ -216,18 +275,18 @@ func _move_choice_focus(direction: int) -> void:
 	buttons[next].grab_focus()
 
 func update_battle_display() -> void:
-	if battle_manager == null or status_label == null:
+	if battle_manager == null or enemy_status_label == null:
 		return
-	var lines: Array[String] = ["PARTY"]
+	_party_lines.clear()
 	for unit in battle_manager.party_units:
 		var tag := "  [GRABBED]" if unit.is_restrained else ""
-		lines.append("  %s    HP %d/%d   MP %d/%d%s" % [battle_manager.get_combat_name(unit), unit.current_hp, unit.character_data.max_hp, unit.current_mp, unit.character_data.max_mp, tag])
-	lines.append("")
-	lines.append("ENEMIES")
+		_party_lines.append("%s    HP %d/%d   MP %d/%d%s" % [battle_manager.get_combat_name(unit), unit.current_hp, unit.character_data.max_hp, unit.current_mp, unit.character_data.max_mp, tag])
+	var enemy_lines := PackedStringArray()
 	for unit in battle_manager.enemy_units:
 		var tag := " [DEFEATED]" if unit.is_defeated() else ""
-		lines.append("  %s    HP %d/%d%s" % [battle_manager.get_combat_name(unit), maxi(0, unit.current_hp), unit.character_data.max_hp, tag])
-	status_label.text = "\n".join(PackedStringArray(lines))
+		enemy_lines.append("%s    HP %d/%d%s" % [battle_manager.get_combat_name(unit), maxi(0, unit.current_hp), unit.character_data.max_hp, tag])
+	enemy_status_label.text = "\n".join(enemy_lines)
+	_layout_status()
 
 func show_action_menu(unit: CombatUnit) -> void:
 	if unit == null or battle_manager == null or battle_manager.battle_over:
@@ -359,7 +418,7 @@ func _show_actions() -> void:
 func _add_choice(text_value: String, callback: Callable) -> void:
 	var button := Button.new()
 	button.text = text_value
-	button.custom_minimum_size = Vector2(360, 42)
+	button.custom_minimum_size = Vector2(360, 36 if _compact else 42)
 	button.add_theme_font_size_override("font_size", 18)
 	button.add_theme_stylebox_override("focus", _choice_focus)
 	choices.add_child(button)
