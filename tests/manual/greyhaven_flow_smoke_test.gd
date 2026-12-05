@@ -73,7 +73,7 @@ func _ready() -> void:
 	reparent(tree.root)
 	# Most phases check the destination, not the result UI. Clear their
 	# results with the same input a player uses once synchronous assertions run.
-	if mode[0] not in ["reward_settlement", "capture_result_quit"]:
+	if mode[0] not in ["reward_settlement", "reward_retry", "capture_result_quit"]:
 		tree.scene_changed.connect(_connect_result_for_flow)
 	tree.create_timer(100.0 if mode[0] == "cave_cell" else (26.0 if mode[0] == "no_grind_route" else 18.0)).timeout.connect(func() -> void:
 		push_error("Greyhaven flow timed out waiting for a scene.")
@@ -1698,8 +1698,26 @@ func _verify_reward_retry(title: Node) -> void:
 	var manager := await _start_reward_patrol()
 	if manager == null:
 		return
+	var prior := FileAccess.get_file_as_string(SaveManager.SAVE_PATH)
+	_expect(DirAccess.make_dir_absolute(SaveManager.SAVE_STAGE) == OK, "The fixture blocks the battle checkpoint write")
 	_fight_normally(manager)
+	var battle := get_tree().current_scene
+	var ui := battle.get_node("BattleUI") as BattleUI
+	if not _expect("Checkpoint not saved" in ui.message_label.text and _battle_focus_text() == "Retry Save (Z)", "The result explains the failed save and defaults to Retry Save"):
+		DirAccess.remove_absolute(SaveManager.SAVE_STAGE)
+		return
+	_tap_key(KEY_DOWN)
+	_expect(_battle_focus_text() == "Continue Unsaved", "The unsaved path requires a separate choice")
+	_tap_key(KEY_UP)
+	_tap_key(KEY_Z)
+	_expect(get_tree().current_scene == battle and _battle_focus_text() == "Retry Save (Z)", "Retry stays on the result if the write still fails")
+	_expect(FileAccess.get_file_as_string(SaveManager.SAVE_PATH) == prior, "Failed result writes keep the pre-battle checkpoint")
+	_expect(InventoryManager.get_item_count(POTION) == 1 and GameState.party_gold == 31, "Repeated save attempts don't settle the rewards again")
+	_expect(DirAccess.remove_absolute(SaveManager.SAVE_STAGE) == OK, "The fixture unblocks the next save attempt")
+	_tap_key(KEY_Z)
+	_expect(get_tree().current_scene == battle and "Checkpoint saved" in ui.message_label.text and _battle_focus_text() == "Continue (Z)", "A successful retry confirms the save before continuing")
 	_expect_paid_reward()
+	_tap_key(KEY_Z)
 	await get_tree().scene_changed
 	_expect(not get_tree().current_scene.has_node("Gameplay/Encounter_" + REWARD_PATROL), "The retried patrol only pays once and remains defeated")
 

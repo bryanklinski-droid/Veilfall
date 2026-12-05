@@ -2,7 +2,7 @@ class_name BattleUI
 extends CanvasLayer
 
 signal action_selected(action: String, target: CombatUnit)
-signal result_confirmed
+signal result_confirmed(retry_save: bool)
 
 const RECENT_LIMIT := 3
 const COMPACT_HEIGHT := 600.0
@@ -407,20 +407,24 @@ func _refresh_combat_history() -> void:
 		row.text = _recent_combat[index] if index < shown else ""
 		row.max_lines_visible = 2 if index == 0 or not compact else 1
 
-func show_result(message: String) -> void:
+func show_result(message: String, save_failed := false) -> void:
 	keyboard_hint.hide()
 	_clear_choices()
 	show_message(message)
 	update_battle_display()
 	waiting_for_input = true
-	_add_choice("Continue (Z)", _confirm_result)
+	if save_failed:
+		_add_choice("Retry Save (Z)", _confirm_result.bind(true))
+		_add_choice("Continue Unsaved", _confirm_result.bind(false))
+	else:
+		_add_choice("Continue (Z)", _confirm_result.bind(false))
 
-func _confirm_result() -> void:
+func _confirm_result(retry_save: bool) -> void:
 	if not waiting_for_input:
 		return
 	waiting_for_input = false
 	_clear_choices()
-	result_confirmed.emit()
+	result_confirmed.emit(retry_save)
 
 func _on_turn_changed(unit: CombatUnit) -> void:
 	update_battle_display()

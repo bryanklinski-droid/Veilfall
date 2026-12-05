@@ -76,15 +76,25 @@ func _on_battle_ended(victory: bool, rewards: Dictionary) -> void:
 	var captured := not victory and origin in CAPTURE_ORIGINS and bool(pending.get("capture_on_defeat", false))
 	if captured:
 		destination = GOBLIN_CAVE if origin == GOBLIN_CAVE else HOLDING_CELL
-	SaveManager.save_completed_update(_settle_battle.bind(victory, rewards, str(pending.get("id", "")), origin, destination, captured))
+	var saved := SaveManager.save_completed_update(_settle_battle.bind(victory, rewards, str(pending.get("id", "")), origin, destination, captured))
 
+	var result := "DEFEAT.  The party regroups."
 	if victory:
-		battle_ui.show_result(_victory_summary(rewards))
+		result = _victory_summary(rewards)
 	elif captured:
-		battle_ui.show_result("CAPTURED. The goblins take you to the holding room." if origin == GOBLIN_CAVE else "CAPTURED. The dungeon guards take you to a holding cell.")
-	else:
-		battle_ui.show_result("DEFEAT.  The party regroups.")
-	await battle_ui.result_confirmed
+		result = "CAPTURED. The goblins take you to the holding room." if origin == GOBLIN_CAVE else "CAPTURED. The dungeon guards take you to a holding cell."
+
+	var had_save_error := not saved
+	while not saved:
+		battle_ui.show_result(result + "\nCheckpoint not saved. Quitting may lose this result.", true)
+		var retry_save: bool = await battle_ui.result_confirmed
+		if not retry_save:
+			break
+		# Rewards and the destination are already settled in memory. Only retry the write.
+		saved = SaveManager.save_game()
+	if saved:
+		battle_ui.show_result(result + ("\nCheckpoint saved." if had_save_error else ""))
+		await battle_ui.result_confirmed
 	get_tree().change_scene_to_file(destination)
 
 func _victory_summary(rewards: Dictionary) -> String:
