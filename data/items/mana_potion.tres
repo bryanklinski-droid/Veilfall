@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_i8k3j")
 item_id = "mana_potion"
-display_name = "Mana Potion"
+item_name = "Mana Potion"
 description = "Restores magical energy. Essential for spell-casting characters."
 item_type = "consumable"
 hp_restore = 0

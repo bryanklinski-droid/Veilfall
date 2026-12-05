@@ -204,8 +204,9 @@ func perform_skill(attacker: CombatUnit, skill: SkillData, target: CombatUnit) -
 			return false
 		attacker.current_mp -= skill.mp_cost
 		var healed := maxi(1, skill.power + attacker.character_data.get_magic() / 5)
+		var old_hp := target.current_hp
 		target.restore_hp(healed)
-		_announce("%s restores %s's HP." % [get_combat_name(attacker), get_combat_name(target)])
+		_announce_recovery(attacker, skill.skill_name, target, target.current_hp - old_hp)
 	else:
 		attacker.current_mp -= skill.mp_cost
 		var damage := maxi(1, skill.power + attacker.character_data.get_magic() / 5 - target.character_data.get_magic() / 10)
@@ -232,11 +233,22 @@ func _use_item(user: CombatUnit, item_id: String, target: CombatUnit) -> bool:
 	var item := load(item_path) as ItemData
 	if not can_receive_item(item, target):
 		return false
+	var old_hp := target.current_hp
+	var old_mp := target.current_mp
 	target.restore_hp(item.hp_restore)
 	target.restore_mp(item.mp_restore)
 	InventoryManager.remove_item(item_id, 1)
-	_announce("%s uses %s on %s." % [get_combat_name(user), item.item_name, get_combat_name(target)])
+	_announce_recovery(user, item.item_name, target, target.current_hp - old_hp, target.current_mp - old_mp)
 	return true
+
+func _announce_recovery(user: CombatUnit, source_name: String, target: CombatUnit, hp_gained: int, mp_gained: int = 0) -> void:
+	var restored := PackedStringArray()
+	if hp_gained > 0:
+		restored.append("+%d HP" % hp_gained)
+	if mp_gained > 0:
+		restored.append("+%d MP" % mp_gained)
+	var suffix := " (%s)" % ", ".join(restored) if not restored.is_empty() else ""
+	_announce("%s uses %s on %s%s." % [get_combat_name(user), source_name, get_combat_name(target), suffix])
 
 func _on_unit_killed(unit: CombatUnit) -> void:
 	unit.is_restrained = false

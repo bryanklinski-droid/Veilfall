@@ -1761,7 +1761,7 @@ func _verify_battle_keyboard() -> void:
 	_tap_key(KEY_DOWN)
 	_expect(_battle_focus_text() == "Back" and elara.current_hp == elara.character_data.max_hp, "Potion targeting skips a full-health ally")
 	_tap_key(KEY_X)
-	elara.current_hp = 100 # Add a second eligible target without spending anyone's turn.
+	elara.current_hp = elara.character_data.max_hp - 7 # A potion should report only the HP this target can gain.
 	_tap_key(KEY_Z)
 	_tap_key(KEY_DOWN)
 	_expect("Elara" in _battle_focus_text(), "Down selects Elara as the item target")
@@ -1773,12 +1773,12 @@ func _verify_battle_keyboard() -> void:
 	_expect("Aria" in _battle_focus_text(), "Up returns to the previous target")
 	_tap_key(KEY_DOWN)
 	_tap_key(KEY_Z)
-	_expect(InventoryManager.get_item_count(POTION) == 1 and elara.current_hp > 100 and aria.current_hp == 54, "Z uses one potion on the chosen ally")
+	_expect(InventoryManager.get_item_count(POTION) == 1 and elara.current_hp == elara.character_data.max_hp and aria.current_hp == 54, "Z uses one potion on the chosen ally")
 	_expect(manager.current_unit == elara and _battle_focus_text() == "Attack", "The next ally's turn gets working keyboard focus")
 	_expect(ui.active_portrait.texture == elara.character_data.portrait and ui.active_portrait.mouse_filter == Control.MOUSE_FILTER_IGNORE, "Elara's turn swaps portraits without taking menu focus")
 
 	var potion_history := _visible_battle_history(ui)
-	_expect(potion_history.any(func(line: String): return "Small Potion on Elara" in line), "Potion feedback remains visible after the next ally gets a turn")
+	_expect(potion_history.any(func(line: String): return "Small Potion on Elara (+7 HP)" in line), "A capped potion reports the actual 7 HP in the visible history on the next turn")
 	var enemy_hp := enemy.current_hp
 	_tap_key(KEY_Z)
 	_expect("Goblin Lookout" in _battle_focus_text(), "Keyboard opens the basic attack target picker")

@@ -12,6 +12,7 @@ func _ready() -> void:
 	original_inventory = InventoryManager.items.duplicate(true)
 	_test_starting_skills()
 	_test_item_usage()
+	_test_recovery_amounts()
 	_test_struggle()
 	_test_victory_and_rewards()
 	_test_grab_and_ally_rescue()
@@ -71,6 +72,31 @@ func _test_item_usage() -> void:
 	second_hero.current_hp = 20
 	_check(not second.execute_action("item", second_hero, null, "small_potion"), "missing potion cannot be used")
 	second.queue_free()
+
+func _test_recovery_amounts() -> void:
+	var manager := _make_battle()
+	var aria := manager.party_units[0]
+	var messages: Array[String] = []
+	manager.combat_message.connect(func(line: String) -> void: messages.append(line))
+	aria.grab_immunity_turns = 10
+	aria.current_hp = 20
+	aria.current_mp = aria.character_data.max_mp - 4
+	InventoryManager.items.clear()
+	InventoryManager.add_item("mana_potion", 2)
+	_check(manager.execute_action("item", aria, null, "mana_potion"), "a mana potion can target a unit missing MP")
+	_check(aria.current_mp == aria.character_data.max_mp and InventoryManager.get_item_count("mana_potion") == 1, "mana recovery is capped and consumes exactly one potion")
+	_check(messages.any(func(line: String): return "Mana Potion on Aria (+4 MP)" in line), "the mana potion reports 4 MP, not its nominal recovery or an HP gain")
+	messages.clear()
+	_check(not manager.execute_action("item", aria, null, "mana_potion") and InventoryManager.get_item_count("mana_potion") == 1, "a full-MP target does not consume a mana potion even if missing HP")
+	_check(not messages.any(func(line: String): return "+4 MP" in line), "a rejected potion does not report recovery")
+
+	var restore := load("res://data/skills/restore.tres") as SkillData
+	aria.current_hp = aria.character_data.max_hp - 6
+	var start_mp := aria.current_mp
+	_check(manager.execute_action("skill", aria, restore), "Restore can heal Aria in a real combat turn")
+	_check(aria.current_mp == start_mp - restore.mp_cost, "Restore spends the existing MP cost")
+	_check(messages.any(func(line: String): return "Restore on Aria (+6 HP)" in line), "Restore reports the actual 6 HP before the enemy turn")
+	manager.queue_free()
 
 func _test_struggle() -> void:
 	var manager := _make_battle()
