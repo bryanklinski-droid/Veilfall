@@ -16,6 +16,7 @@ const EAST_CHECKPOINT := Vector2(962, 588)
 const GATE_CHECKPOINT := Vector2(720, 486)
 
 @onready var objective: Label = $HUD/Objective
+@onready var progress: Label = $HUD/WardProgress
 
 func _ready() -> void:
 	GameState.world_progress.current_scene = scene_file_path
@@ -57,8 +58,15 @@ func _inspect(key: String) -> void:
 			if key not in events:
 				_mark(key, WEST_CHECKPOINT if key == WEST else EAST_CHECKPOINT)
 		OPEN:
-			if WEST in events and EAST in events and OPEN not in events:
-				_mark(OPEN, GATE_CHECKPOINT)
+			if OPEN not in events:
+				if WEST in events and EAST in events:
+					_mark(OPEN, GATE_CHECKPOINT)
+				elif WEST in events:
+					objective.text = "Seal still locked.\nPress Z at the east ward."
+				elif EAST in events:
+					objective.text = "Seal still locked.\nPress Z at the west ward."
+				else:
+					objective.text = "Seal still locked.\nPress Z at both side wards."
 		ORDERS:
 			if CAPTAIN_CLEARED in events and ORDERS not in events:
 				_mark(ORDERS, ORDERS_CHECKPOINT)
@@ -76,6 +84,9 @@ func _refresh() -> void:
 	$WestGlow.visible = WEST not in events
 	$EastGlow.visible = EAST not in events
 	$Gate.visible = OPEN not in events
+	progress.visible = OPEN not in events
+	progress.text = "Wards quiet: %d / 2" % (int(WEST in events) + int(EAST in events))
+	$HUD/Backdrop.offset_bottom = 194 if progress.visible else 174
 	$Bounds/Seal.set_deferred("disabled", OPEN in events)
 	if OPEN in events:
 		var seal := $Gameplay.get_node_or_null("NorthSeal")
@@ -83,11 +94,11 @@ func _refresh() -> void:
 			seal.remove_from_group("interactable")
 			seal.queue_free()
 	if ORDERS in events:
-		objective.text = "The orders name a stronghold. Return south with the evidence."
+		objective.text = "The orders name a stronghold.\nReturn south with the evidence."
 	elif CAPTAIN_CLEARED in events:
 		if not $Gameplay.has_node("CaptainOrders"):
 			_add_point("CaptainOrders", ORDERS, Vector2(720, 305))
-		objective.text = "Vane defeated. Press Z at the banner to read his orders."
+		objective.text = "Vane defeated.\nPress Z at the banner for his orders."
 	elif OPEN in events:
 		if not $Gameplay.has_node("Encounter_" + CAPTAIN):
 			var captain := ENCOUNTER.new()
@@ -97,12 +108,12 @@ func _refresh() -> void:
 			captain.capture_on_defeat = true
 			captain.position = Vector2(772, 328)
 			$Gameplay.add_child(captain)
-		objective.text = "Seal lifted. Press Z to challenge Aldric Vane, the Crimson Captain."
+		objective.text = "Seal lifted. Press Z to challenge\nAldric Vane, the Crimson Captain."
 	elif WEST in events and EAST in events:
-		objective.text = "Both wards are quiet. Press Z at the north seal."
+		objective.text = "Both wards are quiet.\nPress Z at the north seal."
 	elif WEST in events:
-		objective.text = "West ward quiet. Press Z at the east ward."
+		objective.text = "West ward quiet.\nPress Z at the east ward."
 	elif EAST in events:
-		objective.text = "East ward quiet. Press Z at the west ward."
+		objective.text = "East ward quiet.\nPress Z at the west ward."
 	else:
-		objective.text = "Press Z at the east and west wards to unseal the north chamber."
+		objective.text = "Press Z at both side wards.\nThen return to the north seal."

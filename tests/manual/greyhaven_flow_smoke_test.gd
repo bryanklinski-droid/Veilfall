@@ -1239,6 +1239,7 @@ func _verify_crypt_west(title: Node) -> void:
 	await _wait_for_physics()
 	_tap_key(KEY_Z)
 	_expect(not CRYPT_OPEN in GameState.world_progress.completed_events, "Pressing Z before activating the wards cannot open the seal")
+	_expect("Seal still locked" in (crypt.get_node("HUD/Objective") as Label).text and "0 / 2" in (crypt.get_node("HUD/WardProgress") as Label).text, "The seal explains the lock and shows zero wards quiet")
 	player.position = Vector2(478, 572)
 	await _wait_for_physics()
 	_tap_key(KEY_Z)
@@ -1256,16 +1257,18 @@ func _verify_crypt_east(title: Node) -> void:
 	var player := crypt.get_node("Gameplay/Player") as CharacterBody2D
 	_expect(player.position == Vector2(478, 588), "Continue resumes at the ward checkpoint")
 	_expect(GameState.world_progress.completed_events.count(WEST_WARD) == 1, "Continue remembers the west ward")
+	_expect("1 / 2" in (crypt.get_node("HUD/WardProgress") as Label).text and "east ward" in (crypt.get_node("HUD/Objective") as Label).text, "Continue shows the remaining ward and one of two progress")
 	player.position = Vector2(962, 572)
 	await _wait_for_physics()
 	_tap_key(KEY_Z)
 	_expect(GameState.world_progress.completed_events.count(EAST_WARD) == 1, "Z activates the east ward")
-	_expect("Both wards" in (crypt.get_node("HUD/Objective") as Label).text, "Two wards point the player back to the seal")
+	_expect("Both wards" in (crypt.get_node("HUD/Objective") as Label).text and "2 / 2" in (crypt.get_node("HUD/WardProgress") as Label).text, "Two wards point the player back to the seal and show full progress")
 	player.position = Vector2(720, 464)
 	await _wait_for_physics()
 	_tap_key(KEY_Z)
 	await _wait_for_physics()
 	_expect(GameState.world_progress.completed_events.count(CRYPT_OPEN) == 1, "Both wards let Z open the seal")
+	_expect(not (crypt.get_node("HUD/WardProgress") as Label).visible, "Opening the seal replaces ward progress with the next objective")
 	_expect(not player.test_move(Transform2D(0.0, Vector2(720, 485)), Vector2(0, -160)), "After opening the seal, the chamber is physically reachable")
 
 func _verify_crypt_open(title: Node) -> void:

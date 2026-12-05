@@ -104,7 +104,7 @@ position = Vector2(720,805)
 offset_left = 18.0
 offset_top = 18.0
 offset_right = 389.0
-offset_bottom = 155.0
+offset_bottom = 194.0
 color = Color(0.025, 0.023, 0.034, 0.87)
 mouse_filter = 2
 
@@ -118,12 +118,20 @@ text = "SHADOW CRYPT"
 [node name="Controls" type="Label" parent="HUD"]
 offset_left = 39.0
 offset_top = 69.0
-theme_override_font_sizes/font_size = 12
+theme_override_font_sizes/font_size = 15
 text = "ARROWS Move     Z Interact     X Menu"
 
 [node name="Objective" type="Label" parent="HUD"]
 offset_left = 39.0
-offset_top = 101.0
+offset_top = 96.0
 offset_right = 372.0
 theme_override_colors/font_color = Color(0.95,0.85,0.65,1)
+theme_override_font_sizes/font_size = 18
 autowrap_mode = 3
+
+[node name="WardProgress" type="Label" parent="HUD"]
+offset_left = 39.0
+offset_top = 157.0
+offset_right = 372.0
+theme_override_colors/font_color = Color(0.76,0.88,0.95,1)
+theme_override_font_sizes/font_size = 19
