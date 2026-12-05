@@ -79,7 +79,7 @@ func execute_action(action: String, target: CombatUnit = null, skill: SkillData 
 	if current_unit == null or not current_unit.is_player or battle_over:
 		return false
 	if current_unit.is_restrained and action != "struggle":
-		_announce("%s is restrained! Struggle to break free." % current_unit.character_data.display_name)
+		_announce("%s is restrained! Struggle to break free." % get_combat_name(current_unit))
 		return false
 
 	var succeeded := false
@@ -90,7 +90,7 @@ func execute_action(action: String, target: CombatUnit = null, skill: SkillData 
 				succeeded = true
 		"defend":
 			current_unit.is_defending = true
-			_announce("%s braces for the next attack." % current_unit.character_data.display_name)
+			_announce("%s braces for the next attack." % get_combat_name(current_unit))
 			succeeded = true
 		"skill":
 			succeeded = perform_skill(current_unit, skill, target)
@@ -102,16 +102,16 @@ func execute_action(action: String, target: CombatUnit = null, skill: SkillData 
 				current_unit.is_restrained = false
 				current_unit.struggle_attempts = 0
 				current_unit.grab_immunity_turns = 1
-				_announce("%s breaks free!" % current_unit.character_data.display_name)
+				_announce("%s breaks free!" % get_combat_name(current_unit))
 			else:
-				_announce("%s struggles, but the grip holds!" % current_unit.character_data.display_name)
+				_announce("%s struggles, but the grip holds!" % get_combat_name(current_unit))
 			succeeded = true
 		"rescue":
 			if target != null and target.is_player and target.is_restrained and not target.is_defeated():
 				target.is_restrained = false
 				target.struggle_attempts = 0
 				target.grab_immunity_turns = 1
-				_announce("%s rescues %s!" % [current_unit.character_data.display_name, target.character_data.display_name])
+				_announce("%s rescues %s!" % [get_combat_name(current_unit), get_combat_name(target)])
 				succeeded = true
 
 	if not succeeded:
@@ -152,7 +152,7 @@ func _enemy_act() -> void:
 	if not target.is_restrained and target.grab_immunity_turns == 0 and randf() < 0.35:
 		target.is_restrained = true
 		target.struggle_attempts = 0
-		_announce("%s grabs %s! Struggle or have an ally rescue them." % [current_unit.character_data.display_name, target.character_data.display_name])
+		_announce("%s grabs %s! Struggle or have an ally rescue them." % [get_combat_name(current_unit), get_combat_name(target)])
 		unit_acted.emit(current_unit, "grab")
 	else:
 		_perform_attack(current_unit, target)
@@ -182,7 +182,7 @@ func _perform_attack(attacker: CombatUnit, defender: CombatUnit) -> void:
 	var old_hp := defender.current_hp
 	defender.take_damage(damage)
 	var dealt := old_hp - defender.current_hp
-	_announce("%s hits %s for %d damage." % [attacker.character_data.display_name, defender.character_data.display_name, dealt])
+	_announce("%s hits %s for %d damage." % [get_combat_name(attacker), get_combat_name(defender), dealt])
 	if defender.is_defeated():
 		_on_unit_killed(defender)
 		_check_battle_end()
@@ -200,18 +200,18 @@ func perform_skill(attacker: CombatUnit, skill: SkillData, target: CombatUnit) -
 		return false
 	if heals:
 		if target.current_hp >= target.character_data.max_hp:
-			_announce("%s is already at full HP." % target.character_data.display_name)
+			_announce("%s is already at full HP." % get_combat_name(target))
 			return false
 		attacker.current_mp -= skill.mp_cost
 		var healed := maxi(1, skill.power + attacker.character_data.get_magic() / 5)
 		target.restore_hp(healed)
-		_announce("%s restores %s's HP." % [attacker.character_data.display_name, target.character_data.display_name])
+		_announce("%s restores %s's HP." % [get_combat_name(attacker), get_combat_name(target)])
 	else:
 		attacker.current_mp -= skill.mp_cost
 		var damage := maxi(1, skill.power + attacker.character_data.get_magic() / 5 - target.character_data.get_magic() / 10)
 		var old_hp := target.current_hp
 		target.take_damage(damage)
-		_announce("%s uses %s on %s for %d damage." % [attacker.character_data.display_name, skill.skill_name, target.character_data.display_name, old_hp - target.current_hp])
+		_announce("%s uses %s on %s for %d damage." % [get_combat_name(attacker), skill.skill_name, get_combat_name(target), old_hp - target.current_hp])
 		if target.is_defeated():
 			_on_unit_killed(target)
 			_check_battle_end()
@@ -235,7 +235,7 @@ func _use_item(user: CombatUnit, item_id: String, target: CombatUnit) -> bool:
 	target.restore_hp(item.hp_restore)
 	target.restore_mp(item.mp_restore)
 	InventoryManager.remove_item(item_id, 1)
-	_announce("%s uses %s on %s." % [user.character_data.display_name, item.item_name, target.character_data.display_name])
+	_announce("%s uses %s on %s." % [get_combat_name(user), item.item_name, get_combat_name(target)])
 	return true
 
 func _on_unit_killed(unit: CombatUnit) -> void:
@@ -272,6 +272,26 @@ func _check_battle_end() -> bool:
 		battle_ended.emit(false, {})
 		return true
 	return false
+
+func get_combat_name(unit: CombatUnit) -> String:
+	var base_name := unit.character_data.display_name
+	if unit.is_player:
+		return base_name
+
+	# Use formation order, including defeated enemies, so labels never change
+	# as entries leave the target picker. Do not modify the character resource.
+	var match_count := 0
+	var member_number := 0
+	for enemy in enemy_units:
+		if enemy.character_data.display_name != base_name:
+			continue
+		match_count += 1
+		if enemy == unit:
+			member_number = match_count
+	if match_count <= 1 or member_number == 0:
+		return base_name
+	var suffix := String.chr(64 + member_number) if member_number <= 26 else str(member_number)
+	return "%s %s" % [base_name, suffix]
 
 func get_valid_targets(unit: CombatUnit) -> Array[CombatUnit]:
 	if unit.is_player:

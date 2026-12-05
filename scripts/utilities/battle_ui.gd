@@ -220,12 +220,12 @@ func update_battle_display() -> void:
 	var lines: Array[String] = ["PARTY"]
 	for unit in battle_manager.party_units:
 		var tag := "  [GRABBED]" if unit.is_restrained else ""
-		lines.append("  %s    HP %d/%d   MP %d/%d%s" % [unit.character_data.display_name, unit.current_hp, unit.character_data.max_hp, unit.current_mp, unit.character_data.max_mp, tag])
+		lines.append("  %s    HP %d/%d   MP %d/%d%s" % [battle_manager.get_combat_name(unit), unit.current_hp, unit.character_data.max_hp, unit.current_mp, unit.character_data.max_mp, tag])
 	lines.append("")
 	lines.append("ENEMIES")
 	for unit in battle_manager.enemy_units:
 		var tag := " [DEFEATED]" if unit.is_defeated() else ""
-		lines.append("  %s    HP %d/%d%s" % [unit.character_data.display_name, maxi(0, unit.current_hp), unit.character_data.max_hp, tag])
+		lines.append("  %s    HP %d/%d%s" % [battle_manager.get_combat_name(unit), maxi(0, unit.current_hp), unit.character_data.max_hp, tag])
 	status_label.text = "\n".join(PackedStringArray(lines))
 
 func show_action_menu(unit: CombatUnit) -> void:
@@ -236,10 +236,10 @@ func show_action_menu(unit: CombatUnit) -> void:
 	selected_item_id = ""
 	_clear_choices()
 	if unit.is_restrained:
-		show_message("%s is grabbed! Struggle to escape." % unit.character_data.display_name)
+		show_message("%s is grabbed! Struggle to escape." % battle_manager.get_combat_name(unit))
 		_add_choice("Struggle (escape by the second try)", Callable(self, "_choose_action").bind("struggle"))
 		return
-	show_message("%s's turn — choose an action." % unit.character_data.display_name)
+	show_message("%s's turn — choose an action." % battle_manager.get_combat_name(unit))
 	_add_choice("Attack", Callable(self, "_choose_action").bind("attack"))
 	_add_choice("Skill", Callable(self, "_choose_action").bind("skill"))
 	_add_choice("Item", Callable(self, "_choose_action").bind("item"))
@@ -335,7 +335,7 @@ func _choose_target(action: String, targets: Array[CombatUnit]) -> void:
 	else:
 		show_message("Choose a target.")
 		for target in targets:
-			_add_choice("%s  (%d HP)" % [target.character_data.display_name, target.current_hp], Callable(self, "_confirm_target").bind(action, target))
+			_add_choice("%s  (%d HP)" % [battle_manager.get_combat_name(target), target.current_hp], Callable(self, "_confirm_target").bind(action, target))
 	_add_back(previous)
 
 func _confirm_target(action: String, target: CombatUnit) -> void:
@@ -415,7 +415,7 @@ func _on_turn_changed(unit: CombatUnit) -> void:
 	else:
 		waiting_for_input = false
 		_clear_choices()
-		show_message("%s is acting." % unit.character_data.display_name)
+		show_message("%s is acting." % battle_manager.get_combat_name(unit))
 
 func _on_unit_acted(_unit: CombatUnit, _action: String) -> void:
 	update_battle_display()

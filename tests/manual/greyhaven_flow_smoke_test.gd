@@ -1528,7 +1528,7 @@ func _verify_reward_retry(title: Node) -> void:
 	_expect(not get_tree().current_scene.has_node("Gameplay/Encounter_" + REWARD_PATROL), "The retried patrol only pays once and remains defeated")
 
 func _start_reward_patrol() -> BattleManager:
-	var manager := await _enter_first_cave_patrol()
+	var manager := await _enter_cave_patrol()
 	if manager == null:
 		return null
 	# Make the test loot deterministic without altering the enemy's shared resource.
@@ -1538,9 +1538,9 @@ func _start_reward_patrol() -> BattleManager:
 	manager.party_units[0].current_hp = 98
 	return manager
 
-func _enter_first_cave_patrol() -> BattleManager:
+func _enter_cave_patrol(patrol_id: String = REWARD_PATROL) -> BattleManager:
 	var cave := get_tree().current_scene
-	var marker := cave.get_node_or_null("Gameplay/Encounter_" + REWARD_PATROL) as Area2D
+	var marker := cave.get_node_or_null("Gameplay/Encounter_" + patrol_id) as Area2D
 	if not _expect(marker != null, "The undefeated patrol is available for a normal encounter"):
 		return null
 	(cave.get_node("Gameplay/Player") as Node2D).position = marker.position + Vector2(0, 14)
@@ -1574,7 +1574,7 @@ func _verify_potion_quit() -> void:
 	SaveManager.save_game()
 	get_tree().change_scene_to_file(CAVES)
 	await get_tree().scene_changed
-	var manager := await _enter_first_cave_patrol()
+	var manager := await _enter_cave_patrol()
 	if manager == null:
 		return
 	var primary := FileAccess.get_file_as_string(SaveManager.SAVE_PATH)
@@ -1594,7 +1594,7 @@ func _verify_potion_retry(title: Node) -> void:
 	await get_tree().scene_changed
 	_expect(get_tree().current_scene.scene_file_path == CAVES and int(GameState.player_stats.hp) == 54 and InventoryManager.get_item_count(POTION) == 2, "Continue restores both pre-fight HP and unspent potions")
 	_expect(TimeManager.get_game_minute() == 1439 and not GameState.world_progress.has("pending_encounter"), "Continue returns to the last complete checkpoint, not a partially saved turn")
-	var manager := await _enter_first_cave_patrol()
+	var manager := await _enter_cave_patrol()
 	if manager == null:
 		return
 	_use_potion_in_fixture_battle(manager)
@@ -1722,7 +1722,7 @@ func _verify_battle_keyboard() -> void:
 	GameState.world_progress.completed_events.append("dungeon_tutorial_seen")
 	get_tree().change_scene_to_file(CAVES)
 	await get_tree().scene_changed
-	var manager := await _enter_first_cave_patrol()
+	var manager := await _enter_cave_patrol()
 	if manager == null:
 		return
 	var ui := get_tree().current_scene.get_node("BattleUI") as BattleUI
@@ -1799,7 +1799,42 @@ func _verify_battle_keyboard() -> void:
 	var final_history := _visible_battle_history(ui)
 	_expect(not final_history.is_empty() and final_history.size() <= 3 and "hits Goblin Lookout" in final_history[0] and not final_history.any(func(line: String): return "Small Potion" in line), "Victory retains the final hit and drops older messages from the three-row history")
 	await get_tree().scene_changed
-	_expect(get_tree().current_scene.scene_file_path == CAVES, "Keyboard combat returns to the normal cave checkpoint")
+	if _expect(get_tree().current_scene.scene_file_path == CAVES, "Keyboard combat returns to the normal cave checkpoint"):
+		await _verify_paired_battle_keyboard()
+
+func _verify_paired_battle_keyboard() -> void:
+	var manager := await _enter_cave_patrol("goblin_caves_lookout_02")
+	if manager == null:
+		return
+	if not _expect(manager.enemy_units.size() == 2, "The normal cave entry loads the two-goblin patrol"):
+		return
+	var ui := get_tree().current_scene.get_node("BattleUI") as BattleUI
+	var first := manager.enemy_units[0]
+	var second := manager.enemy_units[1]
+	var first_hp := first.current_hp
+	var base_name := first.character_data.display_name
+	var name_a := base_name + " A"
+	var name_b := base_name + " B"
+	_expect(first_hp == second.current_hp and name_a in ui.status_label.text and name_b in ui.status_label.text, "Matching, full-health goblins get distinct labels in the HP list")
+	_tap_key(KEY_Z)
+	_expect(_battle_focus_text().begins_with(name_a + " "), "The first identical-looking target is marked A")
+	_tap_key(KEY_DOWN)
+	_expect(_battle_focus_text().begins_with(name_b + " "), "Down selects the matching goblin marked B")
+	# Guarantee that this selected attack also checks the defeated-target case.
+	second.current_hp = 1
+	_tap_key(KEY_Z)
+	_expect(second.is_defeated() and first.current_hp == first_hp, "Confirming B hits B, not A")
+	_expect(_visible_battle_history(ui).any(func(line: String): return ("hits " + name_b + " for") in line), "The damage report uses the same B label as targeting")
+	_expect((name_b + "    HP 0/") in ui.status_label.text and "[DEFEATED]" in ui.status_label.text, "The defeated goblin remains identifiable on the HP list")
+	_tap_key(KEY_Z)
+	_expect(_battle_focus_text().begins_with(name_a + " ") and ui.choices.get_child_count() == 2, "The survivor stays A and the defeated B is no longer selectable")
+	for _turn in range(18):
+		if manager.battle_over:
+			break
+		_tap_key(KEY_Z)
+	_expect(manager.battle_over and first.is_defeated(), "The paired fight can still be cleared with the keyboard")
+	if manager.battle_over:
+		await get_tree().scene_changed
 
 func _visible_battle_history(ui: BattleUI) -> Array[String]:
 	var history := ui.find_child("RecentCombat", true, false)
