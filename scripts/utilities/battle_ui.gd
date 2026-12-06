@@ -289,6 +289,8 @@ func update_battle_display() -> void:
 			_party_lines.append("%s    HP %d/%d   MP %d/%d" % [name, member.hp, max_hp, member.mp, member.max_mp])
 		else:
 			var tag := "  [GRABBED]" if unit.is_restrained else ""
+			if not battle_manager.battle_over and unit.is_defending and not unit.is_defeated():
+				tag += "  [DEFENDING]"
 			_party_lines.append("%s    HP %d/%d   MP %d/%d%s" % [name, unit.current_hp, unit.character_data.max_hp, unit.current_mp, unit.character_data.max_mp, tag])
 	var enemy_lines := PackedStringArray()
 	for unit in battle_manager.enemy_units:

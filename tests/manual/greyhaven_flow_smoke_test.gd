@@ -2491,12 +2491,21 @@ func _verify_battle_keyboard() -> void:
 		_tap_key(KEY_DOWN)
 	_tap_key(KEY_Z)
 	_expect(_visible_battle_history(ui).any(func(line: String): return "Goblin Lookout hits" in line), "Enemy damage remains visible after the player menu returns")
+	var party_status := ui.get("_party_status") as Label
+	var party_rows := party_status.text.split("\n")
+	_expect(manager.current_unit == aria and elara.is_defending and "[DEFENDING]" in party_rows[1] and "[DEFENDING]" not in party_rows[0], "Elara remains visibly defending after the enemy acts")
+	for _action in range(3):
+		_tap_key(KEY_DOWN)
+	_tap_key(KEY_Z)
+	party_rows = party_status.text.split("\n")
+	_expect(manager.current_unit == elara and not elara.is_defending and "[DEFENDING]" not in party_rows[1] and "[DEFENDING]" in party_rows[0], "Elara's tag clears at her next turn and Aria's tag stays active")
 	for _turn in range(14):
 		if manager.battle_over:
 			break
 		_tap_key(KEY_Z)
 	_expect(manager.battle_over and enemy.is_defeated() and not ui.keyboard_hint.visible, "The player can finish a real battle entirely by keyboard")
 	_expect("VICTORY!" in ui.message_label.text and "Loot:" not in ui.message_label.text, "A victory without any drops does not show an empty loot line")
+	_expect("[DEFENDING]" not in party_status.text, "The victory status never carries a temporary defending tag")
 	var final_history := _visible_battle_history(ui)
 	_expect(not final_history.is_empty() and final_history.size() <= 3 and "hits Goblin Lookout" in final_history[0] and not final_history.any(func(line: String): return "Small Potion" in line), "Victory retains the final hit and drops older messages from the three-row history")
 	await get_tree().scene_changed
