@@ -411,22 +411,21 @@ func _choose_skill(skill: SkillData) -> void:
 
 func _show_items() -> void:
 	_clear_choices()
-	show_message("Choose an item.")
-	var count := 0
 	for key in InventoryManager.items:
 		var item_id := str(key)
-		if InventoryManager.get_item_count(item_id) <= 0:
+		var quantity := InventoryManager.get_item_count(item_id)
+		if quantity <= 0:
 			continue
 		var path := "res://data/items/%s.tres" % item_id
 		if not ResourceLoader.exists(path):
 			continue
 		var item := load(path) as ItemData
 		if item != null and not item.is_key_item and (item.hp_restore > 0 or item.mp_restore > 0):
-			_add_choice("%s x%d" % [item.item_name, InventoryManager.get_item_count(item_id)], Callable(self, "_choose_item").bind(item_id))
-			count += 1
-	if count == 0:
-		show_message("No usable consumables in your inventory.")
-	_add_back(_show_actions)
+			var recovery := BattleManager.format_recovery(Vector2i(item.hp_restore, item.mp_restore)).replace("+", "")
+			var description := "Restores up to %s to one ally." % recovery
+			_add_choice("%s x%d" % [item.item_name, quantity], _choose_item.bind(item_id), description)
+	var menu_hint := "Choose an item." if choices.get_child_count() > 0 else "No usable consumables in your inventory."
+	_add_back(_show_actions, menu_hint)
 
 func _choose_item(item_id: String) -> void:
 	selected_item_id = item_id
