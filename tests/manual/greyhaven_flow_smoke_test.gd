@@ -1005,7 +1005,12 @@ func _verify_cave_cell(title: Node) -> void:
 	_tap_key(KEY_Z)
 	_expect(captivity.rope_cuts == 1 and prisoner.world_text_open, "One Z loosens one knot but does not free Aria")
 	captivity.escape_remaining = 0.01
-	await get_tree().create_timer(0.10).timeout
+	# Wait for the escape node to process the expiry rather than sampling the
+	# HUD after a second, independent timer. Stop at the first reset frame.
+	for _frame in range(60):
+		if int(captivity.rope_cuts) == 0:
+			break
+		await get_tree().process_frame
 	var objective := room.get_node("HUD/Objective") as Label
 	var countdown := room.get_node("HUD/Rescue") as Label
 	_expect(captivity.rope_cuts == 0 and prisoner.world_text_open and "caught you" in objective.text, "When goblins return, the escape attempt resets")
@@ -1014,6 +1019,16 @@ func _verify_cave_cell(title: Node) -> void:
 		_tap_key(KEY_Z)
 	_expect(not prisoner.world_text_open and captivity.rope_cuts == 3, "Three Z presses free Aria to move")
 	_expect("right to the floor hatch" in objective.text and "Press Z" in objective.text, "The freed HUD names the hatch, its direction, and the interact key")
+	prisoner.position = Vector2(1040, 261)
+	captivity.escape_remaining = 0.01
+	for _frame in range(60):
+		if int(captivity.rope_cuts) == 0:
+			break
+		await get_tree().process_frame
+	_expect(prisoner.position == Vector2(943, 261) and prisoner.world_text_open and float(captivity.escape_remaining) > 19.9, "An attempt that expires near the hatch returns Aria to the start with a fresh timer")
+	for _attempt in range(3):
+		_tap_key(KEY_Z)
+	_expect(not prisoner.world_text_open and captivity.rope_cuts == 3, "The retry still allows Aria to untie all three knots")
 	_expect(not prisoner.test_move(Transform2D(0.0, Vector2(943, 261)), Vector2(103, 0)), "The path to the east hatch is physically clear")
 	prisoner.position = Vector2(1040, 261)
 	await _wait_for_physics()
