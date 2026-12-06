@@ -2365,6 +2365,21 @@ func _verify_battle_restore() -> void:
 	if not _expect(manager.current_unit == aria and aria.character_data.level == aria_base.level and aria_base.level == 3, "The live fight starts on Aria's turn with Restore unlocked"):
 		return
 	var mp := aria.current_mp
+	aria.current_mp = 19
+	_tap_key(KEY_DOWN)
+	_tap_key(KEY_Z)
+	var restore_button := ui.choices.get_child(1) as Button
+	_expect(restore_button.text == "Restore (20 MP)  [LOW MP]" and restore_button.disabled and _battle_focus_text() == "Arcane Strike (15 MP)", "A learned but unaffordable skill stays visible and disabled")
+	_tap_key(KEY_DOWN)
+	_expect(_battle_focus_text() == "Back", "Arrow navigation skips an unaffordable skill")
+	_tap_key(KEY_X)
+	aria.current_mp = 14
+	_tap_key(KEY_DOWN)
+	_tap_key(KEY_Z)
+	_expect(_battle_focus_text() == "Back" and ui.choices.get_child_count() == 3 and "14 MP available" in ui.message_label.text, "When no skill is affordable, both costs stay visible and Back has focus")
+	_tap_key(KEY_Z)
+	_expect(aria.current_mp == 14 and manager.current_unit == aria and _battle_focus_text() == "Attack", "Backing out without enough MP does not cast or cost a turn")
+	aria.current_mp = mp
 	_tap_key(KEY_DOWN)
 	_tap_key(KEY_Z)
 	_tap_key(KEY_DOWN)

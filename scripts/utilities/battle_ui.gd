@@ -346,14 +346,23 @@ func _show_give_up_confirmation() -> void:
 
 func _show_skills() -> void:
 	_clear_choices()
-	show_message("Choose a skill.")
-	var available := 0
-	for skill in battle_manager.current_unit.character_data.get_available_skills():
-		if skill != null and battle_manager.current_unit.current_mp >= skill.mp_cost:
-			_add_choice("%s (%d MP)" % [skill.skill_name, skill.mp_cost], Callable(self, "_choose_skill").bind(skill))
-			available += 1
-	if available == 0:
-		show_message("No usable skills right now.")
+	var caster := battle_manager.current_unit
+	var can_cast := false
+	for skill in caster.character_data.get_available_skills():
+		if skill == null:
+			continue
+		var label := "%s (%d MP)" % [skill.skill_name, skill.mp_cost]
+		if caster.current_mp < skill.mp_cost:
+			_add_choice(label + "  [LOW MP]", Callable())
+		else:
+			_add_choice(label, _choose_skill.bind(skill))
+			can_cast = true
+	if can_cast:
+		show_message("Choose a skill.")
+	elif choices.get_child_count() > 0:
+		show_message("Not enough MP. %d MP available." % caster.current_mp)
+	else:
+		show_message("No learned skills.")
 	_add_back(_show_actions)
 
 func _choose_skill(skill: SkillData) -> void:
@@ -438,9 +447,15 @@ func _add_choice(text_value: String, callback: Callable) -> void:
 	button.custom_minimum_size = Vector2(360, 36 if _compact else 42)
 	button.add_theme_font_size_override("font_size", 18)
 	button.add_theme_stylebox_override("focus", _choice_focus)
+	button.disabled = not callback.is_valid()
+	if button.disabled:
+		button.focus_mode = Control.FOCUS_NONE
+		button.add_theme_color_override("font_disabled_color", Color(0.76, 0.73, 0.81))
+	else:
+		button.pressed.connect(callback)
 	choices.add_child(button)
-	button.pressed.connect(callback)
-	if choices.get_child_count() == 1:
+	var focused := get_viewport().gui_get_focus_owner()
+	if not button.disabled and (focused == null or focused.get_parent() != choices):
 		button.grab_focus()
 
 func _add_back(callback: Callable) -> void:
