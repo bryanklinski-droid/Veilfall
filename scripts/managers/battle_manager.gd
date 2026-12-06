@@ -152,7 +152,11 @@ func _enemy_act() -> void:
 	if not target.is_restrained and target.grab_immunity_turns == 0 and randf() < 0.35:
 		target.is_restrained = true
 		target.struggle_attempts = 0
-		_announce("%s grabs %s! Struggle or have an ally rescue them." % [get_combat_name(current_unit), get_combat_name(target)])
+		var ally_can_rescue := party_units.any(func(ally: CombatUnit) -> bool:
+			return ally != target and not ally.is_defeated() and not ally.is_restrained
+		)
+		var hint := "Use Struggle or Rescue ally." if ally_can_rescue else "Choose Struggle."
+		_announce("%s grabs %s! %s" % [get_combat_name(current_unit), get_combat_name(target), hint])
 		unit_acted.emit(current_unit, "grab")
 	else:
 		_perform_attack(current_unit, target)

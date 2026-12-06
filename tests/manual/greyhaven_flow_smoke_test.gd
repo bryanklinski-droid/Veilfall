@@ -62,7 +62,7 @@ func _ready() -> void:
 		tree.quit(1)
 		return
 	var mode := OS.get_cmdline_user_args()
-	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "gatehouse", "tavern", "after_tavern", "freya_drink", "freya_absent", "briefing", "reported", "forest", "trace", "forest_return", "cave_trail", "cave_tutorial_quit", "cave_fight", "cave_cell", "cave_return", "ledger", "greyhaven_return", "chapter_complete", "crypt_trail", "crypt_west", "crypt_east", "crypt_open", "captain", "captain_orders", "crypt_return", "approach_return", "back", "bond_reload", "cave_legacy", "cave_respawn", "cave_rescue", "cave_rescue_reload", "cave_legacy_capture", "save_interrupted", "save_primary_continue", "save_backup_continue", "save_unreadable", "save_numeric_fallback", "reward_settlement", "reward_continue", "reward_retry", "potion_quit", "potion_retry", "potion_continue", "no_grind_route", "solo_route", "battle_keys", "capture_result_quit", "capture_result_resume"]:
+	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "gatehouse", "tavern", "after_tavern", "freya_drink", "freya_absent", "briefing", "reported", "forest", "trace", "forest_return", "cave_trail", "cave_tutorial_quit", "cave_fight", "cave_cell", "cave_return", "ledger", "greyhaven_return", "chapter_complete", "crypt_trail", "crypt_west", "crypt_east", "crypt_open", "captain", "captain_orders", "crypt_return", "approach_return", "back", "bond_reload", "cave_legacy", "cave_respawn", "cave_rescue", "cave_rescue_reload", "cave_legacy_capture", "save_interrupted", "save_primary_continue", "save_backup_continue", "save_unreadable", "save_numeric_fallback", "reward_settlement", "reward_continue", "reward_retry", "potion_quit", "potion_retry", "potion_continue", "no_grind_route", "solo_route", "battle_keys", "battle_grab_hints", "capture_result_quit", "capture_result_resume"]:
 		tree.quit(1)
 		return
 	if mode[0] == "play" and SaveManager.has_save_file():
@@ -190,6 +190,8 @@ func _ready() -> void:
 		await _verify_no_grind_route(mode[0] == "solo_route")
 	elif mode[0] == "battle_keys":
 		await _verify_battle_keyboard()
+	elif mode[0] == "battle_grab_hints":
+		await _verify_battle_grab_hints()
 	elif mode[0] == "capture_result_quit":
 		await _quit_on_capture_result()
 	elif mode[0] == "capture_result_resume":
@@ -2120,6 +2122,62 @@ func _use_world_z(world: Node, at: Vector2) -> void:
 	(world.get_node("Gameplay/Player") as Node2D).position = at
 	await _wait_for_physics()
 	_tap_key(KEY_Z)
+
+
+func _verify_battle_grab_hints() -> void:
+	TimeManager.pause_time()
+	for roster in ["solo", "ready ally", "defeated ally"]:
+		seed(2531)
+		SaveManager.delete_save()
+		GameState.reset_new_game()
+		InventoryManager.items.clear()
+		if roster != "solo":
+			GameState.recruit_companion("Freya")
+		GameState.world_progress.completed_events.append("dungeon_tutorial_seen")
+		get_tree().change_scene_to_file(CAVES)
+		await get_tree().scene_changed
+		var manager := await _enter_cave_patrol()
+		if manager == null:
+			return
+		var ui := get_tree().current_scene.get_node("BattleUI") as BattleUI
+		if roster == "defeated ally":
+			manager.execute_action("defend") # Advance from Freya's turn before marking her down.
+			manager.party_units[1].current_hp = 0
+		var grabbed: CombatUnit = null
+		for _turn in range(24):
+			if manager.battle_over or not manager.execute_action("defend"):
+				break
+			for member in manager.party_units:
+				if member.is_restrained:
+					grabbed = member
+					break
+			if grabbed != null:
+				break
+		if not _expect(grabbed != null, "A live goblin grabs a player in the %s case" % roster):
+			return
+		var history := _visible_battle_history(ui)
+		var grab_message := history.filter(func(line: String) -> bool: return " grabs " in line)
+		if not _expect(grab_message.size() == 1, "The real grab appears in the visible combat log"):
+			return
+		if roster == "ready ally":
+			_expect("Rescue ally" in grab_message[0] and "Struggle" in grab_message[0], "The log names both usable actions when an ally can help")
+			if manager.current_unit == grabbed:
+				_tap_key(KEY_Z)
+			if not _expect(grabbed.is_restrained and manager.current_unit != grabbed, "The seeded grab reaches a free ally's turn"):
+				return
+			for _step in range(4):
+				_tap_key(KEY_DOWN)
+			_expect(_battle_focus_text() == "Rescue ally", "A free ally can reach Rescue ally by keyboard")
+			_tap_key(KEY_Z)
+			_tap_key(KEY_Z)
+			_expect(not grabbed.is_restrained, "Confirming Rescue ally frees the grabbed character")
+		else:
+			_expect("Struggle" in grab_message[0] and "rescue" not in grab_message[0].to_lower(), "The log offers only Struggle in the %s case" % roster)
+			_expect(_battle_focus_text().begins_with("Struggle") and ui.choices.get_child_count() == 1, "Struggle is the only choice and starts focused")
+			for _attempt in range(2):
+				if grabbed.is_restrained:
+					_tap_key(KEY_Z)
+			_expect(not grabbed.is_restrained and _battle_focus_text() == "Attack", "Z frees the solo fighter and restores the normal actions")
 
 
 func _verify_battle_keyboard() -> void:

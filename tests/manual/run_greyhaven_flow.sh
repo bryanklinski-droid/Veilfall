@@ -19,7 +19,7 @@ run_checked() {
 	fi
 }
 run_checked --editor --import
-for phase in play continue recruited surveyed approach checkpoint scout_retry scout_cleared gatehouse tavern after_tavern briefing reported forest trace forest_return cave_trail cave_tutorial_quit cave_fight cave_cell cave_return ledger greyhaven_return chapter_complete crypt_trail crypt_west crypt_east crypt_open captain captain_orders crypt_return approach_return back bond_reload cave_legacy cave_respawn cave_rescue cave_rescue_reload cave_legacy_capture save_interrupted save_primary_continue save_backup_continue save_unreadable save_numeric_fallback reward_settlement reward_continue reward_retry potion_quit potion_retry potion_continue no_grind_route solo_route battle_keys capture_result_quit capture_result_resume freya_drink freya_absent; do
+for phase in play continue recruited surveyed approach checkpoint scout_retry scout_cleared gatehouse tavern after_tavern briefing reported forest trace forest_return cave_trail cave_tutorial_quit cave_fight cave_cell cave_return ledger greyhaven_return chapter_complete crypt_trail crypt_west crypt_east crypt_open captain captain_orders crypt_return approach_return back bond_reload cave_legacy cave_respawn cave_rescue cave_rescue_reload cave_legacy_capture save_interrupted save_primary_continue save_backup_continue save_unreadable save_numeric_fallback reward_settlement reward_continue reward_retry potion_quit potion_retry potion_continue no_grind_route solo_route battle_keys battle_grab_hints capture_result_quit capture_result_resume freya_drink freya_absent; do
 	run_checked --scene res://tests/manual/greyhaven_flow_smoke_test.tscn -- "$phase"
 done
 
