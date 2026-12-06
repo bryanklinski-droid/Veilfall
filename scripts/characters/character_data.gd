@@ -99,7 +99,6 @@ func level_up() -> Dictionary:
 	}
 	
 	level += 1
-	experience = 0
 	skill_points += 1  # Grant skill point on level up
 	
 	# Level up stat growth (can be customized per character)
@@ -141,6 +140,7 @@ func add_experience(amount: int) -> Array:
 	var level_ups = []
 	
 	while experience >= get_exp_for_next_level():
+		experience -= get_exp_for_next_level()
 		level_ups.append(level_up())
 	
 	return level_ups

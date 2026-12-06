@@ -2250,6 +2250,11 @@ func _verify_battle_grab_choices() -> void:
 
 
 func _verify_level_earned(title: Node) -> void:
+	var progression := CharacterData.new()
+	var earned := progression.add_experience(325)
+	_expect(earned.size() == 2 and progression.level == 3 and progression.experience == 25 and progression.skill_points == 2, "A large XP award pays two thresholds and keeps the remainder")
+	progression.add_experience(275)
+	_expect(progression.level == 4 and progression.experience == 0, "An exact XP threshold leaves no remainder")
 	TimeManager.pause_time()
 	seed(902)
 	SaveManager.delete_save()
@@ -2280,6 +2285,7 @@ func _verify_level_earned(title: Node) -> void:
 	var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string(SaveManager.SAVE_PATH))
 	_expect(saved is Dictionary and int(saved.character_states.Aria.level) == 3 and int(saved.character_states.Aria.max_hp) > old_max_hp, "Victory banks level three and the increased max HP")
 	_expect(GameState.get_party_member("Aria").level == 3 and GameState.player_stats.level == 3, "The level survives leaving the battle scene")
+	_expect(int(saved.character_states.Aria.experience) == 4 and int(saved.player_stats.experience) == 4, "Four XP above the threshold carry into level three")
 
 
 func _verify_level_continue() -> void:
@@ -2294,6 +2300,7 @@ func _verify_level_continue() -> void:
 		return
 	var unit := manager.party_units[0]
 	_expect(unit.character_data.level == 3 and unit.character_data.max_hp > 120, "The next battle keeps Aria's earned level and stat growth after Continue")
+	_expect(unit.character_data.experience == 4, "A fresh Continue keeps the four carried XP")
 	_tap_key(KEY_DOWN)
 	_tap_key(KEY_Z)
 	_tap_key(KEY_DOWN)
@@ -2304,7 +2311,7 @@ func _verify_level_continue() -> void:
 		return
 	await get_tree().scene_changed
 	var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string(SaveManager.SAVE_PATH))
-	_expect(int(saved.character_states.Aria.experience) == 16 and int(saved.player_stats.experience) == 16, "Later victories preserve personal XP toward the next level")
+	_expect(int(saved.character_states.Aria.experience) == 20 and int(saved.player_stats.experience) == 20, "The next victory adds sixteen more XP to the carried four")
 
 
 func _verify_battle_restore() -> void:
