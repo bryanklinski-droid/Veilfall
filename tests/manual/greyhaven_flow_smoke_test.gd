@@ -2576,9 +2576,11 @@ func _verify_paired_battle_keyboard() -> void:
 	var name_b := base_name + " B"
 	_expect(first_hp == second.current_hp and name_a in ui.enemy_status_label.text and name_b in ui.enemy_status_label.text, "Matching, full-health goblins get distinct labels in the HP list")
 	var stage := ui.find_child("Battlefield", true, false)
-	var art := preload("res://scenes/World/goblin_overworld_sprite.gd")
-	var lookout := art.frame_rect(art.Rank.LOOKOUT, art.Pose.FRONT)
-	_expect(stage != null and stage.call("enemy_frame", 0) == lookout and stage.call("enemy_frame", 1) == lookout, "Both battle Lookouts use the exact front frame from the overworld atlas")
+	var lookout := Rect2(500, 40, 464, 430)
+	_expect(stage != null and stage.call("enemy_frame", 0) == lookout and stage.call("enemy_frame", 1) == lookout, "Both battle Lookouts use the club-bearing figure from the approved concept sheet")
+	var displayed := stage.get("_concept_foes") as Array
+	var art := (displayed[0] as TextureRect).texture as AtlasTexture
+	_expect(art.atlas.resource_path.ends_with("goblin_concept_sheet.webp"), "The stage draws the concept sheet rather than enlarging the overworld sprite")
 	var aria := manager.party_units[0]
 	var elara := manager.party_units[1]
 	aria.current_hp = aria.character_data.max_hp

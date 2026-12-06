@@ -321,7 +321,7 @@ func update_battle_display() -> void:
 		enemy_lines.append("%s    HP %d/%d%s" % [battle_manager.get_combat_name(unit), maxi(0, unit.current_hp), unit.character_data.max_hp, tag])
 	enemy_status_label.text = "\n".join(enemy_lines)
 	_layout_status()
-	_stage.queue_redraw()
+	_stage.refresh()
 
 func show_action_menu(unit: CombatUnit) -> void:
 	if unit == null or battle_manager == null or battle_manager.battle_over:
