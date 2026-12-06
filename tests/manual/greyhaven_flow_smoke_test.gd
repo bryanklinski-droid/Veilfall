@@ -1923,6 +1923,7 @@ func _verify_reward_retry(title: Node) -> void:
 	var manager := await _start_reward_patrol()
 	if manager == null:
 		return
+	GameState.get_party_member("Elara").experience = 98
 	var prior := FileAccess.get_file_as_string(SaveManager.SAVE_PATH)
 	_expect(DirAccess.make_dir_absolute(SaveManager.SAVE_STAGE) == OK, "The fixture blocks the battle checkpoint write")
 	_fight_normally(manager)
@@ -1931,6 +1932,7 @@ func _verify_reward_retry(title: Node) -> void:
 	if not _expect("Checkpoint not saved" in ui.message_label.text and _battle_focus_text() == "Retry Save (Z)", "The result explains the failed save and defaults to Retry Save"):
 		DirAccess.remove_absolute(SaveManager.SAVE_STAGE)
 		return
+	_expect("Level up: Elara Lv. 2" in ui.message_label.text, "A level-up stays visible alongside a failed checkpoint warning")
 	_tap_key(KEY_DOWN)
 	_expect(_battle_focus_text() == "Continue Unsaved", "The unsaved path requires a separate choice")
 	_tap_key(KEY_UP)
@@ -1941,6 +1943,7 @@ func _verify_reward_retry(title: Node) -> void:
 	_expect(DirAccess.remove_absolute(SaveManager.SAVE_STAGE) == OK, "The fixture unblocks the next save attempt")
 	_tap_key(KEY_Z)
 	_expect(get_tree().current_scene == battle and "Checkpoint saved" in ui.message_label.text and _battle_focus_text() == "Continue (Z)", "A successful retry confirms the save before continuing")
+	_expect(ui.message_label.text.count("Elara Lv. 2") == 1 and GameState.get_party_member("Elara").experience == 2, "Retrying the save keeps the same level-up and does not grant XP again")
 	_expect_paid_reward()
 	_tap_key(KEY_Z)
 	await get_tree().scene_changed
@@ -2281,6 +2284,8 @@ func _verify_level_earned(title: Node) -> void:
 	_fight_normally(manager)
 	if not _expect(manager.battle_over, "The lookout pays enough real XP to level up"):
 		return
+	var result := (get_tree().current_scene.get_node("BattleUI") as BattleUI).message_label.text
+	_expect("Level up: Aria Lv. 3" in result and "New skill: Restore (Aria)" in result, "The victory shows the earned level and newly unlocked Restore")
 	await get_tree().scene_changed
 	var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string(SaveManager.SAVE_PATH))
 	_expect(saved is Dictionary and int(saved.character_states.Aria.level) == 3 and int(saved.character_states.Aria.max_hp) > old_max_hp, "Victory banks level three and the increased max HP")
@@ -2309,6 +2314,8 @@ func _verify_level_continue() -> void:
 	_fight_normally(manager)
 	if not _expect(manager.battle_over, "The next live encounter can be completed"):
 		return
+	var result := (get_tree().current_scene.get_node("BattleUI") as BattleUI).message_label.text
+	_expect("Level up:" not in result and "New skill:" not in result, "A later victory without a level-up does not repeat the notice")
 	await get_tree().scene_changed
 	var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string(SaveManager.SAVE_PATH))
 	_expect(int(saved.character_states.Aria.experience) == 20 and int(saved.player_stats.experience) == 20, "The next victory adds sixteen more XP to the carried four")

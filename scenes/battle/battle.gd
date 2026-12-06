@@ -76,11 +76,12 @@ func _on_battle_ended(victory: bool, rewards: Dictionary) -> void:
 	var captured := not victory and origin in CAPTURE_ORIGINS and bool(pending.get("capture_on_defeat", false))
 	if captured:
 		destination = GOBLIN_CAVE if origin == GOBLIN_CAVE else HOLDING_CELL
-	var saved := SaveManager.save_completed_update(_settle_battle.bind(victory, rewards, str(pending.get("id", "")), origin, destination, captured))
+	var level_ups: Dictionary[String, Array] = {}
+	var saved := SaveManager.save_completed_update(_settle_battle.bind(victory, rewards, str(pending.get("id", "")), origin, destination, captured, level_ups))
 
 	var result := "DEFEAT.  The party regroups."
 	if victory:
-		result = _victory_summary(rewards)
+		result = _victory_summary(rewards, level_ups)
 	elif captured:
 		result = "CAPTURED. The goblins take you to the holding room." if origin == GOBLIN_CAVE else "CAPTURED. The dungeon guards take you to a holding cell."
 
@@ -97,7 +98,7 @@ func _on_battle_ended(victory: bool, rewards: Dictionary) -> void:
 		await battle_ui.result_confirmed
 	get_tree().change_scene_to_file(destination)
 
-func _victory_summary(rewards: Dictionary) -> String:
+func _victory_summary(rewards: Dictionary, level_ups: Dictionary[String, Array]) -> String:
 	var experience := maxi(0, int(rewards.get("experience", 0)))
 	var gold := maxi(0, int(rewards.get("gold", 0)))
 	var result := "VICTORY!  +%d XP  +%d gold" % [experience, gold]
@@ -118,11 +119,23 @@ func _victory_summary(rewards: Dictionary) -> String:
 		drops.append("%s x%d" % [name, amount])
 	if not drops.is_empty():
 		result += "\nLoot: " + ", ".join(drops)
+	var levels := PackedStringArray()
+	var unlocked := PackedStringArray()
+	for member in level_ups:
+		var reports := level_ups[member]
+		levels.append("%s Lv. %d" % [member, reports.back().level])
+		for report: Dictionary in reports:
+			for skill: SkillData in report.new_skills:
+				unlocked.append("%s (%s)" % [skill.skill_name, member])
+	if not levels.is_empty():
+		result += "\nLevel up: " + ", ".join(levels)
+	if not unlocked.is_empty():
+		result += ("\nNew skill: " if unlocked.size() == 1 else "\nNew skills: ") + ", ".join(unlocked)
 	return result
 
-func _settle_battle(victory: bool, rewards: Dictionary, encounter_id: String, origin: String, destination: String, captured: bool) -> void:
+func _settle_battle(victory: bool, rewards: Dictionary, encounter_id: String, origin: String, destination: String, captured: bool, level_ups: Dictionary[String, Array]) -> void:
 	if victory:
-		_apply_battle_rewards(rewards)
+		_apply_battle_rewards(rewards, level_ups)
 	_persist_party_after_battle(victory)
 	if victory and not encounter_id.is_empty():
 		var completed_id := "encounter_" + encounter_id
@@ -141,7 +154,7 @@ func _settle_battle(victory: bool, rewards: Dictionary, encounter_id: String, or
 	GameState.world_progress.erase("pending_encounter")
 	GameState.world_progress["current_scene"] = destination
 
-func _apply_battle_rewards(rewards: Dictionary) -> void:
+func _apply_battle_rewards(rewards: Dictionary, level_ups: Dictionary[String, Array]) -> void:
 	var experience := maxi(0, int(rewards.get("experience", 0)))
 	var gold := maxi(0, int(rewards.get("gold", 0)))
 	GameState.party_gold += gold
@@ -150,7 +163,9 @@ func _apply_battle_rewards(rewards: Dictionary) -> void:
 	for unit in battle_manager.party_units:
 		var original := GameState.get_party_member(unit.character_data.display_name)
 		if original != null and per_member > 0:
-			original.add_experience(per_member)
+			var growth := original.add_experience(per_member)
+			if not growth.is_empty():
+				level_ups[original.display_name] = growth
 		if GameState.companions.has(unit.character_data.display_name):
 			BondManager.increase_bond(unit.character_data.display_name, 5)
 	var items: Dictionary = rewards.get("items", {})
