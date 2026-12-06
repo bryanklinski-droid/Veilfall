@@ -2625,11 +2625,16 @@ func _verify_paired_battle_keyboard() -> void:
 	var name_b := base_name + " B"
 	_expect(first_hp == second.current_hp and name_a in ui.enemy_status_label.text and name_b in ui.enemy_status_label.text, "Matching, full-health goblins get distinct labels in the HP list")
 	var stage := ui.find_child("Battlefield", true, false)
-	var lookout := Rect2(500, 40, 464, 430)
-	_expect(stage != null and stage.call("enemy_frame", 0) == lookout and stage.call("enemy_frame", 1) == lookout, "Both battle Lookouts use the club-bearing figure from the approved concept sheet")
+	if not _expect(stage != null, "A real battle loads the battlefield"):
+		return
 	var displayed := stage.get("_concept_foes") as Array
-	var art := (displayed[0] as TextureRect).texture as AtlasTexture
-	_expect(art.atlas.resource_path.ends_with("goblin_concept_sheet.webp"), "The stage draws the concept sheet rather than enlarging the overworld sprite")
+	if not _expect(displayed.size() == 2 and displayed[0] is TextureRect and displayed[1] is TextureRect, "Each Lookout has a separate picture"):
+		return
+	var first_art := displayed[0] as TextureRect
+	var second_art := displayed[1] as TextureRect
+	_expect(first_art.texture.resource_path.ends_with("/goblin_battle/lookout.png") and second_art.texture == first_art.texture, "Both battle Lookouts use the approved club-bearing PNG")
+	var cutout := first_art.texture.get_image()
+	_expect(first_art.material == null and cutout.get_pixel(0, 0).a == 0.0, "The battle sprite has real transparency without a parchment shader")
 	var aria := manager.party_units[0]
 	var elara := manager.party_units[1]
 	aria.current_hp = aria.character_data.max_hp
