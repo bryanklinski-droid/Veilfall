@@ -18,7 +18,6 @@ var _status_groups: BoxContainer
 var _party_status: Label
 var _party_status_extra: Label
 var _party_lines: Array[String] = []
-var _show_settled_vitals := false
 var _lane: HBoxContainer
 var _compact := false
 var message_label: Label
@@ -280,18 +279,10 @@ func update_battle_display() -> void:
 		return
 	_party_lines.clear()
 	for unit in battle_manager.party_units:
-		var name := battle_manager.get_combat_name(unit)
-		# Victory shows the same retained vitals and new caps as the field menu,
-		# reflecting the current bond bonus and no lingering grab status.
-		var member := GameState.get_party_member(unit.character_data.display_name) if _show_settled_vitals else null
-		if member != null:
-			var max_hp := member.max_hp + BondManager.get_bond_stat_bonus(member.display_name, "max_hp")
-			_party_lines.append("%s    HP %d/%d   MP %d/%d" % [name, member.hp, max_hp, member.mp, member.max_mp])
-		else:
-			var tag := "  [GRABBED]" if unit.is_restrained else ""
-			if not battle_manager.battle_over and unit.is_defending and not unit.is_defeated():
-				tag += "  [DEFENDING]"
-			_party_lines.append("%s    HP %d/%d   MP %d/%d%s" % [name, unit.current_hp, unit.character_data.max_hp, unit.current_mp, unit.character_data.max_mp, tag])
+		var tag := "  [GRABBED]" if unit.is_restrained else ""
+		if not battle_manager.battle_over and unit.is_defending and not unit.is_defeated():
+			tag += "  [DEFENDING]"
+		_party_lines.append("%s    HP %d/%d   MP %d/%d%s" % [battle_manager.get_combat_name(unit), unit.current_hp, unit.character_data.max_hp, unit.current_mp, unit.character_data.max_mp, tag])
 	var enemy_lines := PackedStringArray()
 	for unit in battle_manager.enemy_units:
 		var tag := " [DEFEATED]" if unit.is_defeated() else ""
@@ -489,8 +480,7 @@ func _refresh_combat_history() -> void:
 		row.text = _recent_combat[index] if index < shown else ""
 		row.max_lines_visible = 2 if index == 0 or not compact else 1
 
-func show_result(message: String, save_failed := false, victory := false) -> void:
-	_show_settled_vitals = victory
+func show_result(message: String, save_failed := false) -> void:
 	keyboard_hint.hide()
 	_clear_choices()
 	show_message(message)

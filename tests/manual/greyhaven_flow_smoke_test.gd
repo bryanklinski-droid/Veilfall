@@ -1938,10 +1938,6 @@ func _verify_reward_retry(title: Node) -> void:
 	if not _expect("Checkpoint not saved" in ui.message_label.text and _battle_focus_text() == "Retry Save (Z)", "The result explains the failed save and defaults to Retry Save"):
 		DirAccess.remove_absolute(SaveManager.SAVE_STAGE)
 		return
-	var elara := GameState.get_party_member("Elara")
-	var elara_max_hp := elara.max_hp + BondManager.get_bond_stat_bonus("Elara", "max_hp")
-	var elara_vitals := "Elara    HP %d/%d   MP %d/%d" % [elara.hp, elara_max_hp, elara.mp, elara.max_mp]
-	_expect(elara_vitals in (ui.get("_party_status") as Label).text, "Even before a successful save, victory previews Elara's settled vitals")
 	_expect("+8 XP total (+4 each)" in ui.message_label.text, "The XP split stays visible alongside the save warning")
 	_expect("Level up: Elara Lv. 2" in ui.message_label.text, "A level-up stays visible alongside a failed checkpoint warning")
 	_tap_key(KEY_DOWN)
@@ -1954,7 +1950,6 @@ func _verify_reward_retry(title: Node) -> void:
 	_expect(DirAccess.remove_absolute(SaveManager.SAVE_STAGE) == OK, "The fixture unblocks the next save attempt")
 	_tap_key(KEY_Z)
 	_expect(get_tree().current_scene == battle and "Checkpoint saved" in ui.message_label.text and _battle_focus_text() == "Continue (Z)", "A successful retry confirms the save before continuing")
-	_expect(elara_vitals in (ui.get("_party_status") as Label).text, "Retry does not change the post-battle vitals")
 	_expect(ui.message_label.text.count("Elara Lv. 2") == 1 and GameState.get_party_member("Elara").experience == 2, "Retrying the save keeps the same level-up and does not grant XP again")
 	_expect_paid_reward()
 	_tap_key(KEY_Z)
@@ -2293,30 +2288,20 @@ func _verify_level_earned(title: Node) -> void:
 	var unit := manager.party_units[0]
 	_expect(unit.character_data.level == 2 and unit.character_data.experience == 196, "A live battle keeps level and XP from an older checkpoint")
 	var old_max_hp := unit.character_data.max_hp
-	var old_max_mp := unit.character_data.max_mp
-	unit.current_hp = old_max_hp - 23
-	unit.current_mp = old_max_mp - 11
 	_fight_normally(manager)
 	if not _expect(manager.battle_over, "The lookout pays enough real XP to level up"):
 		return
 	var ui := get_tree().current_scene.get_node("BattleUI") as BattleUI
 	var result := ui.message_label.text
-	var aria := GameState.get_party_member("Aria")
-	var ending_hp := unit.current_hp
-	var ending_mp := unit.current_mp
-	var vitals := "HP %d/%d   MP %d/%d" % [ending_hp, aria.max_hp, ending_mp, aria.max_mp]
-	_expect(vitals in (ui.get("_party_status") as Label).text and aria.max_hp > old_max_hp and aria.max_mp > old_max_mp, "Victory shows earned HP and MP caps without healing spent vitals")
+	var party_status := ui.get("_party_status") as Label
+	var vitals := "HP %d/%d   MP %d/%d" % [unit.current_hp, old_max_hp, unit.current_mp, unit.character_data.max_mp]
+	_expect(vitals in party_status.text, "Victory keeps the battle's HP and MP values rather than replacing them with level-up values")
 	_expect(result.begins_with("VICTORY!  +8 XP  +4 gold"), "A solo victory shows one XP amount without a party split")
 	_expect("Level up: Aria Lv. 3" in result and "New skill: Restore (Aria)" in result, "The victory shows the earned level and newly unlocked Restore")
 	await get_tree().scene_changed
 	var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string(SaveManager.SAVE_PATH))
 	_expect(saved is Dictionary and int(saved.character_states.Aria.level) == 3 and int(saved.character_states.Aria.max_hp) > old_max_hp, "Victory banks level three and the increased max HP")
 	_expect(GameState.get_party_member("Aria").level == 3 and GameState.player_stats.level == 3, "The level survives leaving the battle scene")
-	_tap_key(KEY_X)
-	var field_vitals := (get_tree().current_scene.get_node("Gameplay/Player").get("menu_panel") as Panel).get_node("PartyVitals") as Label
-	var field_line := "Aria  %d/%d HP  %d/%d MP" % [ending_hp, aria.max_hp, ending_mp, aria.max_mp]
-	_expect(field_line in field_vitals.text and int(saved.character_states.Aria.hp) == ending_hp and int(saved.character_states.Aria.mp) == ending_mp, "The victory values match the field menu and saved vitals")
-	_tap_key(KEY_X)
 	_expect(int(saved.character_states.Aria.experience) == 4 and int(saved.player_stats.experience) == 4, "Four XP above the threshold carry into level three")
 
 

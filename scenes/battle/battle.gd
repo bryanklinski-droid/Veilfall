@@ -87,14 +87,14 @@ func _on_battle_ended(victory: bool, rewards: Dictionary) -> void:
 
 	var had_save_error := not saved
 	while not saved:
-		battle_ui.show_result(result + "\nCheckpoint not saved. Quitting may lose this result.", true, victory)
+		battle_ui.show_result(result + "\nCheckpoint not saved. Quitting may lose this result.", true)
 		var retry_save: bool = await battle_ui.result_confirmed
 		if not retry_save:
 			break
 		# Rewards and the destination are already settled in memory. Only retry the write.
 		saved = SaveManager.save_game()
 	if saved:
-		battle_ui.show_result(result + ("\nCheckpoint saved." if had_save_error else ""), false, victory)
+		battle_ui.show_result(result + ("\nCheckpoint saved." if had_save_error else ""))
 		await battle_ui.result_confirmed
 	get_tree().change_scene_to_file(destination)
 
