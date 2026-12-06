@@ -6,6 +6,8 @@ const CAVES := "res://scenes/World/GoblinCaves.tscn"
 const CAVES_CLEARED := "encounter_goblin_caves_guard"
 const LEDGER := "goblin_caves_ledger_recovered"
 const CRYPT_OPEN := "shadow_crypt_gate_open"
+const CRYPT_CAPTAIN_DEFEATED := "encounter_shadow_crypt_captain"
+const CRYPT_ORDERS := "shadow_crypt_orders_read"
 const CHAPTER_COMPLETE := "greyhaven_chapter_one_complete"
 const GATEHOUSE := "res://scenes/World/GreyhavenGatehouse.tscn"
 const GATEHOUSE_ARRIVAL := Vector2(720, 575)
@@ -60,7 +62,10 @@ func _on_inspected(key: String) -> void:
 		GameState.world_progress["return_position"] = [GATEHOUSE_ARRIVAL.x, GATEHOUSE_ARRIVAL.y]
 
 func _update_objective() -> void:
-	if CRYPT_OPEN in GameState.world_progress.completed_events:
+	var events: Array = GameState.world_progress.completed_events
+	if CRYPT_CAPTAIN_DEFEATED in events and CRYPT_ORDERS not in events:
+		objective.text = "Orders unread at the crypt banner.\nPress Z at the west lantern to return."
+	elif CRYPT_OPEN in events:
 		objective.text = "The crypt seal is open. The west lantern leads back inside."
 	elif CHAPTER_COMPLETE in GameState.world_progress.completed_events:
 		objective.text = "Shadow Crypt: press Z at the lantern on the west edge."

@@ -98,7 +98,7 @@ func _refresh() -> void:
 	elif CAPTAIN_CLEARED in events:
 		if not $Gameplay.has_node("CaptainOrders"):
 			_add_point("CaptainOrders", ORDERS, Vector2(720, 305))
-		objective.text = "Vane defeated.\nPress Z at the banner for his orders."
+		objective.text = "Vane defeated. Go north to the banner.\nPress Z to read his orders."
 	elif OPEN in events:
 		if not $Gameplay.has_node("Encounter_" + CAPTAIN):
 			var captain := ENCOUNTER.new()

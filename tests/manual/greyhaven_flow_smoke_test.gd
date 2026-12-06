@@ -1479,9 +1479,30 @@ func _verify_captain_orders(title: Node) -> void:
 		return
 	_expect(crypt.get_node_or_null(CAPTAIN) == null, "The captain does not respawn")
 	_expect(crypt.get_node_or_null("Gameplay/CaptainOrders") != null, "Victory unlocks the captain's orders")
-	var player := crypt.get_node("Gameplay/Player") as CharacterBody2D
-	player.position = Vector2(720, 353)
+	if not _expect("north to the banner" in (crypt.get_node("HUD/Objective") as Label).text and ORDERS not in GameState.world_progress.completed_events, "Continue directs the party north before the orders are read"):
+		return
+	await _use_world_z(crypt, Vector2(720, 835))
+	await get_tree().scene_changed
+	var forest := get_tree().current_scene
+	if not _expect(forest.scene_file_path == FOREST and "Orders unread" in (forest.get_node("HUD/Objective") as Label).text and "west lantern" in (forest.get_node("HUD/Objective") as Label).text, "Leaving before reading the orders points back to the correct entrance"):
+		return
+	var player := forest.get_node("Gameplay/Player") as CharacterBody2D
+	await _walk_rescue_return(player, KEY_LEFT, 685.0, 30)
+	_tap_key(KEY_Z)
+	await get_tree().scene_changed
+	crypt = get_tree().current_scene
+	if not _expect(crypt.scene_file_path == CRYPT and crypt.get_node_or_null(CAPTAIN) == null and "north to the banner" in (crypt.get_node("HUD/Objective") as Label).text, "Returning through the west lantern restores the unread-orders objective without respawning Vane"):
+		return
+	player = crypt.get_node("Gameplay/Player") as CharacterBody2D
+	_send_key(KEY_UP, true)
+	for frame in range(180):
+		if player.position.y <= 353.0:
+			break
+		await get_tree().physics_frame
+	_send_key(KEY_UP, false)
 	await _wait_for_physics()
+	if not _expect(player.position.y <= 353.0, "The route back to the banner is walkable from the south entrance"):
+		return
 	_tap_key(KEY_Z)
 	_tap_key(KEY_Z)
 	_expect(GameState.world_progress.completed_events.count(ORDERS) == 1, "The stronghold clue is read once")
@@ -1490,9 +1511,10 @@ func _verify_captain_orders(title: Node) -> void:
 	await _wait_for_physics()
 	_tap_key(KEY_Z)
 	await get_tree().scene_changed
-	var forest := get_tree().current_scene
+	forest = get_tree().current_scene
 	_expect(forest.scene_file_path == FOREST, "The south exit returns from the crypt to the forest")
 	_expect((forest.get_node("Gameplay/Player") as Node2D).position == Vector2(720, 462), "The party returns to the west fork")
+	_expect(not "Orders unread" in (forest.get_node("HUD/Objective") as Label).text, "Reading the orders removes the forest reminder")
 
 func _verify_crypt_return(title: Node) -> void:
 	(title.get("continue_button") as Button).pressed.emit()
