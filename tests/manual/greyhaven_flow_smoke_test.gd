@@ -1896,7 +1896,8 @@ func _verify_reward_settlement() -> void:
 	_expect(crossed_threshold[0], "A real victory crosses Elara's bond threshold during payout")
 	_expect(manager.battle_over, "The fight finishes by normal battle actions")
 	var ui := get_tree().current_scene.get_node("BattleUI") as BattleUI
-	_expect("+8 XP" in ui.message_label.text and "+4 gold" in ui.message_label.text and "Loot: Small Potion x1" in ui.message_label.text, "Victory shows named loot and its count next to the earned XP and gold")
+	_expect("+8 XP total (+4 each)" in ui.message_label.text and "+4 gold" in ui.message_label.text and "Loot: Small Potion x1" in ui.message_label.text, "Victory distinguishes total XP from each share alongside gold and named loot")
+	_expect(GameState.get_party_member("Aria").experience == 4 and GameState.get_party_member("Elara").experience == 4, "Both members gain the displayed 4 XP share")
 	_expect(InventoryManager.get_item_count(POTION) == 1, "Victory lists the same one potion that entered the inventory")
 	_expect_paid_reward()
 	var battle := get_tree().current_scene
@@ -1916,6 +1917,7 @@ func _verify_reward_continue(title: Node) -> void:
 	_expect(get_tree().current_scene.scene_file_path == CAVES, "Continue reopens the cave after the settled victory")
 	_expect(not get_tree().current_scene.has_node("Gameplay/Encounter_" + REWARD_PATROL), "Continue does not respawn the rewarded patrol")
 	_expect(BondManager.get_bond_points("Elara") == 200 and GameState.party_gold == 31 and GameState.party_experience == 89 and InventoryManager.get_item_count(POTION) == 1, "Continue preserves one payout, with no duplicate gold, XP, bond, or loot")
+	_expect(GameState.get_party_member("Aria").experience == 4 and GameState.get_party_member("Elara").experience == 4, "Continue preserves the displayed personal XP shares")
 	# Recreate the earlier interruption from the bytes observed during payout.
 	_write_save_fixture(SaveManager.SAVE_PATH, FileAccess.get_file_as_string(REWARD_SNAPSHOT))
 
@@ -1936,6 +1938,7 @@ func _verify_reward_retry(title: Node) -> void:
 	if not _expect("Checkpoint not saved" in ui.message_label.text and _battle_focus_text() == "Retry Save (Z)", "The result explains the failed save and defaults to Retry Save"):
 		DirAccess.remove_absolute(SaveManager.SAVE_STAGE)
 		return
+	_expect("+8 XP total (+4 each)" in ui.message_label.text, "The XP split stays visible alongside the save warning")
 	_expect("Level up: Elara Lv. 2" in ui.message_label.text, "A level-up stays visible alongside a failed checkpoint warning")
 	_tap_key(KEY_DOWN)
 	_expect(_battle_focus_text() == "Continue Unsaved", "The unsaved path requires a separate choice")
@@ -2289,6 +2292,7 @@ func _verify_level_earned(title: Node) -> void:
 	if not _expect(manager.battle_over, "The lookout pays enough real XP to level up"):
 		return
 	var result := (get_tree().current_scene.get_node("BattleUI") as BattleUI).message_label.text
+	_expect(result.begins_with("VICTORY!  +8 XP  +4 gold"), "A solo victory shows one XP amount without a party split")
 	_expect("Level up: Aria Lv. 3" in result and "New skill: Restore (Aria)" in result, "The victory shows the earned level and newly unlocked Restore")
 	await get_tree().scene_changed
 	var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string(SaveManager.SAVE_PATH))

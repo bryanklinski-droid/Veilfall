@@ -101,7 +101,10 @@ func _on_battle_ended(victory: bool, rewards: Dictionary) -> void:
 func _victory_summary(rewards: Dictionary, level_ups: Dictionary[String, Array]) -> String:
 	var experience := maxi(0, int(rewards.get("experience", 0)))
 	var gold := maxi(0, int(rewards.get("gold", 0)))
-	var result := "VICTORY!  +%d XP  +%d gold" % [experience, gold]
+	var xp_text := "+%d XP" % experience
+	if battle_manager.party_units.size() > 1:
+		xp_text += " total (+%d each)" % _xp_per_party_member(experience)
+	var result := "VICTORY!  %s  +%d gold" % [xp_text, gold]
 	var items: Dictionary = rewards.get("items", {})
 	var item_ids := items.keys()
 	item_ids.sort()
@@ -154,12 +157,15 @@ func _settle_battle(victory: bool, rewards: Dictionary, encounter_id: String, or
 	GameState.world_progress.erase("pending_encounter")
 	GameState.world_progress["current_scene"] = destination
 
+func _xp_per_party_member(experience: int) -> int:
+	return int(experience / maxi(1, battle_manager.party_units.size()))
+
 func _apply_battle_rewards(rewards: Dictionary, level_ups: Dictionary[String, Array]) -> void:
 	var experience := maxi(0, int(rewards.get("experience", 0)))
 	var gold := maxi(0, int(rewards.get("gold", 0)))
 	GameState.party_gold += gold
 	GameState.party_experience += experience
-	var per_member := int(experience / maxi(1, battle_manager.party_units.size()))
+	var per_member := _xp_per_party_member(experience)
 	for unit in battle_manager.party_units:
 		var original := GameState.get_party_member(unit.character_data.display_name)
 		if original != null and per_member > 0:
