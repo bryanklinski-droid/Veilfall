@@ -62,7 +62,7 @@ func _ready() -> void:
 		tree.quit(1)
 		return
 	var mode := OS.get_cmdline_user_args()
-	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "gatehouse", "tavern", "after_tavern", "freya_drink", "freya_absent", "briefing", "reported", "forest", "trace", "forest_return", "cave_trail", "cave_tutorial_quit", "cave_fight", "cave_cell", "cave_return", "ledger", "greyhaven_return", "chapter_complete", "crypt_trail", "crypt_west", "crypt_east", "crypt_open", "captain", "captain_orders", "crypt_return", "approach_return", "back", "bond_reload", "cave_legacy", "cave_respawn", "cave_rescue", "cave_rescue_reload", "cave_legacy_capture", "save_interrupted", "save_primary_continue", "save_backup_continue", "save_unreadable", "save_numeric_fallback", "reward_settlement", "reward_continue", "reward_retry", "potion_quit", "potion_retry", "potion_continue", "no_grind_route", "solo_route", "battle_keys", "battle_grab_hints", "battle_grab_choices", "battle_restore", "capture_result_quit", "capture_result_resume"]:
+	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "gatehouse", "tavern", "after_tavern", "freya_drink", "freya_absent", "briefing", "reported", "forest", "trace", "forest_return", "cave_trail", "cave_tutorial_quit", "cave_fight", "cave_cell", "cave_return", "ledger", "greyhaven_return", "chapter_complete", "crypt_trail", "crypt_west", "crypt_east", "crypt_open", "captain", "captain_orders", "crypt_return", "approach_return", "back", "bond_reload", "cave_legacy", "cave_respawn", "cave_rescue", "cave_rescue_reload", "cave_legacy_capture", "save_interrupted", "save_primary_continue", "save_backup_continue", "save_unreadable", "save_numeric_fallback", "reward_settlement", "reward_continue", "reward_retry", "potion_quit", "potion_retry", "potion_continue", "no_grind_route", "solo_route", "battle_keys", "battle_grab_hints", "battle_grab_choices", "battle_restore", "level_earned", "level_continue", "capture_result_quit", "capture_result_resume"]:
 		tree.quit(1)
 		return
 	if mode[0] == "play" and SaveManager.has_save_file():
@@ -196,6 +196,10 @@ func _ready() -> void:
 		await _verify_battle_grab_choices()
 	elif mode[0] == "battle_restore":
 		await _verify_battle_restore()
+	elif mode[0] == "level_earned":
+		await _verify_level_earned(title)
+	elif mode[0] == "level_continue":
+		await _verify_level_continue()
 	elif mode[0] == "capture_result_quit":
 		await _quit_on_capture_result()
 	elif mode[0] == "capture_result_resume":
@@ -2108,7 +2112,10 @@ func _verify_no_grind_route(solo: bool) -> void:
 	await _use_world_z(crypt, CAPTAIN_ENTRY)
 	await get_tree().scene_changed
 	var manager := get_tree().current_scene.get_node("BattleManager") as BattleManager
-	_expect(manager.party_units.size() == (1 if solo else 2) and manager.party_units.all(func(unit: CombatUnit) -> bool: return unit.character_data.level == 1), "The intended party fights the Captain at starting level")
+	if solo:
+		_expect(manager.party_units.size() == 1 and manager.party_units[0].character_data.level == 2, "Aria earns level two from the required sentries alone")
+	else:
+		_expect(manager.party_units.size() == 2 and manager.party_units.all(func(unit: CombatUnit) -> bool: return unit.character_data.level == 1), "Both companions face the Captain at starting level")
 	_fight_normally(manager)
 	if not _expect(manager.battle_over, "Normal combat actions finish the Captain fight without grinding"):
 		return
@@ -2240,6 +2247,64 @@ func _verify_battle_grab_choices() -> void:
 	await get_tree().scene_changed
 	var room := get_tree().current_scene
 	_expect(room.scene_file_path == CAVES and room.has_node("CaveEscape") and "20s" in (room.get_node("HUD/Rescue") as Label).text, "Continue starts the existing escape with its full timer")
+
+
+func _verify_level_earned(title: Node) -> void:
+	TimeManager.pause_time()
+	seed(902)
+	SaveManager.delete_save()
+	# Start just shy of Restore's unlock with a legacy checkpoint that has
+	# Aria's progression in player_stats rather than character_states.
+	var stats := GameState.STARTING_PLAYER_STATS.duplicate(true)
+	stats["level"] = 2
+	stats["experience"] = 196
+	_write_save_fixture(SaveManager.SAVE_PATH, JSON.stringify({
+		"party": ["Aria"],
+		"player_stats": stats,
+		"world_progress": {"current_scene": CAVES, "completed_events": ["dungeon_tutorial_seen"]},
+	}))
+	title.call("_refresh_save_state")
+	(title.get("continue_button") as Button).grab_focus()
+	_tap_key(KEY_Z)
+	await get_tree().scene_changed
+	var manager := await _enter_cave_patrol()
+	if manager == null:
+		return
+	var unit := manager.party_units[0]
+	_expect(unit.character_data.level == 2 and unit.character_data.experience == 196, "A live battle keeps level and XP from an older checkpoint")
+	var old_max_hp := unit.character_data.max_hp
+	_fight_normally(manager)
+	if not _expect(manager.battle_over, "The lookout pays enough real XP to level up"):
+		return
+	await get_tree().scene_changed
+	var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string(SaveManager.SAVE_PATH))
+	_expect(saved is Dictionary and int(saved.character_states.Aria.level) == 3 and int(saved.character_states.Aria.max_hp) > old_max_hp, "Victory banks level three and the increased max HP")
+	_expect(GameState.get_party_member("Aria").level == 3 and GameState.player_stats.level == 3, "The level survives leaving the battle scene")
+
+
+func _verify_level_continue() -> void:
+	TimeManager.pause_time()
+	seed(903)
+	_tap_key(KEY_Z)
+	await get_tree().scene_changed
+	if not _expect(get_tree().current_scene.scene_file_path == CAVES, "A new process resumes at the cave checkpoint"):
+		return
+	var manager := await _enter_cave_patrol("goblin_caves_lookout_02")
+	if manager == null:
+		return
+	var unit := manager.party_units[0]
+	_expect(unit.character_data.level == 3 and unit.character_data.max_hp > 120, "The next battle keeps Aria's earned level and stat growth after Continue")
+	_tap_key(KEY_DOWN)
+	_tap_key(KEY_Z)
+	_tap_key(KEY_DOWN)
+	_expect(_battle_focus_text() == "Restore (20 MP)", "Restore remains unlocked in the battle menu")
+	_tap_key(KEY_X)
+	_fight_normally(manager)
+	if not _expect(manager.battle_over, "The next live encounter can be completed"):
+		return
+	await get_tree().scene_changed
+	var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string(SaveManager.SAVE_PATH))
+	_expect(int(saved.character_states.Aria.experience) == 16 and int(saved.player_stats.experience) == 16, "Later victories preserve personal XP toward the next level")
 
 
 func _verify_battle_restore() -> void:

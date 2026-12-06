@@ -196,7 +196,13 @@ func load_game() -> bool:
 	GameState.escape_defeats = int(data.get("escape_defeats", 0))
 	GameState.world_progress = {"current_scene": "", "visited_areas": [], "opened_chests": [], "completed_events": []}
 	GameState.world_progress.merge(data.get("world_progress", {}), true)
-	_restore_character_states(data.get("character_states", {}))
+	GameState.reset_party_member_data()
+	var states: Dictionary = data.get("character_states", {}).duplicate(true)
+	# Earlier saves kept Aria's progression only in player_stats.
+	var aria: Dictionary = data.get("player_stats", {}).duplicate()
+	aria.merge(states.get("Aria", {}), true)
+	states["Aria"] = aria
+	_restore_character_states(states)
 	TimeManager.restore_game_minute(int(data.get("game_minute", 360)))
 	_session_active = true
 	return true
@@ -204,7 +210,7 @@ func load_game() -> bool:
 func _capture_character_states() -> Dictionary:
 	var states := {}
 	for character_name in GameState.party:
-		var char_data := _load_character_data(character_name)
+		var char_data := GameState.get_party_member(character_name)
 		if char_data != null:
 			states[character_name] = {
 				"hp": char_data.hp,
@@ -225,7 +231,7 @@ func _capture_character_states() -> Dictionary:
 
 func _restore_character_states(states: Dictionary) -> void:
 	for character_name in states:
-		var char_data := _load_character_data(character_name)
+		var char_data := GameState.get_party_member(character_name)
 		if char_data != null:
 			var state: Dictionary = states[character_name]
 			char_data.hp = state.get("hp", char_data.hp)
@@ -241,12 +247,6 @@ func _restore_character_states(states: Dictionary) -> void:
 			char_data.speed = int(state.get("speed", char_data.speed))
 			char_data.corruption_stage = state.get("corruption_stage", 0)
 			char_data.captured = state.get("captured", false)
-
-func _load_character_data(character_name: String) -> CharacterData:
-	var char_path := "res://data/characters/" + character_name.to_lower() + ".tres"
-	if ResourceLoader.exists(char_path):
-		return load(char_path)
-	return null
 
 func has_save_file() -> bool:
 	return FileAccess.file_exists(SAVE_PATH) or FileAccess.file_exists(BACKUP_PATH)

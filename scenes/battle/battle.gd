@@ -175,3 +175,5 @@ func _persist_party_after_battle(victory: bool) -> void:
 			GameState.player_stats["max_mp"] = original.max_mp
 			GameState.player_stats["level"] = original.level
 			GameState.player_stats["experience"] = original.experience
+			for stat in ["attack", "defense", "magic", "speed"]:
+				GameState.player_stats[stat] = original.get(stat)

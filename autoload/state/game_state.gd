@@ -45,6 +45,8 @@ const COMPANION_DEFAULTS := {
 }
 
 var companions: Dictionary = COMPANION_DEFAULTS.duplicate(true)
+# Keep mutable character data alive independently of scenes and the resource cache.
+var _party_member_data: Dictionary[String, CharacterData] = {}
 
 func reset_new_game() -> void:
 	TimeManager.restore_game_minute(360)
@@ -67,15 +69,16 @@ func reset_new_game() -> void:
 		"completed_events": []
 	}
 	companions = COMPANION_DEFAULTS.duplicate(true)
+	reset_party_member_data()
 
-	# In-memory .tres resources survive scene changes. Restore the authored
-	# character baselines so New Game cannot inherit previous run levels/HP.
+func reset_party_member_data() -> void:
+	# Restore authored baselines before starting or applying a different save.
 	for character_id in ["Aria", "Elara", "Lyra", "Selene", "Vivienne", "Freya"]:
 		var path := "res://data/characters/%s.tres" % character_id.to_lower()
 		if not ResourceLoader.exists(path):
 			continue
 		var clean := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as CharacterData
-		var cached := load(path) as CharacterData
+		var cached := get_party_member(character_id)
 		if clean == null or cached == null:
 			continue
 		for property_name in ["level", "experience", "skill_points", "max_hp", "hp", "max_mp", "mp", "attack", "defense", "magic", "speed", "corruption_stage", "captured"]:
@@ -101,10 +104,16 @@ func recruit_companion(companion_name: String) -> void:
 		SaveManager.save_game()
 
 func get_party_member(character_id: String) -> CharacterData:
-	var character_path := "res://data/characters/" + character_id.to_lower() + ".tres"
-	if ResourceLoader.exists(character_path):
-		return load(character_path)
-	return null
+	var key := character_id.to_lower()
+	if not _party_member_data.has(key):
+		var character_path := "res://data/characters/" + key + ".tres"
+		if not ResourceLoader.exists(character_path):
+			return null
+		var member := load(character_path) as CharacterData
+		if member == null:
+			return null
+		_party_member_data[key] = member
+	return _party_member_data[key]
 
 func get_party_members() -> Array[CharacterData]:
 	var members: Array[CharacterData] = []
