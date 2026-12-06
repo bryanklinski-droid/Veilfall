@@ -61,7 +61,7 @@ func _ready() -> void:
 		tree.quit(1)
 		return
 	var mode := OS.get_cmdline_user_args()
-	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "gatehouse", "tavern", "after_tavern", "briefing", "reported", "forest", "trace", "forest_return", "cave_trail", "cave_tutorial_quit", "cave_fight", "cave_cell", "cave_return", "ledger", "greyhaven_return", "chapter_complete", "crypt_trail", "crypt_west", "crypt_east", "crypt_open", "captain", "captain_orders", "crypt_return", "approach_return", "back", "bond_reload", "cave_legacy", "cave_respawn", "cave_rescue", "cave_rescue_reload", "cave_legacy_capture", "save_interrupted", "save_primary_continue", "save_backup_continue", "save_unreadable", "reward_settlement", "reward_continue", "reward_retry", "potion_quit", "potion_retry", "potion_continue", "no_grind_route", "battle_keys", "capture_result_quit", "capture_result_resume"]:
+	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "gatehouse", "tavern", "after_tavern", "briefing", "reported", "forest", "trace", "forest_return", "cave_trail", "cave_tutorial_quit", "cave_fight", "cave_cell", "cave_return", "ledger", "greyhaven_return", "chapter_complete", "crypt_trail", "crypt_west", "crypt_east", "crypt_open", "captain", "captain_orders", "crypt_return", "approach_return", "back", "bond_reload", "cave_legacy", "cave_respawn", "cave_rescue", "cave_rescue_reload", "cave_legacy_capture", "save_interrupted", "save_primary_continue", "save_backup_continue", "save_unreadable", "save_numeric_fallback", "reward_settlement", "reward_continue", "reward_retry", "potion_quit", "potion_retry", "potion_continue", "no_grind_route", "battle_keys", "capture_result_quit", "capture_result_resume"]:
 		tree.quit(1)
 		return
 	if mode[0] == "play" and SaveManager.has_save_file():
@@ -167,6 +167,8 @@ func _ready() -> void:
 		await _verify_backup_continue(title)
 	elif mode[0] == "save_unreadable":
 		await _verify_unreadable_saves(title)
+	elif mode[0] == "save_numeric_fallback":
+		await _verify_numeric_save_fallback(title)
 	elif mode[0] == "reward_settlement":
 		await _verify_reward_settlement()
 	elif mode[0] == "reward_continue":
@@ -1710,6 +1712,45 @@ func _verify_unreadable_saves(title: Node) -> void:
 	_expect(get_tree().current_scene.scene_file_path == WORLD and GameState.party_gold == 0 and not PATROL_STATE.rescued(), "New Game replaces the invalid save with fresh progress")
 	_expect(not FileAccess.file_exists(SaveManager.SAVE_STAGE) and not FileAccess.file_exists(SaveManager.BACKUP_STAGE), "Fresh saves leave no stale staging files")
 	_expect(not SaveManager.recovered_backup and InventoryManager.get_item_count(POTION) == 0, "New Game cannot inherit old progress or recovery status")
+
+func _verify_numeric_save_fallback(title: Node) -> void:
+	TimeManager.pause_time()
+	# Older saves may have only a subset of player stats and no character snapshots.
+	var backup := {
+		"party": ["Aria"], "party_gold": 23, "player_stats": {"hp": 87},
+		"inventory": {POTION: 3}, "world_progress": {"current_scene": WORLD}
+	}
+	var backup_text := JSON.stringify(backup)
+	var cases := [
+		["inventory", POTION, "broken"],
+		["inventory", POTION, -1],
+		["inventory", POTION, 1.5],
+		["player_stats", "hp", "broken"],
+		["player_stats", "mp", []]
+	]
+	for index in range(cases.size()):
+		if index > 0:
+			get_tree().change_scene_to_file(TITLE)
+			await get_tree().scene_changed
+			title = get_tree().current_scene
+		var fixture: Array = cases[index]
+		var primary := backup.duplicate(true)
+		primary[fixture[0]][fixture[1]] = fixture[2]
+		primary.party_gold = 99
+		_write_save_fixture(SaveManager.SAVE_PATH, JSON.stringify(primary))
+		_write_save_fixture(SaveManager.BACKUP_PATH, backup_text)
+		# The first title was loaded before these fixtures were installed.
+		title.call("_refresh_save_state")
+		(title.get("continue_button") as Button).grab_focus()
+		_tap_key(KEY_Z)
+		await get_tree().scene_changed
+		if not _expect(get_tree().current_scene.scene_file_path == WORLD and SaveManager.recovered_backup and GameState.party_gold == 23, "Continue restores the valid backup for malformed field %s.%s (case %d)" % [fixture[0], fixture[1], index + 1]):
+			return
+		_expect(GameState.player_stats.get("hp") == 87 and InventoryManager.get_item_count(POTION) == 3, "Older backup retains its actual HP and potion count")
+		# The world can autosave more than once. Any resulting backup should
+		# contain the repaired progress, never the damaged primary.
+		var saved_backup: Variant = JSON.parse_string(FileAccess.get_file_as_string(SaveManager.BACKUP_PATH))
+		_expect(saved_backup is Dictionary and saved_backup.party_gold == 23 and saved_backup.player_stats.hp == 87 and saved_backup.inventory.get(POTION) == 3, "Recovery never rotates the damaged primary into the backup")
 
 func _write_save_fixture(path: String, contents: String) -> void:
 	var file := FileAccess.open(path, FileAccess.WRITE)

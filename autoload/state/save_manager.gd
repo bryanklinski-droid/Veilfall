@@ -128,6 +128,15 @@ func _read_save(path: String) -> Dictionary:
 	for key in ["party_gold", "party_experience", "corruption_level", "corruption_stage", "corruption_days_remaining", "consecutive_companion_defeats", "companionless_defeats", "escape_defeats", "game_minute"]:
 		if data.has(key) and not _is_number(data[key]):
 			return {}
+	# Older saves can omit these fields, but present values must be usable by
+	# the field menu, inventory, and combat before Continue accepts the file.
+	var player_stats: Dictionary = data.get("player_stats", {})
+	for key in GameState.STARTING_PLAYER_STATS:
+		if player_stats.has(key) and not _is_number(player_stats[key]):
+			return {}
+	for count in data.get("inventory", {}).values():
+		if not _is_number(count) or count < 0 or (count is float and count != floorf(count)):
+			return {}
 	var progress: Dictionary = data.get("world_progress", {})
 	for key in ["visited_areas", "opened_chests", "completed_events"]:
 		if progress.has(key) and not _is_string_array(progress[key]):
