@@ -44,7 +44,8 @@ const GOBLIN := "Gameplay/Encounter_qa_goblin"
 const POTION := "small_potion"
 const CHEST_ID := "worldmap_potions_1"
 const MARKER_ID := "encounter_qa_goblin"
-const ELARA := "Gameplay/ElaraRecruit"
+const FREYA := "Gameplay/FreyaRecruit"
+const DRINK_DAY := "freya_tavern_drink_day"
 const SIGN := "Gameplay/CrossroadsSign"
 const CHAPEL_EVENT := "greyhaven_chapel_surveyed"
 const BOUNTY_EVENT := "greyhaven_patrol_bounty_claimed"
@@ -61,7 +62,7 @@ func _ready() -> void:
 		tree.quit(1)
 		return
 	var mode := OS.get_cmdline_user_args()
-	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "gatehouse", "tavern", "after_tavern", "briefing", "reported", "forest", "trace", "forest_return", "cave_trail", "cave_tutorial_quit", "cave_fight", "cave_cell", "cave_return", "ledger", "greyhaven_return", "chapter_complete", "crypt_trail", "crypt_west", "crypt_east", "crypt_open", "captain", "captain_orders", "crypt_return", "approach_return", "back", "bond_reload", "cave_legacy", "cave_respawn", "cave_rescue", "cave_rescue_reload", "cave_legacy_capture", "save_interrupted", "save_primary_continue", "save_backup_continue", "save_unreadable", "save_numeric_fallback", "reward_settlement", "reward_continue", "reward_retry", "potion_quit", "potion_retry", "potion_continue", "no_grind_route", "battle_keys", "capture_result_quit", "capture_result_resume"]:
+	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "gatehouse", "tavern", "after_tavern", "freya_drink", "freya_absent", "briefing", "reported", "forest", "trace", "forest_return", "cave_trail", "cave_tutorial_quit", "cave_fight", "cave_cell", "cave_return", "ledger", "greyhaven_return", "chapter_complete", "crypt_trail", "crypt_west", "crypt_east", "crypt_open", "captain", "captain_orders", "crypt_return", "approach_return", "back", "bond_reload", "cave_legacy", "cave_respawn", "cave_rescue", "cave_rescue_reload", "cave_legacy_capture", "save_interrupted", "save_primary_continue", "save_backup_continue", "save_unreadable", "save_numeric_fallback", "reward_settlement", "reward_continue", "reward_retry", "potion_quit", "potion_retry", "potion_continue", "no_grind_route", "battle_keys", "capture_result_quit", "capture_result_resume"]:
 		tree.quit(1)
 		return
 	if mode[0] == "play" and SaveManager.has_save_file():
@@ -105,6 +106,10 @@ func _ready() -> void:
 		await _verify_tavern(title)
 	elif mode[0] == "after_tavern":
 		await _verify_tavern_save(title)
+	elif mode[0] == "freya_drink":
+		await _verify_freya_drink()
+	elif mode[0] == "freya_absent":
+		await _verify_freya_absence(title)
 	elif mode[0] == "briefing":
 		await _verify_briefing(title)
 	elif mode[0] == "reported":
@@ -415,8 +420,8 @@ func _continue_game(title: Node) -> void:
 	_expect(GameState.world_progress.completed_events.has(BOUNTY_EVENT), "Continue preserves earned legacy bounty history")
 	var balance := FileAccess.get_file_as_string(EXPECTED_GOLD)
 	_expect(balance.is_valid_int() and GameState.party_gold == int(balance), "Continue preserves the exact legacy gold balance")
-	_expect(world.get_node_or_null(ELARA) == null, "Elara does not spawn in the Outskirts")
-	_expect(not GameState.party.has("Elara"), "Continuing does not recruit Elara")
+	_expect(world.get_node_or_null(FREYA) == null, "Freya does not spawn in the Outskirts")
+	_expect(not GameState.party.has("Freya"), "Continuing does not recruit Freya")
 
 func _verify_recruited_save(title: Node) -> void:
 	var continue_button := title.get("continue_button") as Button
@@ -426,7 +431,7 @@ func _verify_recruited_save(title: Node) -> void:
 	await get_tree().scene_changed
 	var world := get_tree().current_scene
 	_expect(GameState.party == ["Aria"], "The prologue continues with Aria alone")
-	_expect(world.get_node_or_null(ELARA) == null, "The recruit marker stays gone after restart")
+	_expect(world.get_node_or_null(FREYA) == null, "The recruit marker stays gone after restart")
 	var player := world.get_node_or_null("Gameplay/Player") as CharacterBody2D
 	if not _expect(player != null, "Aria is present to explore the prologue"):
 		return
@@ -583,7 +588,7 @@ func _retry_scout(title: Node) -> void:
 	_tap_key(KEY_Z)
 	await get_tree().scene_changed
 	var manager := get_tree().current_scene.get_node("BattleManager") as BattleManager
-	_expect(manager.party_units.size() == 1, "Aria faces the scout before recruiting Elara")
+	_expect(manager.party_units.size() == 1, "Aria faces the scout before recruiting Freya")
 
 	# Force a loss on the live encounter without changing any saved assets.
 	for unit in manager.party_units:
@@ -646,7 +651,7 @@ func _verify_scout_cleared(title: Node) -> void:
 	var gatehouse := get_tree().current_scene
 	_expect(gatehouse.scene_file_path == GATEHOUSE, "Z at the cleared barricade enters Greyhaven Gatehouse")
 	_expect((gatehouse.get_node("Gameplay/Player") as Node2D).position == Vector2(720, 742), "The party arrives on the south side of the gatehouse")
-	_expect(GameState.party == ["Aria"], "Aria enters Greyhaven before meeting Elara")
+	_expect(GameState.party == ["Aria"], "Aria enters Greyhaven before meeting Freya")
 
 func _verify_gatehouse(title: Node) -> void:
 	(title.get("continue_button") as Button).pressed.emit()
@@ -661,7 +666,7 @@ func _verify_gatehouse(title: Node) -> void:
 	player.position = Vector2(720, 410)
 	await _wait_for_physics()
 	_tap_key(KEY_Z)
-	_expect(report.visible and not GameState.world_progress.completed_events.has(REPORT_EVENT), "Blake sends Aria to find Elara before the briefing")
+	_expect(report.visible and not GameState.world_progress.completed_events.has(REPORT_EVENT), "Blake sends Aria to find Freya before the briefing")
 	_tap_key(KEY_Z)
 	player.position = Vector2(695, 660)
 	await _wait_for_physics()
@@ -676,17 +681,17 @@ func _verify_tavern(title: Node) -> void:
 	if not _expect(tavern.scene_file_path == TAVERN, "Continue restores the tavern"):
 		return
 	var player := tavern.get_node("Gameplay/Player") as CharacterBody2D
-	var recruit := tavern.get_node_or_null(ELARA)
-	if not _expect(recruit != null and _has_no_overhead_text(recruit), "Elara waits by the bar without an overhead prompt"):
+	var recruit := tavern.get_node_or_null(FREYA)
+	if not _expect(recruit != null and _has_no_overhead_text(recruit), "Freya waits by the bar without an overhead prompt"):
 		return
-	_expect(recruit.get_node_or_null("ElaraSprite") != null, "Elara still uses her overworld sprite")
+	_expect(recruit.get_node_or_null("FreyaSprite") != null, "Freya still uses her overworld sprite")
 	var panel := tavern.get_node("HUD/Report") as PanelContainer
 	player.position = Vector2(728, 418)
 	await _wait_for_physics()
 	_tap_key(KEY_Z)
-	_expect(panel.visible and not GameState.party.has("Elara"), "Talking does not automatically recruit Elara")
+	_expect(panel.visible and not GameState.party.has("Freya"), "Talking does not automatically recruit Freya")
 	var choices := panel.get_node_or_null("Lines/Choices") as VBoxContainer
-	if not _expect(choices != null and choices.visible, "Elara’s answers appear as separate rows"):
+	if not _expect(choices != null and choices.visible, "Freya’s answers appear as separate rows"):
 		return
 	var first := choices.get_node("First") as PanelContainer
 	var second := choices.get_node("Second") as PanelContainer
@@ -695,36 +700,76 @@ func _verify_tavern(title: Node) -> void:
 	_tap_key(KEY_DOWN)
 	_expect(second.get_theme_stylebox("panel") == selected_style and (second.get_node("Text") as Label).text.begins_with("›"), "Down moves the highlight and marker to the second reply")
 	_tap_key(KEY_X)
-	_expect(not panel.visible and not GameState.party.has("Elara"), "X leaves without answering")
+	_expect(not panel.visible and not GameState.party.has("Freya"), "X leaves without answering")
 	_tap_key(KEY_Z)
 	_expect(first.get_theme_stylebox("panel") == selected_style, "Reopening the conversation resets the selection")
 	_tap_key(KEY_Z)
-	_expect(not GameState.party.has("Elara") and not choices.visible, "Elara turns down an unconvincing offer and hides the choices")
+	_expect(not GameState.party.has("Freya") and not choices.visible, "Freya turns down an unconvincing offer and hides the choices")
 	_tap_key(KEY_Z)
 	_tap_key(KEY_Z)
 	_tap_key(KEY_DOWN)
 	_tap_key(KEY_Z)
-	_expect(GameState.party.count("Elara") == 1 and not choices.visible, "Explaining the chapel clue convinces Elara to join")
+	_expect(GameState.party.count("Freya") == 1 and not choices.visible, "Explaining the chapel clue convinces Freya to join")
 
 func _verify_tavern_save(title: Node) -> void:
 	(title.get("continue_button") as Button).pressed.emit()
 	await get_tree().scene_changed
 	var tavern := get_tree().current_scene
-	if not _expect(tavern.scene_file_path == TAVERN, "Continue returns to the tavern after recruiting Elara"):
+	if not _expect(tavern.scene_file_path == TAVERN, "Continue returns to the tavern after recruiting Freya"):
 		return
 	var player := tavern.get_node("Gameplay/Player") as CharacterBody2D
 	_expect(player.position == Vector2(720, 431), "The tavern saves a safe checkpoint after recruitment")
-	_expect(tavern.get_node_or_null(ELARA) == null and GameState.party.count("Elara") == 1 and GameState.companions["Elara"]["recruited"], "Recruitment persists exactly once")
+	_expect(tavern.get_node_or_null(FREYA) == null and GameState.party.count("Freya") == 1 and GameState.companions["Freya"]["recruited"], "Recruitment persists exactly once")
 	_tap_key(KEY_X)
 	var menu := player.get("menu_panel") as Panel
 	var vitals := menu.get_node_or_null("PartyVitals") as Label
-	_expect(menu.visible and vitals != null and "Elara  160/160 HP  25/25 MP" in vitals.text, "Continue shows Elara’s HP and MP alongside Aria’s")
+	_expect(menu.visible and vitals != null and "Freya  115/115 HP  20/20 MP" in vitals.text, "Continue shows Freya’s HP and MP alongside Aria’s")
 	_tap_key(KEY_X)
 	player.position = Vector2(720, 774)
 	await _wait_for_physics()
 	_tap_key(KEY_Z)
 	await get_tree().scene_changed
 	_expect(get_tree().current_scene.scene_file_path == GATEHOUSE, "The tavern door returns to Greyhaven")
+
+func _verify_freya_drink() -> void:
+	TimeManager.pause_time()
+	GameState.reset_new_game()
+	TimeManager.restore_game_minute(1439) # Day 1, one minute before midnight.
+	GameState.world_progress.current_scene = TAVERN
+	# A valid older file can list Elara without a record for Freya.
+	GameState.companions = {"Elara": {"bond": 195}}
+	_expect(SaveManager.save_game() and SaveManager.load_game(), "An older partial companion record can be loaded")
+	_expect(GameState.companions.has("Freya") and BondManager.get_bond_points("Elara") == 195, "Adding the missing Freya record preserves Elara's bond")
+	get_tree().change_scene_to_file(TAVERN)
+	await get_tree().scene_changed
+	var tavern := get_tree().current_scene
+	await _use_world_z(tavern, Vector2(728, 418))
+	var panel := tavern.get_node("HUD/Report") as PanelContainer
+	_tap_key(KEY_UP)
+	var third := panel.get_node("Lines/Choices/Third/Text") as Label
+	_expect(third.text.begins_with("›") and "round" in third.text, "Up wraps to Freya's third dialogue choice")
+	_tap_key(KEY_Z)
+	_expect("drunk" in (panel.get_node("Lines/Body") as Label).text and not GameState.party.has("Freya"), "Freya stays for drinks rather than joining the party")
+	_expect(tavern.has_node(FREYA) and GameState.world_progress.get(DRINK_DAY) == 1, "Freya stays at the bar until the day changes")
+	TimeManager.advance_minutes(1)
+	await get_tree().process_frame
+	_expect(not tavern.has_node(FREYA) and not panel.visible and not tavern.get_node("Gameplay/Player").world_text_open, "At midnight Freya is absent and any open dialogue releases movement")
+	_expect(SaveManager.save_game(), "The next day's absence can be saved")
+
+func _verify_freya_absence(title: Node) -> void:
+	TimeManager.pause_time()
+	(title.get("continue_button") as Button).pressed.emit()
+	await get_tree().scene_changed
+	var tavern := get_tree().current_scene
+	if not _expect(tavern.scene_file_path == TAVERN and TimeManager.current_day == 2 and not tavern.has_node(FREYA), "Continue keeps Freya absent for the entire next day"):
+		return
+	TimeManager.restore_game_minute(2879)
+	TimeManager.advance_minutes(1)
+	_expect(TimeManager.current_day == 3 and tavern.has_node(FREYA), "Freya can be approached again after the absent day")
+	await _use_world_z(tavern, Vector2(728, 418))
+	_tap_key(KEY_DOWN)
+	_tap_key(KEY_Z)
+	_expect(GameState.party.count("Freya") == 1 and BondManager.get_bond_points("Elara") == 195, "The drink branch does not block later recruitment or reset Elara's bond")
 
 func _verify_briefing(title: Node) -> void:
 	(title.get("continue_button") as Button).pressed.emit()
@@ -1443,28 +1488,28 @@ func _verify_back_save(title: Node) -> void:
 	var player := world.get_node("Gameplay/Player") as CharacterBody2D
 	_expect(player.position == Vector2(1000, 175), "Continue restores the southbound arrival")
 	_expect(GameState.world_progress.completed_events.count(CHECKPOINT_EVENT) == 1, "The checkpoint event survives travel back")
-	_expect(GameState.party.count("Elara") == 1, "Elara remains recruited after travelling back")
+	_expect(GameState.party.count("Freya") == 1, "Freya remains recruited after travelling back")
 	_expect(GameState.world_progress.opened_chests.has(CHEST_ID), "Loot history survives both map transitions")
 	_expect(GameState.world_progress.completed_events.count(REPORT_EVENT) == 1, "The watch report persists when returning to the prologue")
 	_expect(GameState.world_progress.completed_events.count(TRACE_REPORTED) == 1, "The forest investigation stays completed after returning to the prologue")
-	# Elara was in 24 cave victories and the captain victory.
-	_expect(BondManager.get_bond_points("Elara") == 125, "Elara's 25 battle victories retain all earned bond points")
-	BondManager.increase_bond("Elara", 80)
-	_expect(BondManager.get_bond_points("Elara") == 205, "New bond gain starts at the persisted total")
-	_expect(BondManager.get_bond_stat_bonus("Elara", "attack") == 2, "Level 1 grants the existing attack bonus")
+	# Freya was in 24 cave victories and the captain victory.
+	_expect(BondManager.get_bond_points("Freya") == 125, "Freya's 25 battle victories retain all earned bond points")
+	BondManager.increase_bond("Freya", 80)
+	_expect(BondManager.get_bond_points("Freya") == 205, "New bond gain starts at the persisted total")
+	_expect(BondManager.get_bond_stat_bonus("Freya", "attack") == 2, "Level 1 grants the existing attack bonus")
 	SaveManager.save_game()
 
 func _verify_bond_reload(title: Node) -> void:
 	(title.get("continue_button") as Button).pressed.emit()
 	await get_tree().scene_changed
-	_expect(BondManager.get_bond_points("Elara") == 205 and BondManager.get_bond_level("Elara") == 1, "Continue restores both Elara's points and her level")
-	var combatant := GameState.get_party_member("Elara").duplicate(true) as CharacterData
+	_expect(BondManager.get_bond_points("Freya") == 205 and BondManager.get_bond_level("Freya") == 1, "Continue restores both Freya's points and her level")
+	var combatant := GameState.get_party_member("Freya").duplicate(true) as CharacterData
 	var original_attack := combatant.attack
 	BondManager.apply_bond_modifiers(combatant)
 	_expect(combatant.attack == original_attack + 2, "Continue preserves the combat bonus")
-	BondManager.decrease_bond("Elara", 10)
-	_expect(BondManager.get_bond_points("Elara") == 195 and BondManager.get_bond_level("Elara") == 0, "Dropping below a threshold immediately removes that tier")
-	BondManager.increase_bond("Elara", 10)
+	BondManager.decrease_bond("Freya", 10)
+	_expect(BondManager.get_bond_points("Freya") == 195 and BondManager.get_bond_level("Freya") == 0, "Dropping below a threshold immediately removes that tier")
+	BondManager.increase_bond("Freya", 10)
 	get_tree().change_scene_to_file(TITLE)
 	await get_tree().scene_changed
 	var new_title := get_tree().current_scene
@@ -1474,7 +1519,7 @@ func _verify_bond_reload(title: Node) -> void:
 	_expect(get_viewport().gui_get_focus_owner() == new_title.get("replace_save_button"), "Down deliberately selects Replace Save")
 	_tap_key(KEY_Z)
 	await get_tree().scene_changed
-	_expect(BondManager.get_bond_points("Elara") == 0 and BondManager.get_bond_stat_bonus("Elara", "attack") == 0, "New Game does not inherit bond points or combat bonuses")
+	_expect(BondManager.get_bond_points("Freya") == 0 and BondManager.get_bond_stat_bonus("Freya", "attack") == 0, "New Game does not inherit bond points or combat bonuses")
 
 
 func _has_no_overhead_text(target: Node) -> bool:
@@ -1947,7 +1992,7 @@ func _verify_no_grind_route() -> void:
 	SaveManager.delete_save()
 	GameState.reset_new_game()
 	InventoryManager.items.clear()
-	GameState.recruit_companion("Elara")
+	GameState.recruit_companion("Freya")
 	# Start at the forest fork after the watch report. Use starting stats and
 	# no optional loot or Scout experience, so leveling up isn't required.
 	GameState.world_progress.completed_events.append_array([REPORT_EVENT, TRACE, TRACE_REPORTED])

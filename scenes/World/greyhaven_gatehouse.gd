@@ -49,8 +49,8 @@ func _on_inspected(id: String) -> void:
 		if get_tree().change_scene_to_file(TAVERN) == OK:
 			GameState.world_progress.erase("return_position")
 	elif id == "report":
-		if not GameState.party.has("Elara"):
-			_open_note(BLAKE.display_name, "You made it through the north road alone? Find Elara at the tavern. She knows these roads better than my watch.")
+		if not _has_tavern_companion():
+			_open_note(BLAKE.display_name, "Find Freya at the tavern. She knows these roads better than my watch.")
 		else:
 			_open_report()
 	elif id == "forest":
@@ -60,6 +60,10 @@ func _on_inspected(id: String) -> void:
 			GameState.world_progress.erase("return_position")
 	elif id == "return" and get_tree().change_scene_to_file(APPROACH) == OK:
 		GameState.world_progress["return_position"] = [APPROACH_ENTRY.x, APPROACH_ENTRY.y]
+
+func _has_tavern_companion() -> bool:
+	# Keep the watch route open on saves from before Freya took this role.
+	return GameState.party.has("Freya") or GameState.party.has("Elara") or REPORTED in GameState.world_progress.completed_events
 
 func _open_report() -> void:
 	var line: String
@@ -102,8 +106,8 @@ func _input(event: InputEvent) -> void:
 		player.set_world_text_open(false)
 
 func _update_objective() -> void:
-	if not GameState.party.has("Elara"):
-		objective.text = "Find Elara at the tavern.\nPress Z at the west lantern."
+	if not _has_tavern_companion():
+		objective.text = "Find Freya at the tavern.\nPress Z at the west lantern."
 	elif CHAPTER_COMPLETE in GameState.world_progress.completed_events:
 		objective.text = "Chapter 1 complete. Next lead: Shadow Crypt."
 	elif LEDGER in GameState.world_progress.completed_events:

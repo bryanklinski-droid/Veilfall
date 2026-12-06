@@ -122,7 +122,7 @@ anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
 offset_left = -295.0
-offset_top = -182.0
+offset_top = -215.0
 offset_right = 295.0
 offset_bottom = -18.0
 grow_horizontal = 2
@@ -161,6 +161,14 @@ layout_mode = 2
 theme_override_styles/panel = SubResource("choice")
 
 [node name="Text" type="Label" parent="HUD/Report/Lines/Choices/Second"]
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="Third" type="PanelContainer" parent="HUD/Report/Lines/Choices"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("choice")
+
+[node name="Text" type="Label" parent="HUD/Report/Lines/Choices/Third"]
 layout_mode = 2
 autowrap_mode = 3
 

@@ -177,7 +177,15 @@ func load_game() -> bool:
 	GameState.party_gold = int(data.get("party_gold", 0))
 	GameState.party_experience = int(data.get("party_experience", 0))
 	GameState.player_stats = data.get("player_stats", GameState.STARTING_PLAYER_STATS.duplicate(true))
-	GameState.companions = data.get("companions", GameState.companions)
+	GameState.companions = GameState.COMPANION_DEFAULTS.duplicate(true)
+	var saved_companions: Dictionary = data.get("companions", {})
+	for member_name in saved_companions:
+		var member: Dictionary = GameState.companions.get(member_name, {})
+		member.merge(saved_companions[member_name], true)
+		GameState.companions[member_name] = member
+	for member_name in GameState.party:
+		if GameState.companions.has(member_name):
+			GameState.companions[member_name]["recruited"] = true
 	InventoryManager.items = data.get("inventory", {})
 	GameState.corruption_level = int(data.get("corruption_level", 0))
 	GameState.corruption_stage = int(data.get("corruption_stage", 0))

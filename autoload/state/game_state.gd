@@ -33,13 +33,15 @@ var world_progress := {
 	"completed_events": []
 }
 
-var companions = {
+const COMPANION_DEFAULTS := {
 	"Elara": {"recruited": false, "bond": 0, "captured": false, "corruption_stage": 0},
 	"Lyra": {"recruited": false, "bond": 0, "captured": false, "corruption_stage": 0},
 	"Selene": {"recruited": false, "bond": 0, "captured": false, "corruption_stage": 0},
 	"Vivienne": {"recruited": false, "bond": 0, "captured": false, "corruption_stage": 0},
 	"Freya": {"recruited": false, "bond": 0, "captured": false, "corruption_stage": 0}
 }
+
+var companions: Dictionary = COMPANION_DEFAULTS.duplicate(true)
 
 func reset_new_game() -> void:
 	TimeManager.restore_game_minute(360)
@@ -61,12 +63,7 @@ func reset_new_game() -> void:
 		"opened_chests": [],
 		"completed_events": []
 	}
-	for companion_name in companions:
-		companions[companion_name]["recruited"] = false
-		companions[companion_name]["bond"] = 0
-		companions[companion_name]["captured"] = false
-		companions[companion_name]["corruption_stage"] = 0
-
+	companions = COMPANION_DEFAULTS.duplicate(true)
 
 	# In-memory .tres resources survive scene changes. Restore the authored
 	# character baselines so New Game cannot inherit previous run levels/HP.

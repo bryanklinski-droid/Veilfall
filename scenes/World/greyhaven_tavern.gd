@@ -1,12 +1,14 @@
 extends Node2D
 
 const GATEHOUSE := "res://scenes/World/GreyhavenGatehouse.tscn"
-const ELARA := preload("res://scenes/World/greyhaven_elara.gd")
+const FREYA := preload("res://scenes/World/greyhaven_freya.gd")
+const DRINK_DAY := "freya_tavern_drink_day"
 const WAYPOINT := preload("res://scenes/World/greyhaven_waypoint.gd")
 const CHECKPOINT := Vector2(720, 431)
 const ANSWERS := [
 	"It's a job. I'll pay you later.",
 	"I saw violet veins in the chapel. Help me find out what's spreading.",
+	"Forget the road for tonight. Stay for another round.",
 ]
 
 @onready var player: CharacterBody2D = $Gameplay/Player
@@ -16,7 +18,7 @@ const ANSWERS := [
 @onready var choices: VBoxContainer = $HUD/Report/Lines/Choices
 @onready var choice_style := $HUD/Report/Lines/Choices/First.get_theme_stylebox("panel") as StyleBoxFlat
 @onready var selected_choice_style := choice_style.duplicate() as StyleBoxFlat
-var elara: Area2D
+var freya: Area2D
 var choosing := false
 var option := 0
 
@@ -26,13 +28,8 @@ func _ready() -> void:
 	GameState.world_progress.current_scene = scene_file_path
 	if GameState.world_progress.get("return_position", []) == [CHECKPOINT.x, CHECKPOINT.y]:
 		player.position = CHECKPOINT
-	if not GameState.party.has("Elara"):
-		var recruit := ELARA.new()
-		recruit.name = "ElaraRecruit"
-		recruit.position = Vector2(759, 377)
-		recruit.approached.connect(_offer)
-		elara = recruit
-		$Gameplay.add_child(recruit)
+	TimeManager.day_changed.connect(_on_day_changed)
+	_sync_recruit()
 	var door := WAYPOINT.new()
 	door.name = "ReturnDoor"
 	door.position = Vector2(720, 814)
@@ -41,15 +38,50 @@ func _ready() -> void:
 	$Gameplay.add_child(door)
 	_update_objective()
 
-func _offer() -> void:
-	if GameState.party.has("Elara"):
+func _drink_day() -> int:
+	var value: Variant = GameState.world_progress.get(DRINK_DAY, -2)
+	return int(value) if value is int or value is float else -2
+
+func _can_find_freya() -> bool:
+	return not GameState.party.has("Freya") and TimeManager.current_day != _drink_day() + 1
+
+func _on_day_changed(_day: int) -> void:
+	if not _can_find_freya() and panel.visible:
+		_close()
+	_sync_recruit()
+
+func _sync_recruit() -> void:
+	if not _can_find_freya():
+		if is_instance_valid(freya):
+			freya.remove_from_group("interactable")
+			freya.hide()
+			freya.queue_free()
+			freya = null
+		_update_objective()
 		return
-	choosing = true
+	if not is_instance_valid(freya):
+		var recruit := FREYA.new()
+		recruit.name = "FreyaRecruit"
+		recruit.position = Vector2(759, 377)
+		recruit.approached.connect(_offer)
+		freya = recruit
+		$Gameplay.add_child(recruit)
+	_update_objective()
+
+func _offer() -> void:
+	if not _can_find_freya():
+		return
+	$HUD/Report/Lines/Speaker.text = "Freya"
 	option = 0
-	$HUD/Report/Lines/Speaker.text = "Elara"
-	body.text = "I don't sign on without knowing what I'm walking into. Why me?"
-	choices.show()
-	_draw_choice()
+	choosing = TimeManager.current_day != _drink_day()
+	if choosing:
+		body.text = "Before I leave a warm fire for that road, tell me what you found."
+		choices.show()
+		_draw_choice()
+	else:
+		body.text = "No more road talk tonight. I've had more than enough."
+		choices.hide()
+		hint.text = "Z / X  Close"
 	panel.show()
 	player.set_world_text_open(true)
 
@@ -71,7 +103,7 @@ func _input(event: InputEvent) -> void:
 	if event.physical_keycode in [KEY_X, KEY_ESCAPE]:
 		_close()
 	elif choosing and event.physical_keycode in [KEY_UP, KEY_DOWN]:
-		option = 1 - option
+		option = posmod(option + (1 if event.physical_keycode == KEY_DOWN else -1), ANSWERS.size())
 		_draw_choice()
 	elif event.physical_keycode == KEY_Z:
 		if not choosing:
@@ -79,15 +111,21 @@ func _input(event: InputEvent) -> void:
 		else:
 			choosing = false
 			choices.hide()
-			hint.text = "Z: Close"
-			if option == 0:
-				body.text = "I've heard that promise before. If there's something more to it, I'm still listening."
-			else:
-				body.text = "Violet veins? I've seen what they do to a road. You were right to tell me. I'll go with you."
-				GameState.world_progress["return_position"] = [CHECKPOINT.x, CHECKPOINT.y]
-				GameState.recruit_companion("Elara")
-				elara.queue_free()
-				_update_objective()
+			hint.text = "Z / X  Close"
+			match option:
+				0:
+					body.text = "A job and a promise? That's not enough to get me out on that road."
+				1:
+					body.text = "Violet veins? That changes things. All right, I'll go with you."
+					GameState.world_progress["return_position"] = [CHECKPOINT.x, CHECKPOINT.y]
+					GameState.recruit_companion("Freya")
+					_sync_recruit()
+				2:
+					body.text = "Freya stays for several more rounds. By the last one, she's clearly drunk."
+					GameState.world_progress[DRINK_DAY] = TimeManager.current_day
+					GameState.world_progress["return_position"] = [CHECKPOINT.x, CHECKPOINT.y]
+					SaveManager.save_game()
+					_update_objective()
 
 func _close() -> void:
 	choosing = false
@@ -100,4 +138,11 @@ func _leave(_key: String) -> void:
 		GameState.world_progress["return_position"] = [720.0, 660.0]
 
 func _update_objective() -> void:
-	$HUD/Objective.text = "Elara joined. Return south to Captain Blake." if GameState.party.has("Elara") else "Talk to Elara at the bar."
+	if GameState.party.has("Freya"):
+		$HUD/Objective.text = "Freya joined. Return to Captain Blake."
+	elif TimeManager.current_day == _drink_day() + 1:
+		$HUD/Objective.text = "Freya isn't at the tavern today."
+	elif TimeManager.current_day == _drink_day():
+		$HUD/Objective.text = "Freya is done talking for tonight."
+	else:
+		$HUD/Objective.text = "Talk to Freya at the bar."

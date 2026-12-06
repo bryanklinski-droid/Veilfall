@@ -2,7 +2,7 @@ extends Area2D
 
 signal approached
 
-const ELARA_FRONT := preload("res://assets/art/characters/elara_front.png")
+const FREYA_FRONT := preload("res://assets/art/characters/freya_front.svg")
 
 func _ready() -> void:
 	add_to_group("interactable")
@@ -27,13 +27,13 @@ func _ready() -> void:
 	add_child(shadow)
 
 	var sprite := Sprite2D.new()
-	sprite.name = "ElaraSprite"
-	sprite.texture = ELARA_FRONT
+	sprite.name = "FreyaSprite"
+	sprite.texture = FREYA_FRONT
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	sprite.offset.y = -float(ELARA_FRONT.get_height()) * 0.5
+	sprite.offset.y = -float(FREYA_FRONT.get_height()) * 0.5
 	sprite.z_index = clampi(int(global_position.y), 0, 2000)
 	add_child(sprite)
 
 func interact() -> void:
-	if not GameState.party.has("Elara"):
+	if not GameState.party.has("Freya"):
 		approached.emit()
