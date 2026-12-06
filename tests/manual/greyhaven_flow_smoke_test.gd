@@ -729,6 +729,10 @@ func _verify_tavern_save(title: Node) -> void:
 	var menu := player.get("menu_panel") as Panel
 	var vitals := menu.get_node_or_null("PartyVitals") as Label
 	_expect(menu.visible and vitals != null and "Freya  115/115 HP  20/20 MP" in vitals.text, "Continue shows Freya’s HP and MP alongside Aria’s")
+	var progression := menu.get_node_or_null("PartyProgression") as Label
+	var aria := GameState.get_party_member("Aria")
+	var expected := "Lv. %d  |  %d/%d XP\nLv. 1  |  0/100 XP" % [aria.level, aria.experience, aria.get_exp_for_next_level()]
+	_expect(progression != null and progression.text.ends_with(expected), "The field menu shows matching progression rows for Aria and newly recruited Freya")
 	_tap_key(KEY_X)
 	player.position = Vector2(720, 774)
 	await _wait_for_physics()
@@ -2300,6 +2304,7 @@ func _verify_level_continue() -> void:
 	await get_tree().scene_changed
 	if not _expect(get_tree().current_scene.scene_file_path == CAVES, "A new process resumes at the cave checkpoint"):
 		return
+	_expect_field_progression("Lv. 3", "4/300 XP")
 	var manager := await _enter_cave_patrol("goblin_caves_lookout_02")
 	if manager == null:
 		return
@@ -2319,6 +2324,17 @@ func _verify_level_continue() -> void:
 	await get_tree().scene_changed
 	var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string(SaveManager.SAVE_PATH))
 	_expect(int(saved.character_states.Aria.experience) == 20 and int(saved.player_stats.experience) == 20, "The next victory adds sixteen more XP to the carried four")
+	_expect_field_progression("Lv. 3", "20/300 XP")
+
+
+func _expect_field_progression(level: String, xp: String) -> void:
+	var player := get_tree().current_scene.get_node("Gameplay/Player")
+	_tap_key(KEY_X)
+	var menu := player.get("menu_panel") as Panel
+	var progression := menu.get_node_or_null("PartyProgression") as Label
+	_expect(menu.visible and progression != null and level in progression.text and xp in progression.text, "X menu shows the actual progression: %s, %s" % [level, xp])
+	_tap_key(KEY_X)
+	_expect(not menu.visible, "X closes the field menu again")
 
 
 func _verify_battle_restore() -> void:

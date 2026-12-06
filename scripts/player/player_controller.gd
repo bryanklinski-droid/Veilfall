@@ -120,7 +120,7 @@ func _create_menu() -> void:
 
 	menu_panel = Panel.new()
 	menu_panel.position = Vector2(40, 174)
-	menu_panel.size = Vector2(525, 320)
+	menu_panel.size = Vector2(720, 320)
 	menu_panel.visible = false
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.045, 0.04, 0.06)
@@ -147,6 +147,13 @@ func _create_menu() -> void:
 	vitals.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	menu_panel.add_child(vitals)
 
+	var progression := Label.new()
+	progression.name = "PartyProgression"
+	progression.position = Vector2(523, 60)
+	progression.size = Vector2(177, 240)
+	progression.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	menu_panel.add_child(progression)
+
 func _on_time_changed(_hour: int, _minute: int) -> void:
 	if menu_open:
 		_update_menu()
@@ -166,11 +173,11 @@ func _update_menu() -> void:
 		"X — Close Menu",
 	])
 	instructions.text = "\n".join(lines)
-	var vitals: Label = menu_panel.get_node("PartyVitals")
-	vitals.text = _party_vitals_text()
+	_update_party_rows()
 
-func _party_vitals_text() -> String:
-	var lines := PackedStringArray(["Party HP / MP", ""])
+func _update_party_rows() -> void:
+	var vitals := PackedStringArray(["Party HP / MP", ""])
+	var progression := PackedStringArray(["Level / XP", ""])
 	for member_id in GameState.party:
 		var member := GameState.get_party_member(member_id)
 		if member == null:
@@ -182,5 +189,7 @@ func _party_vitals_text() -> String:
 			mp = int(GameState.player_stats.get("mp", mp))
 		# Use the same ceiling as battles, including the companion's bond bonus.
 		var max_hp := member.max_hp + BondManager.get_bond_stat_bonus(member.display_name, "max_hp")
-		lines.append("%s  %d/%d HP  %d/%d MP" % [member.display_name, maxi(1, hp), max_hp, maxi(0, mp), member.max_mp])
-	return "\n".join(lines)
+		vitals.append("%s  %d/%d HP  %d/%d MP" % [member.display_name, maxi(1, hp), max_hp, maxi(0, mp), member.max_mp])
+		progression.append("Lv. %d  |  %d/%d XP" % [member.level, member.experience, member.get_exp_for_next_level()])
+	(menu_panel.get_node("PartyVitals") as Label).text = "\n".join(vitals)
+	(menu_panel.get_node("PartyProgression") as Label).text = "\n".join(progression)
