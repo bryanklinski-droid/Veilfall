@@ -138,14 +138,13 @@ func _draw() -> void:
 		if font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > left_width * 0.78 / count:
 			label = label.get_slice(",", 0)
 		var label_width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-		var text_pos := Vector2(cx - label_width * 0.5, feet + font_size + 9)
+		var text_pos := Vector2(cx - label_width * 0.5, feet + font_size + 12)
 		draw_string_outline(font, text_pos, label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 5, Color("#17131b"))
 		draw_string(font, text_pos, label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color("#a9a0ac") if defeated else (Color("#ffda99") if unit == focused_enemy else Color("#f4e3cd")))
 
 func _draw_ground_shadow(center: Vector2, radius: float, selected: bool) -> void:
-	draw_set_transform(center, 0, Vector2(1, 0.24))
+	draw_set_transform(center, 0, Vector2(1, 0.18))
+	draw_circle(Vector2.ZERO, radius, Color(0.06, 0.045, 0.085, 0.62), true, -1, true)
 	if selected:
-		draw_arc(Vector2.ZERO, radius, 0.0, TAU, 36, Color("#f1c98c"), 3.5, true)
-	else:
-		draw_circle(Vector2.ZERO, radius, Color(0.06, 0.045, 0.085, 0.62), true, -1, true)
+		draw_arc(Vector2.ZERO, radius, 0.0, TAU, 48, Color("#f1c98c"), 2.5, true)
 	draw_set_transform(Vector2.ZERO)
