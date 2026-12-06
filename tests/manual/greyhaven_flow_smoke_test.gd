@@ -62,7 +62,7 @@ func _ready() -> void:
 		tree.quit(1)
 		return
 	var mode := OS.get_cmdline_user_args()
-	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "gatehouse", "tavern", "after_tavern", "freya_drink", "freya_absent", "briefing", "reported", "forest", "trace", "forest_return", "cave_trail", "cave_tutorial_quit", "cave_fight", "cave_cell", "cave_return", "ledger", "greyhaven_return", "chapter_complete", "crypt_trail", "crypt_west", "crypt_east", "crypt_open", "captain", "captain_orders", "crypt_return", "approach_return", "back", "bond_reload", "cave_legacy", "cave_respawn", "cave_rescue", "cave_rescue_reload", "cave_legacy_capture", "save_interrupted", "save_primary_continue", "save_backup_continue", "save_unreadable", "save_numeric_fallback", "reward_settlement", "reward_continue", "reward_retry", "potion_quit", "potion_retry", "potion_continue", "no_grind_route", "solo_route", "battle_keys", "battle_grab_hints", "battle_grab_choices", "battle_restore", "level_earned", "level_continue", "capture_result_quit", "capture_result_resume"]:
+	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "gatehouse", "tavern", "after_tavern", "freya_drink", "freya_absent", "briefing", "reported", "forest", "trace", "forest_return", "cave_trail", "cave_tutorial_quit", "cave_fight", "cave_cell", "cave_return", "ledger", "greyhaven_return", "chapter_complete", "crypt_trail", "crypt_west", "crypt_east", "crypt_open", "captain", "captain_orders", "captain_orders_continue", "crypt_return", "approach_return", "back", "bond_reload", "cave_legacy", "cave_respawn", "cave_rescue", "cave_rescue_reload", "cave_legacy_capture", "save_interrupted", "save_primary_continue", "save_backup_continue", "save_unreadable", "save_numeric_fallback", "reward_settlement", "reward_continue", "reward_retry", "potion_quit", "potion_retry", "potion_continue", "no_grind_route", "solo_route", "battle_keys", "battle_grab_hints", "battle_grab_choices", "battle_restore", "level_earned", "level_continue", "capture_result_quit", "capture_result_resume"]:
 		tree.quit(1)
 		return
 	if mode[0] == "play" and SaveManager.has_save_file():
@@ -148,6 +148,8 @@ func _ready() -> void:
 		await _verify_captain(title)
 	elif mode[0] == "captain_orders":
 		await _verify_captain_orders(title)
+	elif mode[0] == "captain_orders_continue":
+		await _verify_captain_orders_continue(title)
 	elif mode[0] == "crypt_return":
 		await _verify_crypt_return(title)
 	elif mode[0] == "approach_return":
@@ -1508,12 +1510,30 @@ func _verify_captain_orders(title: Node) -> void:
 	_expect(GameState.world_progress.completed_events.count(ORDERS) == 1, "The stronghold clue is read once")
 	var crypt_objective := (crypt.get_node("HUD/Objective") as Label).text
 	_expect("Stronghold clue found" in crypt_objective and "Exit south" in crypt_objective and "End of the current story" in crypt_objective, "Reading the orders marks the story endpoint and keeps the exit direction")
-	player.position = Vector2(720, 835)
+	# This process ends in the chamber without another scene transition.
+
+func _verify_captain_orders_continue(title: Node) -> void:
+	(title.get("continue_button") as Button).pressed.emit()
+	await get_tree().scene_changed
+	var crypt := get_tree().current_scene
+	if not _expect(crypt.scene_file_path == CRYPT, "A fresh Continue resumes in the Crypt after quitting at the orders"):
+		return
+	var player := crypt.get_node("Gameplay/Player") as CharacterBody2D
+	_expect(player.position == Vector2(720, 357), "Continue resumes at the banner checkpoint")
+	_expect(GameState.world_progress.completed_events.count(ORDERS) == 1 and GameState.world_progress.completed_events.count(CAPTAIN_CLEARED) == 1, "The clue and Vane's defeat are already saved before leaving the chamber")
+	_expect(crypt.get_node_or_null(CAPTAIN) == null and crypt.get_node_or_null("Gameplay/CaptainOrders") == null, "Continue does not respawn Vane or reopen the orders interaction")
+	_expect("Stronghold clue found" in (crypt.get_node("HUD/Objective") as Label).text, "The resumed chamber shows the story endpoint")
+	var gold: int = GameState.party_gold
+	var xp: int = GameState.party_experience
 	await _wait_for_physics()
 	_tap_key(KEY_Z)
+	await _wait_for_physics()
+	if not _expect(get_tree().current_scene == crypt and GameState.party_gold == gold and GameState.party_experience == xp, "Pressing Z at the resumed banner does not start another battle or pay rewards"):
+		return
+	await _use_world_z(crypt, Vector2(720, 835))
 	await get_tree().scene_changed
-	forest = get_tree().current_scene
-	_expect(forest.scene_file_path == FOREST, "The south exit returns from the crypt to the forest")
+	var forest := get_tree().current_scene
+	_expect(forest.scene_file_path == FOREST, "The south exit returns from the resumed crypt to the forest")
 	_expect((forest.get_node("Gameplay/Player") as Node2D).position == Vector2(720, 462), "The party returns to the west fork")
 	_expect("End of the current story" in (forest.get_node("HUD/Objective") as Label).text, "The forest replaces the unread reminder with the story endpoint")
 
