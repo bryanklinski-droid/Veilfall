@@ -2535,7 +2535,10 @@ func _verify_battle_keyboard() -> void:
 		if portrait != null and portrait not in party_portraits:
 			party_portraits.append(portrait)
 	_expect(party_portraits.size() == 6, "Aria and all five companions have distinct portrait art")
-	_expect(ui.active_portrait.texture == aria.character_data.portrait, "Aria's battle turn shows her new portrait")
+	var aria_sprite := ui.active_portrait.texture
+	if not _expect(aria_sprite != null and aria_sprite == aria.character_data.battle_sprite and aria_sprite.resource_path.ends_with("/battle/aria.png"), "Aria’s turn shows her dedicated battle PNG, not her portrait"):
+		return
+	_expect(aria_sprite.get_image().get_pixel(0, 0).a == 0.0 and ui.active_portrait.anchor_bottom < 1.0, "Aria’s PNG has a transparent border and sits on the battlefield floor")
 	_expect(_visible_battle_history(ui).is_empty(), "A fresh battle starts without old action messages")
 	var mp := aria.current_mp
 	_tap_key(KEY_DOWN)
@@ -2573,7 +2576,7 @@ func _verify_battle_keyboard() -> void:
 	_tap_key(KEY_Z)
 	_expect(InventoryManager.get_item_count(POTION) == 1 and elara.current_hp == elara.character_data.max_hp and aria.current_hp == 54, "Z uses one potion on the chosen ally")
 	_expect(manager.current_unit == elara and _battle_focus_text() == "Attack", "The next ally's turn gets working keyboard focus")
-	_expect(ui.active_portrait.texture == elara.character_data.portrait and ui.active_portrait.mouse_filter == Control.MOUSE_FILTER_IGNORE, "Elara's turn swaps portraits without taking menu focus")
+	_expect(ui.active_portrait.texture == elara.character_data.portrait and ui.active_portrait.anchor_bottom == 1.0 and ui.active_portrait.mouse_filter == Control.MOUSE_FILTER_IGNORE, "Elara's turn swaps portraits without taking menu focus")
 
 	var potion_history := _visible_battle_history(ui)
 	_expect(potion_history.any(func(line: String): return "Small Potion on Elara (+7 HP)" in line), "A capped potion reports the actual 7 HP in the visible history on the next turn")

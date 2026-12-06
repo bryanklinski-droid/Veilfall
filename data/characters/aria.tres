@@ -8,10 +8,13 @@
 
 [ext_resource type="Texture2D" path="res://assets/art/characters/portraits/aria.webp" id="7_portrait"]
 
+[ext_resource type="Texture2D" path="res://assets/art/characters/battle/aria.png" id="8_battle"]
+
 [resource]
 script = ExtResource("1_e4lk0")
 display_name = "Aria"
 portrait = ExtResource("7_portrait")
+battle_sprite = ExtResource("8_battle")
 max_hp = 120
 hp = 120
 max_mp = 40

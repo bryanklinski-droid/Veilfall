@@ -574,12 +574,22 @@ func _confirm_result(retry_save: bool) -> void:
 func _on_turn_changed(unit: CombatUnit) -> void:
 	update_battle_display()
 	if unit.is_player:
-		active_portrait.texture = unit.character_data.portrait
+		_show_active_party_art(unit.character_data)
 		show_action_menu(unit)
 	else:
 		waiting_for_input = false
 		_clear_choices()
 		show_message("%s is acting." % battle_manager.get_combat_name(unit))
+
+func _show_active_party_art(character: CharacterData) -> void:
+	var has_sprite := character.battle_sprite != null
+	active_portrait.texture = character.battle_sprite if has_sprite else character.portrait
+	# Full-body art stands on the same stage floor as the first opponent.
+	# Companions with only a portrait retain the original portrait frame area.
+	active_portrait.anchor_top = 0.03 if has_sprite else 0.0
+	active_portrait.anchor_bottom = 0.82 if has_sprite else 1.0
+	active_portrait.offset_top = 0 if has_sprite else 8
+	active_portrait.offset_bottom = 0 if has_sprite else -8
 
 func _on_unit_acted(_unit: CombatUnit, _action: String) -> void:
 	update_battle_display()
