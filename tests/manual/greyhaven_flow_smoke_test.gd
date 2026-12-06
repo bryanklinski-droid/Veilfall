@@ -2547,6 +2547,10 @@ func _verify_paired_battle_keyboard() -> void:
 	var name_a := base_name + " A"
 	var name_b := base_name + " B"
 	_expect(first_hp == second.current_hp and name_a in ui.enemy_status_label.text and name_b in ui.enemy_status_label.text, "Matching, full-health goblins get distinct labels in the HP list")
+	var stage := ui.find_child("Battlefield", true, false)
+	var art := preload("res://scenes/World/goblin_overworld_sprite.gd")
+	var lookout := art.frame_rect(art.Rank.LOOKOUT, art.Pose.FRONT)
+	_expect(stage != null and stage.call("enemy_frame", 0) == lookout and stage.call("enemy_frame", 1) == lookout, "Both battle Lookouts use the exact front frame from the overworld atlas")
 	var aria := manager.party_units[0]
 	var elara := manager.party_units[1]
 	aria.current_hp = aria.character_data.max_hp
@@ -2570,10 +2574,12 @@ func _verify_paired_battle_keyboard() -> void:
 	_expect(_battle_focus_text().begins_with(name_a + " "), "The first identical-looking target is marked A")
 	_tap_key(KEY_DOWN)
 	_expect(_battle_focus_text().begins_with(name_b + " "), "Down selects the matching goblin marked B")
+	_expect(stage != null and stage.get("focused_enemy") == second, "Focusing the target highlights the matching goblin on the battlefield")
 	# Guarantee that this selected attack also checks the defeated-target case.
 	second.current_hp = 1
 	_tap_key(KEY_Z)
 	_expect(second.is_defeated() and first.current_hp == first_hp, "Confirming B hits B, not A")
+	_expect(stage != null and stage.get("focused_enemy") == null, "Confirming the attack clears the targeting highlight")
 	_expect(_visible_battle_history(ui).any(func(line: String): return ("hits " + name_b + " for") in line), "The damage report uses the same B label as targeting")
 	_expect((name_b + "    HP 0/") in ui.enemy_status_label.text and "[DEFEATED]" in ui.enemy_status_label.text, "The defeated goblin remains identifiable on the HP list")
 	_tap_key(KEY_Z)

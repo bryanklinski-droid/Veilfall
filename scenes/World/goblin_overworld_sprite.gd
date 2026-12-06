@@ -31,6 +31,9 @@ func _ready() -> void:
 	offset = Vector2(0, -22) # Keep the feet on the interaction position.
 	set_pose(Pose.FRONT)
 
+static func frame_rect(rank_index: int, pose: Pose) -> Rect2:
+	return Rect2(Vector2(rank_index, pose) * FRAME, FRAME)
+
 func set_pose(pose: Pose, left: bool = false) -> void:
-	region_rect = Rect2(Vector2(rank, pose) * FRAME, FRAME)
+	region_rect = frame_rect(rank, pose)
 	flip_h = left

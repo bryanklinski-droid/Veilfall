@@ -61,6 +61,7 @@ func _ready() -> void:
 	if enemies.is_empty():
 		enemies.append(load("res://data/characters/goblin.tres") as CharacterData)
 
+	battle_ui.configure_battlefield(enemies, str(pending.get("return_scene", "")))
 	battle_manager.init_battle(party_members, enemies)
 
 func _on_action_selected(action: String, target: CombatUnit) -> void:
