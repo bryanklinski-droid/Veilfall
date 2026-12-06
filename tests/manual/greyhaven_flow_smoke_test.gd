@@ -2467,18 +2467,16 @@ func _verify_battle_restore() -> void:
 	_tap_key(KEY_Z)
 	_expect(_battle_focus_text() == "Back" and ui.choices.get_child_count() == 1 and "No one needs healing" in ui.message_label.text, "Restore doesn't offer a full-health ally")
 	_tap_key(KEY_X)
-	_expect(aria.current_mp == mp and manager.current_unit == aria, "Leaving an empty Restore picker does not use MP or a turn")
+	_expect(aria.current_mp == mp and manager.current_unit == aria and _battle_focus_text() == "Restore (20 MP)", "Canceling an empty picker returns focus to Restore without taking a turn")
 
 	aria.current_hp -= 6
 	elara.current_hp = 0
-	_tap_key(KEY_DOWN)
 	_tap_key(KEY_Z)
 	_expect(_battle_focus_text() == "Aria  114/120 HP  (+6 HP)" and ui.choices.get_child_count() == 2, "A defeated ally is not a target and a nearly full ally previews only missing HP")
 	_tap_key(KEY_X)
-	_expect(aria.current_hp == 114 and aria.current_mp == mp, "Canceling a healing preview does not heal or spend MP")
+	_expect(aria.current_hp == 114 and aria.current_mp == mp and _battle_focus_text() == "Restore (20 MP)" and ui.message_label.text == "Restore HP to one injured ally.", "Canceling restores the spell and its description without healing or spending MP")
 
 	elara.current_hp = 45
-	_tap_key(KEY_DOWN)
 	_tap_key(KEY_Z)
 	_tap_key(KEY_DOWN)
 	_expect(_battle_focus_text() == "Elara  45/160 HP  (+43 HP)", "Restore previews spell power when the target is missing more HP")
@@ -2639,10 +2637,13 @@ func _verify_paired_battle_keyboard() -> void:
 	elara.current_hp = elara.character_data.max_hp - 5
 	elara.current_mp = elara.character_data.max_mp
 	InventoryManager.items.clear()
+	InventoryManager.add_item(POTION, 1)
 	InventoryManager.add_item("mana_potion", 1)
 	_tap_key(KEY_DOWN)
 	_tap_key(KEY_DOWN)
 	_tap_key(KEY_Z)
+	_expect(_battle_focus_text() == "Small Potion x1", "Entering the item list starts on its first entry")
+	_tap_key(KEY_DOWN)
 	_expect(_battle_focus_text() == "Mana Potion x1" and ui.message_label.text == "Restores up to 50 MP to one ally.", "Focusing a Mana Potion shows MP rather than HP before choosing a target")
 	_tap_key(KEY_DOWN)
 	_expect(_battle_focus_text() == "Back" and ui.message_label.text == "Choose an item.", "Moving to Back clears the item description")
@@ -2652,7 +2653,8 @@ func _verify_paired_battle_keyboard() -> void:
 	_expect(_battle_focus_text() == "Aria  %d/%d MP  (+4 MP)" % [aria.current_mp, aria.character_data.max_mp], "A mana potion previews MP, not HP, with the actual recovery cap")
 	_tap_key(KEY_DOWN)
 	_expect(_battle_focus_text() == "Back", "A hurt ally with full MP is not shown as a mana potion target")
-	_tap_key(KEY_X)
+	_tap_key(KEY_Z)
+	_expect(_battle_focus_text() == "Mana Potion x1" and "50 MP" in ui.message_label.text, "Confirming Back refocuses the second item and its MP preview")
 	_tap_key(KEY_X)
 	_expect(manager.current_unit == aria and _battle_focus_text() == "Attack" and InventoryManager.get_item_count("mana_potion") == 1 and aria.current_mp == aria.character_data.max_mp - 4, "Canceling the mana preview leaves the turn, potion, and MP untouched")
 	_tap_key(KEY_Z)

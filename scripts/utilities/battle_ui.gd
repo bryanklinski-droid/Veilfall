@@ -374,10 +374,11 @@ func _show_give_up_confirmation() -> void:
 	_add_choice("Keep fighting", _show_actions)
 	_add_choice("Give up", _confirm_target.bind("give_up", null))
 
-func _show_skills() -> void:
+func _show_skills(focus_skill: SkillData = null) -> void:
 	_clear_choices()
 	var caster := battle_manager.current_unit
 	var can_cast := false
+	var preferred: Button
 	for skill in caster.character_data.get_available_skills():
 		if skill == null:
 			continue
@@ -386,12 +387,16 @@ func _show_skills() -> void:
 		if caster.current_mp < skill.mp_cost:
 			_add_choice(label + "  [LOW MP]", Callable(), description)
 		else:
-			_add_choice(label, _choose_skill.bind(skill), description if not description.is_empty() else "Choose a skill.")
+			var choice := _add_choice(label, _choose_skill.bind(skill), description if not description.is_empty() else "Choose a skill.")
+			if skill == focus_skill:
+				preferred = choice
 			can_cast = true
 	var menu_hint := "Choose a skill."
 	if not can_cast:
 		menu_hint = "Not enough MP. %d MP available." % caster.current_mp if choices.get_child_count() > 0 else "No learned skills."
 	_add_back(_show_actions, menu_hint)
+	if preferred != null:
+		preferred.grab_focus()
 
 func _choose_skill(skill: SkillData) -> void:
 	selected_skill = skill
@@ -407,10 +412,11 @@ func _choose_skill(skill: SkillData) -> void:
 		var label := "%s  %d/%d HP  (+%d HP)" % [battle_manager.get_combat_name(ally), ally.current_hp, ally.character_data.max_hp, healing]
 		_add_choice(label, Callable(self, "_confirm_target").bind("skill", ally))
 	show_message("Choose who to heal." if choices.get_child_count() > 0 else "No one needs healing.")
-	_add_back(_show_skills)
+	_add_back(_show_skills.bind(skill))
 
-func _show_items() -> void:
+func _show_items(focus_item_id := "") -> void:
 	_clear_choices()
+	var preferred: Button
 	for key in InventoryManager.items:
 		var item_id := str(key)
 		var quantity := InventoryManager.get_item_count(item_id)
@@ -423,9 +429,13 @@ func _show_items() -> void:
 		if item != null and not item.is_key_item and (item.hp_restore > 0 or item.mp_restore > 0):
 			var recovery := BattleManager.format_recovery(Vector2i(item.hp_restore, item.mp_restore)).replace("+", "")
 			var description := "Restores up to %s to one ally." % recovery
-			_add_choice("%s x%d" % [item.item_name, quantity], _choose_item.bind(item_id), description)
+			var choice := _add_choice("%s x%d" % [item.item_name, quantity], _choose_item.bind(item_id), description)
+			if item_id == focus_item_id:
+				preferred = choice
 	var menu_hint := "Choose an item." if choices.get_child_count() > 0 else "No usable consumables in your inventory."
 	_add_back(_show_actions, menu_hint)
+	if preferred != null:
+		preferred.grab_focus()
 
 func _choose_item(item_id: String) -> void:
 	selected_item_id = item_id
@@ -443,13 +453,13 @@ func _choose_item(item_id: String) -> void:
 		var label := "%s  %s  (%s)" % [battle_manager.get_combat_name(unit), ", ".join(stats), BattleManager.format_recovery(recovery)]
 		_add_choice(label, Callable(self, "_confirm_target").bind("item", unit))
 	show_message("Choose a target." if choices.get_child_count() > 0 else "No one can use this item right now.")
-	_add_back(_show_items)
+	_add_back(_show_items.bind(item_id))
 
 func _choose_target(action: String, targets: Array[CombatUnit]) -> void:
 	_clear_choices()
 	var previous := Callable(self, "_show_actions")
 	if action == "skill":
-		previous = _show_skills
+		previous = _show_skills.bind(selected_skill)
 	if targets.is_empty():
 		show_message("No valid targets.")
 	else:
@@ -479,7 +489,7 @@ func _confirm_target(action: String, target: CombatUnit) -> void:
 func _show_actions() -> void:
 	show_action_menu(battle_manager.current_unit)
 
-func _add_choice(text_value: String, callback: Callable, focus_message := "") -> void:
+func _add_choice(text_value: String, callback: Callable, focus_message := "") -> Button:
 	var button := Button.new()
 	button.text = text_value
 	button.custom_minimum_size.y = 26 if _compact else 34
@@ -499,6 +509,7 @@ func _add_choice(text_value: String, callback: Callable, focus_message := "") ->
 	var focused := get_viewport().gui_get_focus_owner()
 	if not button.disabled and (focused == null or focused.get_parent() != choices):
 		button.grab_focus()
+	return button
 
 func _add_back(callback: Callable, focus_message := "") -> void:
 	_go_back = callback
