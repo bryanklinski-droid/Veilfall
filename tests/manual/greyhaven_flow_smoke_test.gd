@@ -1678,14 +1678,42 @@ func _verify_cave_rescue_reload(title: Node) -> void:
 	(title.get("continue_button") as Button).pressed.emit()
 	await get_tree().scene_changed
 	var room := get_tree().current_scene
-	var player := room.get_node("Gameplay/Player") as Node2D
+	var player := room.get_node("Gameplay/Player") as CharacterBody2D
 	_expect(PATROL_STATE.rescued() and not room.get_node("HoldingRoom/Captives").visible and not room.has_node("Gameplay/CaptivesLatch"), "Continue keeps the room empty and does not repeat the rescue")
 	_expect(player.position == Vector2(1007, 335) and not room.has_node("Gameplay/Encounter_goblin_caves_guard_01"), "Continue retains the safe rescue checkpoint and canceled patrol")
+	var objective := room.get_node("HUD/Objective") as Label
+	_expect(not (room.get_node("HUD/Rescue") as Label).visible and "violet stone" in objective.text, "After rescue, Continue points to the ledger instead of replaying the optional objective")
+	# Follow the existing corridor from the saved latch position, through the
+	# vault gate and south past the patrols without teleporting or fighting.
+	await _walk_rescue_return(player, KEY_DOWN, 387.0, 45)
+	await _walk_rescue_return(player, KEY_LEFT, 765.0, 115)
+	_tap_key(KEY_Z)
+	await _wait_for_physics()
+	if not _expect(LEDGER in GameState.world_progress.completed_events and "Z at exit" in objective.text and "Captain Blake" in objective.text and objective.get_line_count() == 2, "The two-line ledger objective names the exit action and Captain Blake"):
+		return
+	await _walk_rescue_return(player, KEY_LEFT, 720.0, 45)
+	await _walk_rescue_return(player, KEY_DOWN, 1146.0, 305)
+	if not _expect(player.position.y >= 1146.0 and get_tree().current_scene == room, "The full south passage is walkable after rescue without forcing another fight"):
+		return
+	_tap_key(KEY_Z)
+	await get_tree().scene_changed
+	var forest := get_tree().current_scene
+	_expect(forest.scene_file_path == FOREST and (forest.get_node("Gameplay/Player") as Node2D).position == Vector2(720, 529), "Z at the cave exit returns to the correct forest fork")
+	_expect(PATROL_STATE.rescued() and LEDGER in GameState.world_progress.completed_events and "Captain Blake" in (forest.get_node("HUD/Objective") as Label).text, "The forest preserves the rescue and directs the ledger back to Blake")
 	# Simulate an older save made during Goblin Cave capture.
 	GameState.hero_captured = true
 	GameState.world_progress.current_scene = CELL
 	GameState.world_progress["dungeon_capture"] = {"origin": CAVES, "position": [720.0, 1096.0], "latch_open": true}
 	SaveManager.save_game()
+
+func _walk_rescue_return(player: CharacterBody2D, key: Key, limit: float, frames: int) -> void:
+	_send_key(key, true)
+	for frame in range(frames):
+		if (key == KEY_DOWN and player.position.y >= limit) or (key == KEY_LEFT and player.position.x <= limit):
+			break
+		await get_tree().physics_frame
+	_send_key(key, false)
+	await _wait_for_physics()
 
 func _verify_cave_legacy_capture(title: Node) -> void:
 	(title.get("continue_button") as Button).pressed.emit()

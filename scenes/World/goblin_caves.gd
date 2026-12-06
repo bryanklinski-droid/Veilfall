@@ -223,7 +223,7 @@ func _update_ledger_objective() -> void:
 	if CHAPTER_COMPLETE in GameState.world_progress.completed_events:
 		$HUD/Objective.text = "Blake has the ledger. Press Z at the south end to leave."
 	elif LEDGER in GameState.world_progress.completed_events:
-		$HUD/Objective.text = "Ledger recovered. Return south and report to Captain Blake."
+		$HUD/Objective.text = "Ledger recovered. Return south.\nZ at exit. Report to Captain Blake."
 	elif GameState.is_chest_open(VAULT_LOOT):
 		$HUD/Objective.text = "Search the violet stone for evidence (Z)."
 	else:
