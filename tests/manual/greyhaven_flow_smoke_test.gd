@@ -2447,9 +2447,10 @@ func _verify_battle_restore() -> void:
 	_tap_key(KEY_DOWN)
 	_tap_key(KEY_Z)
 	var restore_button := ui.choices.get_child(1) as Button
+	_expect(ui.message_label.text == "Deal magic damage to one enemy." and restore_button.tooltip_text == "Restore HP to one injured ally.", "An available spell describes its effect on focus and a disabled spell retains its description")
 	_expect(restore_button.text == "Restore (20 MP)  [LOW MP]" and restore_button.disabled and _battle_focus_text() == "Arcane Strike (15 MP)", "A learned but unaffordable skill stays visible and disabled")
 	_tap_key(KEY_DOWN)
-	_expect(_battle_focus_text() == "Back", "Arrow navigation skips an unaffordable skill")
+	_expect(_battle_focus_text() == "Back" and ui.message_label.text == "Choose a skill.", "Arrow navigation skips an unaffordable skill and clears the previous description")
 	_tap_key(KEY_X)
 	aria.current_mp = 14
 	_tap_key(KEY_DOWN)
@@ -2461,7 +2462,7 @@ func _verify_battle_restore() -> void:
 	_tap_key(KEY_DOWN)
 	_tap_key(KEY_Z)
 	_tap_key(KEY_DOWN)
-	if not _expect(_battle_focus_text() == "Restore (20 MP)", "Restore is reachable with the keyboard"):
+	if not _expect(_battle_focus_text() == "Restore (20 MP)" and ui.message_label.text == "Restore HP to one injured ally." and aria.current_mp == mp, "Focusing Restore explains what it does without spending MP"):
 		return
 	_tap_key(KEY_Z)
 	_expect(_battle_focus_text() == "Back" and ui.choices.get_child_count() == 1 and "No one needs healing" in ui.message_label.text, "Restore doesn't offer a full-health ally")
@@ -2542,7 +2543,7 @@ func _verify_battle_keyboard() -> void:
 	_tap_key(KEY_DOWN)
 	_expect(_battle_focus_text() == "Skill", "Down moves focus to Skill")
 	_tap_key(KEY_Z)
-	_expect("MP" in _battle_focus_text() and "Choose a skill" in ui.message_label.text, "Z opens the skill menu and focuses a usable skill")
+	_expect("MP" in _battle_focus_text() and ui.message_label.text == "Deal magic damage to one enemy.", "Z focuses an affordable skill and shows what it does")
 	_tap_key(KEY_Z)
 	_expect("Goblin Lookout" in _battle_focus_text() and "Choose a target" in ui.message_label.text, "Z opens the target picker without spending MP")
 	_tap_key(KEY_X)

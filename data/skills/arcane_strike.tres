@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_r0pwz")
 skill_name = "Arcane Strike"
-description = "A magical attack that strikes the enemy with arcane energy."
+description = "Deal magic damage to one enemy."
 skill_type = "Attack"
 mp_cost = 15
 power = 25

@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_r0pwz")
 skill_name = "Restore"
-description = "Heal an ally for a moderate amount of HP."
+description = "Restore HP to one injured ally."
 skill_type = "Magic"
 mp_cost = 20
 power = 40

@@ -382,18 +382,16 @@ func _show_skills() -> void:
 		if skill == null:
 			continue
 		var label := "%s (%d MP)" % [skill.skill_name, skill.mp_cost]
+		var description := skill.description.strip_edges()
 		if caster.current_mp < skill.mp_cost:
-			_add_choice(label + "  [LOW MP]", Callable())
+			_add_choice(label + "  [LOW MP]", Callable(), description)
 		else:
-			_add_choice(label, _choose_skill.bind(skill))
+			_add_choice(label, _choose_skill.bind(skill), description if not description.is_empty() else "Choose a skill.")
 			can_cast = true
-	if can_cast:
-		show_message("Choose a skill.")
-	elif choices.get_child_count() > 0:
-		show_message("Not enough MP. %d MP available." % caster.current_mp)
-	else:
-		show_message("No learned skills.")
-	_add_back(_show_actions)
+	var menu_hint := "Choose a skill."
+	if not can_cast:
+		menu_hint = "Not enough MP. %d MP available." % caster.current_mp if choices.get_child_count() > 0 else "No learned skills."
+	_add_back(_show_actions, menu_hint)
 
 func _choose_skill(skill: SkillData) -> void:
 	selected_skill = skill
@@ -482,7 +480,7 @@ func _confirm_target(action: String, target: CombatUnit) -> void:
 func _show_actions() -> void:
 	show_action_menu(battle_manager.current_unit)
 
-func _add_choice(text_value: String, callback: Callable) -> void:
+func _add_choice(text_value: String, callback: Callable, focus_message := "") -> void:
 	var button := Button.new()
 	button.text = text_value
 	button.custom_minimum_size.y = 26 if _compact else 34
@@ -495,14 +493,17 @@ func _add_choice(text_value: String, callback: Callable) -> void:
 		button.add_theme_color_override("font_disabled_color", Color(0.76, 0.73, 0.81))
 	else:
 		button.pressed.connect(callback)
+		if not focus_message.is_empty():
+			button.focus_entered.connect(show_message.bind(focus_message))
+	button.tooltip_text = focus_message
 	choices.add_child(button)
 	var focused := get_viewport().gui_get_focus_owner()
 	if not button.disabled and (focused == null or focused.get_parent() != choices):
 		button.grab_focus()
 
-func _add_back(callback: Callable) -> void:
+func _add_back(callback: Callable, focus_message := "") -> void:
 	_go_back = callback
-	_add_choice("Back", callback)
+	_add_choice("Back", callback, focus_message)
 
 func _clear_choices() -> void:
 	_focus_enemy(null)
