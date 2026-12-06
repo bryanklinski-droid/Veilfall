@@ -1506,7 +1506,8 @@ func _verify_captain_orders(title: Node) -> void:
 	_tap_key(KEY_Z)
 	_tap_key(KEY_Z)
 	_expect(GameState.world_progress.completed_events.count(ORDERS) == 1, "The stronghold clue is read once")
-	_expect("stronghold" in (crypt.get_node("HUD/Objective") as Label).text, "The victory points toward the stronghold")
+	var crypt_objective := (crypt.get_node("HUD/Objective") as Label).text
+	_expect("Stronghold clue found" in crypt_objective and "Exit south" in crypt_objective and "End of the current story" in crypt_objective, "Reading the orders marks the story endpoint and keeps the exit direction")
 	player.position = Vector2(720, 835)
 	await _wait_for_physics()
 	_tap_key(KEY_Z)
@@ -1514,7 +1515,7 @@ func _verify_captain_orders(title: Node) -> void:
 	forest = get_tree().current_scene
 	_expect(forest.scene_file_path == FOREST, "The south exit returns from the crypt to the forest")
 	_expect((forest.get_node("Gameplay/Player") as Node2D).position == Vector2(720, 462), "The party returns to the west fork")
-	_expect(not "Orders unread" in (forest.get_node("HUD/Objective") as Label).text, "Reading the orders removes the forest reminder")
+	_expect("End of the current story" in (forest.get_node("HUD/Objective") as Label).text, "The forest replaces the unread reminder with the story endpoint")
 
 func _verify_crypt_return(title: Node) -> void:
 	(title.get("continue_button") as Button).pressed.emit()
@@ -1525,6 +1526,7 @@ func _verify_crypt_return(title: Node) -> void:
 	var player := forest.get_node("Gameplay/Player") as CharacterBody2D
 	_expect(player.position == Vector2(720, 462), "The west fork persists across restart")
 	_expect(GameState.world_progress.completed_events.count(ORDERS) == 1, "The evidence survives backtracking and restart")
+	_expect("Stronghold clue found" in (forest.get_node("HUD/Objective") as Label).text, "Continue shows the completed lead instead of sending the party back to the Crypt")
 	player.position = Vector2(720, 774)
 	await _wait_for_physics()
 	_tap_key(KEY_Z)
@@ -1532,6 +1534,12 @@ func _verify_crypt_return(title: Node) -> void:
 	var gatehouse := get_tree().current_scene
 	if not _expect(gatehouse.scene_file_path == GATEHOUSE, "The forest still connects back to the watch"):
 		return
+	_expect("End of the current story" in (gatehouse.get_node("HUD/Objective") as Label).text, "The Gatehouse stops listing Shadow Crypt as the next lead")
+	var potions := InventoryManager.get_item_count(POTION)
+	await _use_world_z(gatehouse, Vector2(720, 406))
+	_expect("stronghold" in (gatehouse.get_node("HUD/Report/Lines/Body") as Label).text and (gatehouse.get_node("HUD/Report") as PanelContainer).visible, "Blake recaps the recovered clue rather than repeating the Crypt directions")
+	_tap_key(KEY_Z)
+	_expect(InventoryManager.get_item_count(POTION) == potions and GameState.world_progress.completed_events.count(ORDERS) == 1, "Revisiting Blake changes no rewards or story flags")
 	player = gatehouse.get_node("Gameplay/Player") as CharacterBody2D
 	player.position = Vector2(720, 774)
 	await _wait_for_physics()

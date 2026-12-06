@@ -63,7 +63,9 @@ func _on_inspected(key: String) -> void:
 
 func _update_objective() -> void:
 	var events: Array = GameState.world_progress.completed_events
-	if CRYPT_CAPTAIN_DEFEATED in events and CRYPT_ORDERS not in events:
+	if CRYPT_ORDERS in events:
+		objective.text = "Stronghold clue found.\nEnd of the current story."
+	elif CRYPT_CAPTAIN_DEFEATED in events:
 		objective.text = "Orders unread at the crypt banner.\nPress Z at the west lantern to return."
 	elif CRYPT_OPEN in events:
 		objective.text = "The crypt seal is open. The west lantern leads back inside."

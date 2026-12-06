@@ -6,6 +6,7 @@ const TAVERN_ARRIVAL := Vector2(720, 660)
 const CAVES_CLEARED := "encounter_goblin_caves_guard"
 const LEDGER := "goblin_caves_ledger_recovered"
 const CHAPTER_COMPLETE := "greyhaven_chapter_one_complete"
+const CRYPT_ORDERS := "shadow_crypt_orders_read"
 const WATCH_SUPPLIES := 2
 const FOREST := "res://scenes/World/DarkForestTrail.tscn"
 const FOREST_ARRIVAL := Vector2(720, 575)
@@ -73,6 +74,8 @@ func _open_report() -> void:
 		line = "The same marks on the old trail stone? Then the chapel wasn't where this started. Take the marked fork to the Goblin Caves. See what they're guarding."
 		GameState.world_progress["return_position"] = [SAFE_CHECKPOINT.x, SAFE_CHECKPOINT.y]
 		GameState.record_completed_event(FOREST_REPORTED)
+	elif CRYPT_ORDERS in GameState.world_progress.completed_events:
+		line = "Vane’s orders point to a stronghold."
 	elif CHAPTER_COMPLETE in GameState.world_progress.completed_events:
 		line = "The west lantern on the forest trail marks the way to the Shadow Crypt."
 	elif LEDGER in GameState.world_progress.completed_events:
@@ -104,7 +107,9 @@ func _input(event: InputEvent) -> void:
 		player.set_world_text_open(false)
 
 func _update_objective() -> void:
-	if CHAPTER_COMPLETE in GameState.world_progress.completed_events:
+	if CRYPT_ORDERS in GameState.world_progress.completed_events:
+		objective.text = "Stronghold clue found.\nEnd of the current story."
+	elif CHAPTER_COMPLETE in GameState.world_progress.completed_events:
 		objective.text = "Chapter 1 complete. Next lead: Shadow Crypt."
 	elif LEDGER in GameState.world_progress.completed_events:
 		objective.text = "Bring the cave ledger to Captain Blake."

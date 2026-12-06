@@ -94,7 +94,7 @@ func _refresh() -> void:
 			seal.remove_from_group("interactable")
 			seal.queue_free()
 	if ORDERS in events:
-		objective.text = "The orders name a stronghold.\nReturn south with the evidence."
+		objective.text = "Stronghold clue found. Exit south.\nEnd of the current story."
 	elif CAPTAIN_CLEARED in events:
 		if not $Gameplay.has_node("CaptainOrders"):
 			_add_point("CaptainOrders", ORDERS, Vector2(720, 305))
