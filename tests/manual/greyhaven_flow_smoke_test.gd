@@ -62,7 +62,7 @@ func _ready() -> void:
 		tree.quit(1)
 		return
 	var mode := OS.get_cmdline_user_args()
-	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "gatehouse", "tavern", "after_tavern", "freya_drink", "freya_absent", "briefing", "reported", "forest", "trace", "forest_return", "cave_trail", "cave_tutorial_quit", "cave_fight", "cave_cell", "cave_return", "ledger", "greyhaven_return", "chapter_complete", "crypt_trail", "crypt_west", "crypt_east", "crypt_open", "captain", "captain_orders", "crypt_return", "approach_return", "back", "bond_reload", "cave_legacy", "cave_respawn", "cave_rescue", "cave_rescue_reload", "cave_legacy_capture", "save_interrupted", "save_primary_continue", "save_backup_continue", "save_unreadable", "save_numeric_fallback", "reward_settlement", "reward_continue", "reward_retry", "potion_quit", "potion_retry", "potion_continue", "no_grind_route", "solo_route", "battle_keys", "battle_grab_hints", "battle_grab_choices", "capture_result_quit", "capture_result_resume"]:
+	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "gatehouse", "tavern", "after_tavern", "freya_drink", "freya_absent", "briefing", "reported", "forest", "trace", "forest_return", "cave_trail", "cave_tutorial_quit", "cave_fight", "cave_cell", "cave_return", "ledger", "greyhaven_return", "chapter_complete", "crypt_trail", "crypt_west", "crypt_east", "crypt_open", "captain", "captain_orders", "crypt_return", "approach_return", "back", "bond_reload", "cave_legacy", "cave_respawn", "cave_rescue", "cave_rescue_reload", "cave_legacy_capture", "save_interrupted", "save_primary_continue", "save_backup_continue", "save_unreadable", "save_numeric_fallback", "reward_settlement", "reward_continue", "reward_retry", "potion_quit", "potion_retry", "potion_continue", "no_grind_route", "solo_route", "battle_keys", "battle_grab_hints", "battle_grab_choices", "battle_restore", "capture_result_quit", "capture_result_resume"]:
 		tree.quit(1)
 		return
 	if mode[0] == "play" and SaveManager.has_save_file():
@@ -194,6 +194,8 @@ func _ready() -> void:
 		await _verify_battle_grab_hints()
 	elif mode[0] == "battle_grab_choices":
 		await _verify_battle_grab_choices()
+	elif mode[0] == "battle_restore":
+		await _verify_battle_restore()
 	elif mode[0] == "capture_result_quit":
 		await _quit_on_capture_result()
 	elif mode[0] == "capture_result_resume":
@@ -2238,6 +2240,54 @@ func _verify_battle_grab_choices() -> void:
 	await get_tree().scene_changed
 	var room := get_tree().current_scene
 	_expect(room.scene_file_path == CAVES and room.has_node("CaveEscape") and "20s" in (room.get_node("HUD/Rescue") as Label).text, "Continue starts the existing escape with its full timer")
+
+
+func _verify_battle_restore() -> void:
+	TimeManager.pause_time()
+	SaveManager.delete_save()
+	GameState.reset_new_game()
+	var aria_base := GameState.get_party_member("Aria")
+	aria_base.level = 3
+	GameState.player_stats["level"] = 3
+	GameState.recruit_companion("Elara")
+	GameState.world_progress.completed_events.append("dungeon_tutorial_seen")
+	get_tree().change_scene_to_file(CAVES)
+	await get_tree().scene_changed
+	var manager := await _enter_cave_patrol()
+	if manager == null:
+		return
+	var ui := get_tree().current_scene.get_node("BattleUI") as BattleUI
+	var aria := manager.party_units[0]
+	var elara := manager.party_units[1]
+	if not _expect(manager.current_unit == aria and aria.character_data.level == aria_base.level and aria_base.level == 3, "The live fight starts on Aria's turn with Restore unlocked"):
+		return
+	var mp := aria.current_mp
+	_tap_key(KEY_DOWN)
+	_tap_key(KEY_Z)
+	_tap_key(KEY_DOWN)
+	if not _expect(_battle_focus_text() == "Restore (20 MP)", "Restore is reachable with the keyboard"):
+		return
+	_tap_key(KEY_Z)
+	_expect(_battle_focus_text() == "Back" and ui.choices.get_child_count() == 1 and "No one needs healing" in ui.message_label.text, "Restore doesn't offer a full-health ally")
+	_tap_key(KEY_X)
+	_expect(aria.current_mp == mp and manager.current_unit == aria, "Leaving an empty Restore picker does not use MP or a turn")
+
+	aria.current_hp -= 6
+	elara.current_hp = 0
+	_tap_key(KEY_DOWN)
+	_tap_key(KEY_Z)
+	_expect(_battle_focus_text() == "Aria  114/120 HP  (+6 HP)" and ui.choices.get_child_count() == 2, "A defeated ally is not a target and a nearly full ally previews only missing HP")
+	_tap_key(KEY_X)
+	_expect(aria.current_hp == 114 and aria.current_mp == mp, "Canceling a healing preview does not heal or spend MP")
+
+	elara.current_hp = 45
+	_tap_key(KEY_DOWN)
+	_tap_key(KEY_Z)
+	_tap_key(KEY_DOWN)
+	_expect(_battle_focus_text() == "Elara  45/160 HP  (+43 HP)", "Restore previews spell power when the target is missing more HP")
+	_tap_key(KEY_Z)
+	_expect(elara.current_hp == 88 and aria.current_mp == mp - 20, "Confirming Restore gives exactly the previewed HP and uses the original MP cost")
+	_expect(_visible_battle_history(ui).any(func(line: String) -> bool: return "Restore on Elara (+43 HP)" in line), "The combat log reports the healing that actually happened")
 
 
 func _verify_battle_keyboard() -> void:

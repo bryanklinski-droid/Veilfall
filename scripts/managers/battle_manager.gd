@@ -209,21 +209,19 @@ func perform_skill(attacker: CombatUnit, skill: SkillData, target: CombatUnit) -
 	if attacker.current_mp < skill.mp_cost:
 		_announce("Not enough MP for %s." % skill.skill_name)
 		return false
-	var heals := skill.effect.to_lower() == "heal" or skill.target_type in ["single_party", "self"]
-	if heals and target.is_player != attacker.is_player:
-		return false
-	if not heals and target.is_player == attacker.is_player:
-		return false
-	if heals:
-		if target.current_hp >= target.character_data.max_hp:
+	if is_healing_skill(skill):
+		if target.is_player != attacker.is_player or (skill.target_type == "self" and attacker != target):
+			return false
+		var healed := get_skill_healing(attacker, skill, target)
+		if healed <= 0:
 			_announce("%s is already at full HP." % get_combat_name(target))
 			return false
 		attacker.current_mp -= skill.mp_cost
-		var healed := maxi(1, skill.power + attacker.character_data.get_magic() / 5)
-		var old_hp := target.current_hp
 		target.restore_hp(healed)
-		_announce_recovery(attacker, skill.skill_name, target, target.current_hp - old_hp)
+		_announce_recovery(attacker, skill.skill_name, target, healed)
 	else:
+		if target.is_player == attacker.is_player:
+			return false
 		attacker.current_mp -= skill.mp_cost
 		var damage := maxi(1, skill.power + attacker.character_data.get_magic() / 5 - target.character_data.get_magic() / 10)
 		var old_hp := target.current_hp
@@ -233,6 +231,18 @@ func perform_skill(attacker: CombatUnit, skill: SkillData, target: CombatUnit) -
 			_on_unit_killed(target)
 			_check_battle_end()
 	return true
+
+static func is_healing_skill(skill: SkillData) -> bool:
+	return skill != null and (skill.effect.to_lower() == "heal" or skill.target_type in ["single_party", "self"])
+
+func get_skill_healing(caster: CombatUnit, skill: SkillData, target: CombatUnit) -> int:
+	if caster == null or target == null or target.is_defeated() or not is_healing_skill(skill):
+		return 0
+	if caster.is_player != target.is_player or (skill.target_type == "self" and caster != target):
+		return 0
+	# Use the same capped amount in the target picker and when casting.
+	var amount := maxi(1, skill.power + caster.character_data.get_magic() / 5)
+	return clampi(amount, 0, maxi(0, target.character_data.max_hp - target.current_hp))
 
 func get_item_recovery(item: ItemData, target: CombatUnit) -> Vector2i:
 	if item == null or item.is_key_item or target == null or not target.is_player or target.is_defeated():

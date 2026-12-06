@@ -353,18 +353,19 @@ func _show_skills() -> void:
 
 func _choose_skill(skill: SkillData) -> void:
 	selected_skill = skill
-	var targets: Array[CombatUnit] = []
-	var friendly := skill.effect.to_lower() == "heal" or skill.target_type in ["single_party", "self"]
-	if friendly:
-		if skill.target_type == "self":
-			targets.append(battle_manager.current_unit)
-		else:
-			for ally in battle_manager.party_units:
-				if not ally.is_defeated():
-					targets.append(ally)
-	else:
-		targets = battle_manager.get_valid_targets(battle_manager.current_unit)
-	_choose_target("skill", targets)
+	var caster := battle_manager.current_unit
+	if not BattleManager.is_healing_skill(skill):
+		_choose_target("skill", battle_manager.get_valid_targets(caster))
+		return
+	_clear_choices()
+	for ally in battle_manager.party_units:
+		var healing := battle_manager.get_skill_healing(caster, skill, ally)
+		if healing <= 0:
+			continue
+		var label := "%s  %d/%d HP  (+%d HP)" % [battle_manager.get_combat_name(ally), ally.current_hp, ally.character_data.max_hp, healing]
+		_add_choice(label, Callable(self, "_confirm_target").bind("skill", ally))
+	show_message("Choose who to heal." if choices.get_child_count() > 0 else "No one needs healing.")
+	_add_back(_show_skills)
 
 func _show_items() -> void:
 	_clear_choices()
