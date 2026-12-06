@@ -10,6 +10,7 @@ Older saves keep their inventory, earned rewards and completed-event history. An
 - This runner adds one goblin **only in the test** to cover defeat, retry, victory and battle rewards in the real battle scene. The shipped Outskirts never instantiate a battle marker; the tests also play the real scout and all 24 cave encounters outside the prologue.
 - The runner also checks shop sales in the same isolated profile: valid sales award the right gold, and invalid sales leave inventory and gold unchanged.
 - Run `godot --headless --path . --scene res://tests/manual/greyhaven_battle_smoke_test.tscn` for the isolated battle mechanics smoke test.
+- In battle, a grabbed character can choose Struggle or Wait and see. Waiting spends a turn without loosening the grip. Give up asks for confirmation and uses the encounter’s existing defeat outcome.
 - Regression checks cover Freya’s permanent departure across Continue and both solo and companion-assisted clears through the current endpoint at starting level.
 - The final two phases confirm Freya retains bond gains from separate battles and that combat bonuses survive Continue but reset on New Game.
 

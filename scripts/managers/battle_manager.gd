@@ -78,7 +78,7 @@ func _advance_turn() -> void:
 func execute_action(action: String, target: CombatUnit = null, skill: SkillData = null, item_id: String = "") -> bool:
 	if current_unit == null or not current_unit.is_player or battle_over:
 		return false
-	if current_unit.is_restrained and action != "struggle":
+	if current_unit.is_restrained and action not in ["struggle", "wait", "give_up"]:
 		_announce("%s is restrained! Struggle to break free." % get_combat_name(current_unit))
 		return false
 
@@ -106,6 +106,18 @@ func execute_action(action: String, target: CombatUnit = null, skill: SkillData 
 			else:
 				_announce("%s struggles, but the grip holds!" % get_combat_name(current_unit))
 			succeeded = true
+		"wait":
+			if current_unit.is_restrained:
+				_announce("%s waits and stays restrained." % get_combat_name(current_unit))
+				succeeded = true
+		"give_up":
+			if current_unit.is_restrained:
+				battle_over = true
+				_announce("%s surrenders. The battle is lost." % get_combat_name(current_unit))
+				unit_acted.emit(current_unit, action)
+				# Use the encounter's normal defeat result and checkpoint. No new event.
+				battle_ended.emit(false, {})
+				return true
 		"rescue":
 			if target != null and target.is_player and target.is_restrained and not target.is_defeated():
 				target.is_restrained = false
@@ -155,7 +167,7 @@ func _enemy_act() -> void:
 		var ally_can_rescue := party_units.any(func(ally: CombatUnit) -> bool:
 			return ally != target and not ally.is_defeated() and not ally.is_restrained
 		)
-		var hint := "Use Struggle or Rescue ally." if ally_can_rescue else "Choose Struggle."
+		var hint := "Use Struggle or Rescue ally." if ally_can_rescue else "Struggle to break free."
 		_announce("%s grabs %s! %s" % [get_combat_name(current_unit), get_combat_name(target), hint])
 		unit_acted.emit(current_unit, "grab")
 	else:

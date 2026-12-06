@@ -62,7 +62,7 @@ func _ready() -> void:
 		tree.quit(1)
 		return
 	var mode := OS.get_cmdline_user_args()
-	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "gatehouse", "tavern", "after_tavern", "freya_drink", "freya_absent", "briefing", "reported", "forest", "trace", "forest_return", "cave_trail", "cave_tutorial_quit", "cave_fight", "cave_cell", "cave_return", "ledger", "greyhaven_return", "chapter_complete", "crypt_trail", "crypt_west", "crypt_east", "crypt_open", "captain", "captain_orders", "crypt_return", "approach_return", "back", "bond_reload", "cave_legacy", "cave_respawn", "cave_rescue", "cave_rescue_reload", "cave_legacy_capture", "save_interrupted", "save_primary_continue", "save_backup_continue", "save_unreadable", "save_numeric_fallback", "reward_settlement", "reward_continue", "reward_retry", "potion_quit", "potion_retry", "potion_continue", "no_grind_route", "solo_route", "battle_keys", "battle_grab_hints", "capture_result_quit", "capture_result_resume"]:
+	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "gatehouse", "tavern", "after_tavern", "freya_drink", "freya_absent", "briefing", "reported", "forest", "trace", "forest_return", "cave_trail", "cave_tutorial_quit", "cave_fight", "cave_cell", "cave_return", "ledger", "greyhaven_return", "chapter_complete", "crypt_trail", "crypt_west", "crypt_east", "crypt_open", "captain", "captain_orders", "crypt_return", "approach_return", "back", "bond_reload", "cave_legacy", "cave_respawn", "cave_rescue", "cave_rescue_reload", "cave_legacy_capture", "save_interrupted", "save_primary_continue", "save_backup_continue", "save_unreadable", "save_numeric_fallback", "reward_settlement", "reward_continue", "reward_retry", "potion_quit", "potion_retry", "potion_continue", "no_grind_route", "solo_route", "battle_keys", "battle_grab_hints", "battle_grab_choices", "capture_result_quit", "capture_result_resume"]:
 		tree.quit(1)
 		return
 	if mode[0] == "play" and SaveManager.has_save_file():
@@ -74,7 +74,7 @@ func _ready() -> void:
 	reparent(tree.root)
 	# Most phases check the destination, not the result UI. Clear their
 	# results with the same input a player uses once synchronous assertions run.
-	if mode[0] not in ["reward_settlement", "reward_retry", "capture_result_quit"]:
+	if mode[0] not in ["reward_settlement", "reward_retry", "capture_result_quit", "battle_grab_choices"]:
 		tree.scene_changed.connect(_connect_result_for_flow)
 	tree.create_timer(100.0 if mode[0] == "cave_cell" else (26.0 if mode[0] in ["no_grind_route", "solo_route"] else 18.0)).timeout.connect(func() -> void:
 		push_error("Greyhaven flow timed out waiting for a scene.")
@@ -192,6 +192,8 @@ func _ready() -> void:
 		await _verify_battle_keyboard()
 	elif mode[0] == "battle_grab_hints":
 		await _verify_battle_grab_hints()
+	elif mode[0] == "battle_grab_choices":
+		await _verify_battle_grab_choices()
 	elif mode[0] == "capture_result_quit":
 		await _quit_on_capture_result()
 	elif mode[0] == "capture_result_resume":
@@ -2173,11 +2175,69 @@ func _verify_battle_grab_hints() -> void:
 			_expect(not grabbed.is_restrained, "Confirming Rescue ally frees the grabbed character")
 		else:
 			_expect("Struggle" in grab_message[0] and "rescue" not in grab_message[0].to_lower(), "The log offers only Struggle in the %s case" % roster)
-			_expect(_battle_focus_text().begins_with("Struggle") and ui.choices.get_child_count() == 1, "Struggle is the only choice and starts focused")
+			_expect(_battle_focus_text().begins_with("Struggle") and ui.choices.get_child_count() == 3, "Struggle starts focused with two other choices below it")
 			for _attempt in range(2):
 				if grabbed.is_restrained:
 					_tap_key(KEY_Z)
 			_expect(not grabbed.is_restrained and _battle_focus_text() == "Attack", "Z frees the solo fighter and restores the normal actions")
+
+
+func _verify_battle_grab_choices() -> void:
+	seed(2531)
+	TimeManager.pause_time()
+	_expect(SaveManager.delete_save(), "The grab choices use a clean profile")
+	GameState.reset_new_game()
+	InventoryManager.items.clear()
+	GameState.world_progress.completed_events.append("dungeon_tutorial_seen")
+	get_tree().change_scene_to_file(CAVES)
+	await get_tree().scene_changed
+	var manager := await _enter_cave_patrol()
+	if manager == null:
+		return
+	var battle := get_tree().current_scene
+	var ui := battle.get_node("BattleUI") as BattleUI
+	var aria := manager.party_units[0]
+	_expect(not manager.execute_action("wait") and not manager.execute_action("give_up") and manager.current_unit == aria and not manager.battle_over, "Both new actions are unavailable before a grab")
+	for _turn in range(24):
+		if aria.is_restrained or manager.battle_over:
+			break
+		manager.execute_action("defend")
+	if not _expect(aria.is_restrained and _battle_focus_text().begins_with("Struggle"), "A regular enemy grab opens the new menu with Struggle focused"):
+		return
+	var attempts := aria.struggle_attempts
+	var hp := aria.current_hp
+	_tap_key(KEY_DOWN)
+	_expect(_battle_focus_text() == "Wait and see", "Down reaches Wait and see")
+	_tap_key(KEY_Z)
+	_expect(aria.current_hp < hp and aria.is_restrained and aria.struggle_attempts == attempts, "Waiting uses a turn without breaking free or counting as a struggle")
+	_expect(_visible_battle_history(ui).any(func(line: String) -> bool: return "waits and stays restrained" in line), "The combat log explains the wait")
+	hp = aria.current_hp
+	_tap_key(KEY_DOWN)
+	_tap_key(KEY_DOWN)
+	_expect(_battle_focus_text() == "Give up", "Give up is a separate action below Wait and see")
+	_tap_key(KEY_Z)
+	_expect("ends the battle in defeat" in ui.message_label.text and _battle_focus_text() == "Keep fighting" and not manager.battle_over, "Give up explains the result and defaults to keeping the fight")
+	_tap_key(KEY_Z)
+	_expect(_battle_focus_text().begins_with("Struggle") and aria.current_hp == hp and not manager.battle_over, "The default confirmation choice cancels without using a turn")
+	_tap_key(KEY_DOWN)
+	_tap_key(KEY_DOWN)
+	_tap_key(KEY_Z)
+	_tap_key(KEY_X)
+	_expect(_battle_focus_text().begins_with("Struggle") and aria.current_hp == hp and not manager.battle_over, "X also cancels without using a turn")
+	_tap_key(KEY_DOWN)
+	_tap_key(KEY_DOWN)
+	_tap_key(KEY_Z)
+	_tap_key(KEY_DOWN)
+	_tap_key(KEY_Z)
+	if not _expect(manager.battle_over and GameState.hero_captured and "CAPTURED" in ui.message_label.text and _battle_focus_text() == "Continue (Z)", "Confirming Give up uses the normal dungeon defeat result"):
+		return
+	var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string(SaveManager.SAVE_PATH))
+	_expect(saved is Dictionary and saved.hero_captured and saved.world_progress.has("dungeon_capture") and not saved.world_progress.has("pending_encounter"), "Giving up saves the usual capture checkpoint")
+	_expect(GameState.party_experience == 0 and GameState.party_gold == 0 and not ("encounter_" + REWARD_PATROL) in GameState.world_progress.completed_events, "Giving up pays no reward and leaves the patrol undefeated")
+	_tap_key(KEY_Z)
+	await get_tree().scene_changed
+	var room := get_tree().current_scene
+	_expect(room.scene_file_path == CAVES and room.has_node("CaveEscape") and "20s" in (room.get_node("HUD/Rescue") as Label).text, "Continue starts the existing escape with its full timer")
 
 
 func _verify_battle_keyboard() -> void:

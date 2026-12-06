@@ -296,8 +296,10 @@ func show_action_menu(unit: CombatUnit) -> void:
 	selected_item_id = ""
 	_clear_choices()
 	if unit.is_restrained:
-		show_message("%s is grabbed! Struggle to escape." % battle_manager.get_combat_name(unit))
+		show_message("%s is grabbed. Waiting uses a turn." % battle_manager.get_combat_name(unit))
 		_add_choice("Struggle (escape by the second try)", Callable(self, "_choose_action").bind("struggle"))
+		_add_choice("Wait and see", Callable(self, "_choose_action").bind("wait"))
+		_add_choice("Give up", Callable(self, "_choose_action").bind("give_up"))
 		return
 	show_message("%s's turn — choose an action." % battle_manager.get_combat_name(unit))
 	_add_choice("Attack", Callable(self, "_choose_action").bind("attack"))
@@ -325,8 +327,17 @@ func _choose_action(action: String) -> void:
 			_show_skills()
 		"item":
 			_show_items()
-		"defend", "struggle":
+		"defend", "struggle", "wait":
 			_confirm_target(action, null)
+		"give_up":
+			_show_give_up_confirmation()
+
+func _show_give_up_confirmation() -> void:
+	_clear_choices()
+	show_message("Give up? This ends the battle in defeat.")
+	_go_back = _show_actions
+	_add_choice("Keep fighting", _show_actions)
+	_add_choice("Give up", _confirm_target.bind("give_up", null))
 
 func _show_skills() -> void:
 	_clear_choices()
