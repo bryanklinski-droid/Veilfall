@@ -8,6 +8,7 @@ Older saves keep their inventory, earned rewards and completed-event history. An
 
 - Run `sh tests/manual/run_greyhaven_flow.sh` with Godot 4.7. It isolates saves, tests New Game and Continue, all four movement keys, chest one-time rewards, menu gating, recruiting Elara, the absence of floating prompts, all four prologue points of interest, the persisted chapel survey, and multiple restarts after northbound travel, checking the barricade, and returning south. It also loads a simulated legacy save and checks that no enemies enter the prologue.
 - This runner adds one goblin **only in the test** to cover defeat, retry, victory and battle rewards in the real battle scene. The shipped Outskirts never instantiate a battle marker; the tests also play the real scout and all 24 cave encounters outside the prologue.
+- The runner also checks shop sales in the same isolated profile: valid sales award the right gold, and invalid sales leave inventory and gold unchanged.
 - Run `godot --headless --path . --scene res://tests/manual/greyhaven_battle_smoke_test.tscn` for the isolated battle mechanics smoke test.
 - The final two phases confirm Elara retains bond gains from separate battles and that combat bonuses survive Continue but reset on New Game.
 
