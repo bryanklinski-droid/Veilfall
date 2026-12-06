@@ -2392,6 +2392,27 @@ func _verify_battle_restore() -> void:
 	_expect(elara.current_hp == 88 and aria.current_mp == mp - 20, "Confirming Restore gives exactly the previewed HP and uses the original MP cost")
 	_expect(_visible_battle_history(ui).any(func(line: String) -> bool: return "Restore on Elara (+43 HP)" in line), "The combat log reports the healing that actually happened")
 
+	# Let the actual enemy turn take Aria down, then check that the UI
+	# shows why she stops getting turns while her companion can still act.
+	seed(5321)
+	aria.current_hp = 1
+	aria.grab_immunity_turns = 20
+	elara.grab_immunity_turns = 20
+	for turn in range(16):
+		if aria.is_defeated() or manager.battle_over:
+			break
+		for action in range(3):
+			_tap_key(KEY_DOWN)
+		_tap_key(KEY_Z)
+	var party_status := ui.get("_party_status") as Label
+	if not _expect(aria.is_defeated() and not manager.battle_over and manager.current_unit == elara, "A real enemy attack knocks Aria out and the turn passes to Elara"):
+		return
+	var aria_row := party_status.text.split("\n")[0]
+	_expect(aria_row.begins_with("Aria") and "HP 0/" in aria_row and "[KNOCKED OUT]" in aria_row and "[DEFENDING]" not in aria_row, "Aria's battle row shows her knockout instead of any earlier defense")
+	_expect(party_status.text.count("[KNOCKED OUT]") == 1 and _battle_focus_text() == "Attack", "Elara is available and the knockout affects only Aria")
+	_fight_normally(manager)
+	_expect(manager.battle_over and "VICTORY!" in ui.message_label.text and "[KNOCKED OUT]" not in party_status.text, "The marker is for live combat only")
+
 
 func _verify_battle_keyboard() -> void:
 	seed(5321)

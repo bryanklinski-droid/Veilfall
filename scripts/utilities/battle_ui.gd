@@ -280,8 +280,11 @@ func update_battle_display() -> void:
 	_party_lines.clear()
 	for unit in battle_manager.party_units:
 		var tag := "  [GRABBED]" if unit.is_restrained else ""
-		if not battle_manager.battle_over and unit.is_defending and not unit.is_defeated():
-			tag += "  [DEFENDING]"
+		if not battle_manager.battle_over:
+			if unit.is_defeated():
+				tag = "  [KNOCKED OUT]"
+			elif unit.is_defending:
+				tag += "  [DEFENDING]"
 		_party_lines.append("%s    HP %d/%d   MP %d/%d%s" % [battle_manager.get_combat_name(unit), unit.current_hp, unit.character_data.max_hp, unit.current_mp, unit.character_data.max_mp, tag])
 	var enemy_lines := PackedStringArray()
 	for unit in battle_manager.enemy_units:
