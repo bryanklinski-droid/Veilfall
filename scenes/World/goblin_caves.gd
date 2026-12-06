@@ -109,7 +109,9 @@ func _refresh_patrols() -> void:
 				if not deadlines.has(id):
 					deadlines[id] = now + PATROL_STATE.RESPAWN_MINUTES
 					changed = true
-				if now < int(deadlines[id]) or $Gameplay/Player.position.distance_to(_patrol_origin(tier, formation)) < 64:
+				if now < int(deadlines[id]):
+					continue
+				if not PATROL.has_room_to_respawn($Gameplay/Player.position, _patrol_origin(tier, formation), _patrol_path(tier, index), formation.z):
 					continue
 				events.erase(flag)
 				deadlines.erase(id)
@@ -121,6 +123,9 @@ func _refresh_patrols() -> void:
 
 func _patrol_origin(tier: int, formation: Vector3i) -> Vector2:
 	return Vector2(formation.x, formation.y + [210, 125, 0, 0][tier])
+
+func _patrol_path(tier: int, index: int) -> Vector2:
+	return Vector2(19.0 if tier == 3 else 25.0, float(index % 3 - 1) * 7.0)
 
 func patrol_id(tier: int, index: int) -> String:
 	return "goblin_caves_%s_%02d" % [["lookout", "skirmisher", "guard", "elite"][tier], index + 1]
@@ -149,7 +154,7 @@ func _add_patrol(tier: int, index: int, id: String, formation: Vector3i) -> void
 		group.enemy_paths.append(group.enemy_path)
 	group.capture_on_defeat = true
 	group.position = _patrol_origin(tier, formation)
-	group.patrol_path = Vector2(19.0 if tier == 3 else 25.0, float(index % 3 - 1) * 7.0)
+	group.patrol_path = _patrol_path(tier, index)
 	group.phase = float(index) * 0.9
 	group.sprite_tier = tier
 	$Gameplay.add_child(group)

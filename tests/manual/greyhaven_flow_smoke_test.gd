@@ -1510,9 +1510,10 @@ func _prepare_cave_respawn() -> void:
 	GameState.reset_new_game()
 	var events: Array = ["dungeon_tutorial_seen", CAVE_CLEARED, "encounter_goblin_caves_elite_01",
 		"encounter_goblin_caves_elite_02", "encounter_goblin_caves_elite_03",
-		"encounter_goblin_caves_lookout_01", "encounter_goblin_caves_guard_01"]
+		"encounter_goblin_caves_lookout_01", "encounter_goblin_caves_lookout_02", "encounter_goblin_caves_guard_01"]
 	GameState.world_progress.completed_events.assign(events)
 	PATROL_STATE.record_defeat("goblin_caves_lookout_01")
+	PATROL_STATE.record_defeat("goblin_caves_lookout_02")
 	TimeManager.advance_hour()
 	PATROL_STATE.record_defeat("goblin_caves_guard_01")
 	TimeManager.restore_game_minute(6119) # Day 5, 05:59: one minute before the first patrol is due.
@@ -1529,10 +1530,24 @@ func _verify_cave_rescue(title: Node) -> void:
 	await get_tree().scene_changed
 	var room := get_tree().current_scene
 	_expect(TimeManager.get_game_minute() == 6119, "Continue keeps the exact in-game clock for patrol deadlines")
+	var player := room.get_node("Gameplay/Player") as CharacterBody2D
+	var pair_id := "goblin_caves_lookout_02"
+	var pair_path := "Gameplay/Encounter_" + pair_id
+	# This is outside the old 64 px center check, but inside the second goblin's path.
+	player.position = Vector2(573, 1029)
+	await _wait_for_physics()
 	TimeManager.advance_minutes(1)
 	_expect(room.has_node("Gameplay/Encounter_goblin_caves_lookout_01"), "The first patrol returns exactly four days after its defeat")
+	_expect(not room.has_node(pair_path) and PATROL_STATE.patrol_deadlines().has(pair_id), "A due pair waits when one goblin would return on top of Aria")
 	_expect(not room.has_node("Gameplay/Encounter_goblin_caves_guard_01") and not room.has_node(CAVE_GUARD), "A later patrol and the defeated elites do not return early")
-	var player := room.get_node("Gameplay/Player") as CharacterBody2D
+	player.position = Vector2(720, 1096)
+	await _wait_for_physics()
+	TimeManager.advance_minutes(1)
+	var pair := room.get_node_or_null(pair_path) as Area2D
+	if _expect(pair != null and not PATROL_STATE.patrol_deadlines().has(pair_id), "The due pair returns at the next clock check once Aria leaves the lane"):
+		var first := pair.get_node_or_null("Goblin1") as Sprite2D
+		var second := pair.get_node_or_null("Goblin2") as Sprite2D
+		_expect(first != null and second != null and first.global_position.distance_to(second.global_position) > 56.0 and second.global_position.distance_to(player.global_position) > 64.0, "The two returning sprites have space from each other and Aria")
 	_expect(room.get_node("HoldingRoom/Captives").get_child_count() == 3, "Three women wait inside the room")
 	var latch := room.get_node_or_null("Gameplay/CaptivesLatch")
 	if not _expect(latch != null and _has_no_overhead_text(latch), "The holding-room latch uses ordinary Z interaction without a floating prompt"):

@@ -5,6 +5,8 @@ extends "res://scenes/World/battle_encounter.gd"
 const STRIDE_PX: Array[float] = [13.0, 17.0, 20.0, 23.0]
 const CONTACT_FRACTION: Array[float] = [0.22, 0.28, 0.34, 0.38]
 const TURN_SPEED_PX := 5.5
+const PATROL_CENTER_CLEARANCE := 64.0
+const FIGURE_CLEARANCE := 44.0
 var patrol_path := Vector2(23, 0)
 var phase := 0.0
 var sprite_tier := 0
@@ -13,6 +15,22 @@ var _elapsed := 0.0
 var _distance := 0.0
 var _figures: Array[GOBLIN_ART] = []
 
+static func _figure_offset(index: int, count: int) -> Vector2:
+	var side := (index * 2 - 1) if count > 1 else 0
+	return Vector2(side * 29, side * 5)
+
+static func has_room_to_respawn(player_position: Vector2, origin: Vector2, path: Vector2, count: int) -> bool:
+	if player_position.distance_to(origin) < PATROL_CENTER_CLEARANCE:
+		return false
+	# A pair can reach farther than its encounter marker. Leave room for
+	# each figure along its own route, regardless of the first step's pose.
+	for index in range(count):
+		var center := origin + _figure_offset(index, count)
+		var nearest := Geometry2D.get_closest_point_to_segment(player_position, center - path, center + path)
+		if player_position.distance_to(nearest) < FIGURE_CLEARANCE:
+			return false
+	return true
+
 func _ready() -> void:
 	super._ready()
 	_anchor = position
@@ -20,8 +38,7 @@ func _ready() -> void:
 		var art := GOBLIN_ART.new()
 		art.name = "Goblin%d" % (i + 1)
 		art.rank = GOBLIN_ART.rank_for_enemy(enemy_paths[i])
-		var side := (i * 2 - 1) if enemy_paths.size() > 1 else 0
-		art.position = Vector2(side * 29, side * 5)
+		art.position = _figure_offset(i, enemy_paths.size())
 		add_child(art)
 		_figures.append(art)
 	_process(0.0)
