@@ -62,7 +62,7 @@ func _ready() -> void:
 		tree.quit(1)
 		return
 	var mode := OS.get_cmdline_user_args()
-	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "gatehouse", "tavern", "after_tavern", "freya_drink", "freya_absent", "briefing", "reported", "forest", "trace", "forest_return", "cave_trail", "cave_tutorial_quit", "cave_fight", "cave_cell", "cave_return", "ledger", "greyhaven_return", "chapter_complete", "crypt_trail", "crypt_west", "crypt_east", "crypt_open", "captain", "captain_orders", "crypt_return", "approach_return", "back", "bond_reload", "cave_legacy", "cave_respawn", "cave_rescue", "cave_rescue_reload", "cave_legacy_capture", "save_interrupted", "save_primary_continue", "save_backup_continue", "save_unreadable", "save_numeric_fallback", "reward_settlement", "reward_continue", "reward_retry", "potion_quit", "potion_retry", "potion_continue", "no_grind_route", "battle_keys", "capture_result_quit", "capture_result_resume"]:
+	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "gatehouse", "tavern", "after_tavern", "freya_drink", "freya_absent", "briefing", "reported", "forest", "trace", "forest_return", "cave_trail", "cave_tutorial_quit", "cave_fight", "cave_cell", "cave_return", "ledger", "greyhaven_return", "chapter_complete", "crypt_trail", "crypt_west", "crypt_east", "crypt_open", "captain", "captain_orders", "crypt_return", "approach_return", "back", "bond_reload", "cave_legacy", "cave_respawn", "cave_rescue", "cave_rescue_reload", "cave_legacy_capture", "save_interrupted", "save_primary_continue", "save_backup_continue", "save_unreadable", "save_numeric_fallback", "reward_settlement", "reward_continue", "reward_retry", "potion_quit", "potion_retry", "potion_continue", "no_grind_route", "solo_route", "battle_keys", "capture_result_quit", "capture_result_resume"]:
 		tree.quit(1)
 		return
 	if mode[0] == "play" and SaveManager.has_save_file():
@@ -76,7 +76,7 @@ func _ready() -> void:
 	# results with the same input a player uses once synchronous assertions run.
 	if mode[0] not in ["reward_settlement", "reward_retry", "capture_result_quit"]:
 		tree.scene_changed.connect(_connect_result_for_flow)
-	tree.create_timer(100.0 if mode[0] == "cave_cell" else (26.0 if mode[0] == "no_grind_route" else 18.0)).timeout.connect(func() -> void:
+	tree.create_timer(100.0 if mode[0] == "cave_cell" else (26.0 if mode[0] in ["no_grind_route", "solo_route"] else 18.0)).timeout.connect(func() -> void:
 		push_error("Greyhaven flow timed out waiting for a scene.")
 		tree.quit(1)
 	)
@@ -186,8 +186,8 @@ func _ready() -> void:
 		await _verify_potion_retry(title)
 	elif mode[0] == "potion_continue":
 		await _verify_potion_continue(title)
-	elif mode[0] == "no_grind_route":
-		await _verify_no_grind_route()
+	elif mode[0] in ["no_grind_route", "solo_route"]:
+		await _verify_no_grind_route(mode[0] == "solo_route")
 	elif mode[0] == "battle_keys":
 		await _verify_battle_keyboard()
 	elif mode[0] == "capture_result_quit":
@@ -660,14 +660,9 @@ func _verify_gatehouse(title: Node) -> void:
 	if not _expect(gatehouse.scene_file_path == GATEHOUSE, "Continue restores the newly entered gatehouse"):
 		return
 	var player := gatehouse.get_node("Gameplay/Player") as CharacterBody2D
-	var report := gatehouse.get_node("HUD/Report") as PanelContainer
 	_expect(player.position == Vector2(720, 742), "Continue loads the town entrance")
-	_expect("tavern" in (gatehouse.get_node("HUD/Objective") as Label).text, "Greyhaven directs Aria to the tavern")
-	player.position = Vector2(720, 410)
-	await _wait_for_physics()
-	_tap_key(KEY_Z)
-	_expect(report.visible and not GameState.world_progress.completed_events.has(REPORT_EVENT), "Blake sends Aria to find Freya before the briefing")
-	_tap_key(KEY_Z)
+	var objective := gatehouse.get_node("HUD/Objective") as Label
+	_expect("Report to Captain Blake" in objective.text and "Optional: Freya at the tavern" in objective.text, "Greyhaven shows Blake as the main objective and the tavern as optional")
 	player.position = Vector2(695, 660)
 	await _wait_for_physics()
 	_tap_key(KEY_Z)
@@ -751,6 +746,18 @@ func _verify_freya_drink() -> void:
 	_tap_key(KEY_Z)
 	_expect("drunk" in (panel.get_node("Lines/Body") as Label).text and not GameState.party.has("Freya"), "Freya stays for drinks rather than joining the party")
 	_expect(tavern.has_node(FREYA) and GameState.world_progress.get(DRINK_DAY) == 1, "Freya stays at the bar until the day changes")
+	_tap_key(KEY_Z)
+	await _use_world_z(tavern, Vector2(720, 774))
+	await get_tree().scene_changed
+	var gatehouse := get_tree().current_scene
+	var objective := gatehouse.get_node("HUD/Objective") as Label
+	_expect("Report to Captain Blake" in objective.text and "Optional:" not in objective.text, "The briefing is already the objective on the night Freya stops talking")
+	await _use_world_z(gatehouse, Vector2(695, 660))
+	await get_tree().scene_changed
+	tavern = get_tree().current_scene
+	panel = tavern.get_node("HUD/Report") as PanelContainer
+	await _use_world_z(tavern, Vector2(728, 418))
+	_expect(panel.visible and "No more road talk" in (panel.get_node("Lines/Body") as Label).text, "The remaining night's dialogue cannot restart recruitment")
 	TimeManager.advance_minutes(1)
 	await get_tree().process_frame
 	_expect(not tavern.has_node(FREYA) and not panel.visible and not tavern.get_node("Gameplay/Player").world_text_open, "At midnight Freya is absent and any open dialogue releases movement")
@@ -761,15 +768,53 @@ func _verify_freya_absence(title: Node) -> void:
 	(title.get("continue_button") as Button).pressed.emit()
 	await get_tree().scene_changed
 	var tavern := get_tree().current_scene
-	if not _expect(tavern.scene_file_path == TAVERN and TimeManager.current_day == 2 and not tavern.has_node(FREYA), "Continue keeps Freya absent for the entire next day"):
+	if not _expect(tavern.scene_file_path == TAVERN and TimeManager.current_day == 2 and not tavern.has_node(FREYA), "Continue keeps Freya absent the next day"):
 		return
 	TimeManager.restore_game_minute(2879)
 	TimeManager.advance_minutes(1)
-	_expect(TimeManager.current_day == 3 and tavern.has_node(FREYA), "Freya can be approached again after the absent day")
+	_expect(TimeManager.current_day == 3 and not tavern.has_node(FREYA), "Freya does not return after the next midnight")
+	TimeManager.restore_game_minute(15839) # Late on day eleven.
+	TimeManager.advance_minutes(1)
 	await _use_world_z(tavern, Vector2(728, 418))
+	_expect(TimeManager.current_day == 12 and not (tavern.get_node("HUD/Report") as PanelContainer).visible and not tavern.has_node(FREYA), "Freya remains unavailable much later in the same save")
+	get_tree().change_scene_to_file("res://scenes/title/TitleScreen.tscn")
+	await get_tree().scene_changed
 	_tap_key(KEY_DOWN)
 	_tap_key(KEY_Z)
-	_expect(GameState.party.count("Freya") == 1 and BondManager.get_bond_points("Elara") == 195, "The drink branch does not block later recruitment or reset Elara's bond")
+	await get_tree().scene_changed
+	tavern = get_tree().current_scene
+	if not _expect(tavern.scene_file_path == TAVERN and TimeManager.current_day == 12 and not tavern.has_node(FREYA) and GameState.party == ["Aria"], "Continue again preserves the empty tavern and the solo party"):
+		return
+	_expect(BondManager.get_bond_points("Elara") == 195, "The departure does not alter Elara's existing bond")
+	await _use_world_z(tavern, Vector2(720, 774))
+	await get_tree().scene_changed
+	var gatehouse := get_tree().current_scene
+	if not _expect(gatehouse.scene_file_path == GATEHOUSE, "Z at the tavern exit returns to the gatehouse"):
+		return
+	var objective := gatehouse.get_node("HUD/Objective") as Label
+	var report := gatehouse.get_node("HUD/Report") as PanelContainer
+	var note := report.get_node("Lines/Body") as Label
+	_expect("Report to Captain Blake" in objective.text and "tavern" not in objective.text, "Town directions don't point to the empty tavern")
+	await _use_world_z(gatehouse, Vector2(720, 410))
+	_expect(report.visible and "Dark Forest" in note.text and GameState.world_progress.completed_events.has(REPORT_EVENT), "Blake opens the east trail without Freya in the party")
+	_tap_key(KEY_Z)
+	await _use_world_z(gatehouse, Vector2(747, 575))
+	await get_tree().scene_changed
+	var forest := get_tree().current_scene
+	if not _expect(forest.scene_file_path == FOREST, "Aria can follow the east trail alone"):
+		return
+	await _use_world_z(forest, Vector2(720, 422))
+	await _use_world_z(forest, Vector2(720, 774))
+	await get_tree().scene_changed
+	gatehouse = get_tree().current_scene
+	await _use_world_z(gatehouse, Vector2(720, 410))
+	_expect(GameState.world_progress.completed_events.has(TRACE_REPORTED), "Aria can file the forest report alone")
+	_tap_key(KEY_Z)
+	await _use_world_z(gatehouse, Vector2(747, 575))
+	await get_tree().scene_changed
+	await _use_world_z(get_tree().current_scene, Vector2(745, 529))
+	await get_tree().scene_changed
+	_expect(get_tree().current_scene.scene_file_path == CAVES and GameState.party == ["Aria"], "The main route reaches Goblin Caves without Freya")
 
 func _verify_briefing(title: Node) -> void:
 	(title.get("continue_button") as Button).pressed.emit()
@@ -1986,13 +2031,17 @@ func _use_potion_in_fixture_battle(manager: BattleManager) -> void:
 	_expect(not manager.battle_over and aria.current_hp > 54 and InventoryManager.get_item_count(POTION) == 1, "A live turn heals Aria and spends one potion in memory")
 
 
-func _verify_no_grind_route() -> void:
+func _verify_no_grind_route(solo: bool) -> void:
 	seed(2531)
 	TimeManager.pause_time()
 	SaveManager.delete_save()
 	GameState.reset_new_game()
 	InventoryManager.items.clear()
-	GameState.recruit_companion("Freya")
+	if solo:
+		GameState.world_progress[DRINK_DAY] = 1
+		TimeManager.restore_game_minute(1440)
+	else:
+		GameState.recruit_companion("Freya")
 	# Start at the forest fork after the watch report. Use starting stats and
 	# no optional loot or Scout experience, so leveling up isn't required.
 	GameState.world_progress.completed_events.append_array([REPORT_EVENT, TRACE, TRACE_REPORTED])
@@ -2053,7 +2102,7 @@ func _verify_no_grind_route() -> void:
 	await _use_world_z(crypt, CAPTAIN_ENTRY)
 	await get_tree().scene_changed
 	var manager := get_tree().current_scene.get_node("BattleManager") as BattleManager
-	_expect(manager.party_units[0].character_data.level == 1 and manager.party_units[1].character_data.level == 1, "Both party members fight the Captain at their starting level")
+	_expect(manager.party_units.size() == (1 if solo else 2) and manager.party_units.all(func(unit: CombatUnit) -> bool: return unit.character_data.level == 1), "The intended party fights the Captain at starting level")
 	_fight_normally(manager)
 	if not _expect(manager.battle_over, "Normal combat actions finish the Captain fight without grinding"):
 		return

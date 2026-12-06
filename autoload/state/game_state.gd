@@ -1,5 +1,8 @@
 extends Node
 
+enum FreyaTavernStatus { AVAILABLE, DONE_FOR_TONIGHT, LEFT }
+const FREYA_DRINK_DAY := "freya_tavern_drink_day"
+
 var party: Array[String] = ["Aria"]
 var party_gold: int = 0
 var party_experience: int = 0
@@ -78,6 +81,15 @@ func reset_new_game() -> void:
 		for property_name in ["level", "experience", "skill_points", "max_hp", "hp", "max_mp", "mp", "attack", "defense", "magic", "speed", "corruption_stage", "captured"]:
 			cached.set(property_name, clean.get(property_name))
 		cached.learned_skills.clear()
+
+func freya_tavern_status() -> FreyaTavernStatus:
+	var value: Variant = world_progress.get(FREYA_DRINK_DAY)
+	if (value is int or value is float) and value >= 1 and value == floorf(float(value)):
+		if value == TimeManager.current_day:
+			return FreyaTavernStatus.DONE_FOR_TONIGHT
+		if value < TimeManager.current_day:
+			return FreyaTavernStatus.LEFT
+	return FreyaTavernStatus.AVAILABLE
 
 func recruit_companion(companion_name: String) -> void:
 	if not companions.has(companion_name):

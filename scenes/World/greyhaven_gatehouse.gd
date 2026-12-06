@@ -1,5 +1,6 @@
 extends Node2D
 
+const FreyaStatus := GameState.FreyaTavernStatus
 const TAVERN := "res://scenes/World/GreyhavenTavern.tscn"
 const TAVERN_ARRIVAL := Vector2(720, 660)
 const CAVES_CLEARED := "encounter_goblin_caves_guard"
@@ -34,6 +35,7 @@ func _ready() -> void:
 	_add_waypoint("SouthRoad", "return", Vector2(720, 814))
 	_add_waypoint("EastTrail", "forest", Vector2(799, 575))
 	_add_waypoint("TavernDoor", "tavern", Vector2(648, 660))
+	TimeManager.day_changed.connect(_on_day_changed)
 	_update_objective()
 
 func _add_waypoint(node_name: String, id: String, at: Vector2) -> void:
@@ -49,10 +51,7 @@ func _on_inspected(id: String) -> void:
 		if get_tree().change_scene_to_file(TAVERN) == OK:
 			GameState.world_progress.erase("return_position")
 	elif id == "report":
-		if not _has_tavern_companion():
-			_open_note(BLAKE.display_name, "Find Freya at the tavern. She knows these roads better than my watch.")
-		else:
-			_open_report()
+		_open_report()
 	elif id == "forest":
 		if REPORTED not in GameState.world_progress.completed_events:
 			_open_note("Watch notice", "Check in with Captain Blake at the watch door before taking the east trail.")
@@ -61,9 +60,8 @@ func _on_inspected(id: String) -> void:
 	elif id == "return" and get_tree().change_scene_to_file(APPROACH) == OK:
 		GameState.world_progress["return_position"] = [APPROACH_ENTRY.x, APPROACH_ENTRY.y]
 
-func _has_tavern_companion() -> bool:
-	# Keep the watch route open on saves from before Freya took this role.
-	return GameState.party.has("Freya") or GameState.party.has("Elara") or REPORTED in GameState.world_progress.completed_events
+func _on_day_changed(_day: int) -> void:
+	_update_objective()
 
 func _open_report() -> void:
 	var line: String
@@ -106,9 +104,7 @@ func _input(event: InputEvent) -> void:
 		player.set_world_text_open(false)
 
 func _update_objective() -> void:
-	if not _has_tavern_companion():
-		objective.text = "Find Freya at the tavern.\nPress Z at the west lantern."
-	elif CHAPTER_COMPLETE in GameState.world_progress.completed_events:
+	if CHAPTER_COMPLETE in GameState.world_progress.completed_events:
 		objective.text = "Chapter 1 complete. Next lead: Shadow Crypt."
 	elif LEDGER in GameState.world_progress.completed_events:
 		objective.text = "Bring the cave ledger to Captain Blake."
@@ -122,3 +118,5 @@ func _update_objective() -> void:
 		objective.text = "Head east to the Dark Forest.\nPress Z at the trail lantern."
 	else:
 		objective.text = "Report to Captain Blake.\nPress Z at the watch door."
+		if not GameState.party.has("Freya") and not GameState.party.has("Elara") and GameState.freya_tavern_status() == FreyaStatus.AVAILABLE:
+			objective.text = "Report to Captain Blake (Z).\nOptional: Freya at the tavern."

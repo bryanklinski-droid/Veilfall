@@ -2,7 +2,7 @@ extends Node2D
 
 const GATEHOUSE := "res://scenes/World/GreyhavenGatehouse.tscn"
 const FREYA := preload("res://scenes/World/greyhaven_freya.gd")
-const DRINK_DAY := "freya_tavern_drink_day"
+const FreyaStatus := GameState.FreyaTavernStatus
 const WAYPOINT := preload("res://scenes/World/greyhaven_waypoint.gd")
 const CHECKPOINT := Vector2(720, 431)
 const ANSWERS := [
@@ -38,12 +38,8 @@ func _ready() -> void:
 	$Gameplay.add_child(door)
 	_update_objective()
 
-func _drink_day() -> int:
-	var value: Variant = GameState.world_progress.get(DRINK_DAY, -2)
-	return int(value) if value is int or value is float else -2
-
 func _can_find_freya() -> bool:
-	return not GameState.party.has("Freya") and TimeManager.current_day != _drink_day() + 1
+	return not GameState.party.has("Freya") and GameState.freya_tavern_status() != FreyaStatus.LEFT
 
 func _on_day_changed(_day: int) -> void:
 	if not _can_find_freya() and panel.visible:
@@ -73,7 +69,7 @@ func _offer() -> void:
 		return
 	$HUD/Report/Lines/Speaker.text = "Freya"
 	option = 0
-	choosing = TimeManager.current_day != _drink_day()
+	choosing = GameState.freya_tavern_status() == FreyaStatus.AVAILABLE
 	if choosing:
 		body.text = "Before I leave a warm fire for that road, tell me what you found."
 		choices.show()
@@ -122,7 +118,7 @@ func _input(event: InputEvent) -> void:
 					_sync_recruit()
 				2:
 					body.text = "Freya stays for several more rounds. By the last one, she's clearly drunk."
-					GameState.world_progress[DRINK_DAY] = TimeManager.current_day
+					GameState.world_progress[GameState.FREYA_DRINK_DAY] = TimeManager.current_day
 					GameState.world_progress["return_position"] = [CHECKPOINT.x, CHECKPOINT.y]
 					SaveManager.save_game()
 					_update_objective()
@@ -139,10 +135,10 @@ func _leave(_key: String) -> void:
 
 func _update_objective() -> void:
 	if GameState.party.has("Freya"):
-		$HUD/Objective.text = "Freya joined. Return to Captain Blake."
-	elif TimeManager.current_day == _drink_day() + 1:
-		$HUD/Objective.text = "Freya isn't at the tavern today."
-	elif TimeManager.current_day == _drink_day():
+		$HUD/Objective.text = "Freya joined the party."
+	elif GameState.freya_tavern_status() == FreyaStatus.LEFT:
+		$HUD/Objective.text = "Freya is no longer at the tavern."
+	elif GameState.freya_tavern_status() == FreyaStatus.DONE_FOR_TONIGHT:
 		$HUD/Objective.text = "Freya is done talking for tonight."
 	else:
 		$HUD/Objective.text = "Talk to Freya at the bar."
