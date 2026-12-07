@@ -77,7 +77,7 @@ func _update_objective() -> void:
 	elif CAVES_CLEARED in GameState.world_progress.completed_events:
 		objective.text = "Vault open. Search the violet stone in the caves."
 	elif TRACE_REPORTED in GameState.world_progress.completed_events:
-		objective.text = "Find the Goblin Caves. Press Z at the lantern on the east edge."
+		objective.text = "Head north to the east fork.\nZ at the lantern for Goblin Caves."
 	elif TRACE in GameState.world_progress.completed_events:
 		objective.text = "The violet veins match the chapel. Return south and report to Blake."
 	else:

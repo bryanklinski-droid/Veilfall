@@ -72,7 +72,7 @@ func _open_report() -> void:
 		line = "My watch saw the same violet marks in the Dark Forest. Take the east trail and see how far they spread."
 		milestone = REPORTED
 	elif FOREST_TRACE in GameState.world_progress.completed_events and FOREST_REPORTED not in GameState.world_progress.completed_events:
-		line = "The same marks on the old trail stone? Then the chapel wasn't where this started. Take the marked fork to the Goblin Caves. See what they're guarding."
+		line = "The same marks on the old trail stone? Then the chapel wasn't where this started. Take the east trail back into the Dark Forest. Head north to the east fork. Its lantern marks the way to Goblin Caves."
 		milestone = FOREST_REPORTED
 	elif CRYPT_ORDERS in GameState.world_progress.completed_events:
 		line = "Vane’s orders point to a stronghold."
@@ -85,7 +85,7 @@ func _open_report() -> void:
 	elif CAVES_CLEARED in GameState.world_progress.completed_events:
 		line = "Good work clearing the approach. Search the violet stone in the caves before you come back."
 	elif FOREST_REPORTED in GameState.world_progress.completed_events:
-		line = "I've logged both reports. The cave fork is marked on the forest trail."
+		line = "I've logged both reports. In the Dark Forest, head north to the east fork for Goblin Caves."
 	else:
 		line = "I've logged your report. Check the Dark Forest from the east trail."
 	if not milestone.is_empty() and not SaveManager.save_world_milestone(milestone, SAFE_CHECKPOINT, "small_potion", supplies):
@@ -119,7 +119,7 @@ func _update_objective() -> void:
 	elif CAVES_CLEARED in GameState.world_progress.completed_events:
 		objective.text = "Search the violet stone in Goblin Caves."
 	elif FOREST_REPORTED in GameState.world_progress.completed_events:
-		objective.text = "Find the Goblin Caves from the east trail."
+		objective.text = "East trail to the Dark Forest (Z).\nThen: east fork to Goblin Caves."
 	elif FOREST_TRACE in GameState.world_progress.completed_events:
 		objective.text = "Tell Captain Blake what you found in the Dark Forest."
 	elif REPORTED in GameState.world_progress.completed_events:

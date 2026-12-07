@@ -969,12 +969,24 @@ func _verify_forest_return(title: Node) -> void:
 	_check_early_report_save_failure(gatehouse, TRACE_REPORTED)
 	_tap_key(KEY_Z)
 	_expect(GameState.world_progress.completed_events.count(TRACE_REPORTED) == 1, "Reporting the finding completes the investigation")
+	var body := gatehouse.get_node("HUD/Report/Lines/Body") as Label
+	_expect("east trail" in body.text and "Dark Forest" in body.text and "east fork" in body.text and "Goblin Caves" in body.text, "Blake tells the player which exit and which forest fork to use")
 	_tap_key(KEY_Z)
+	var objective := gatehouse.get_node("HUD/Objective") as Label
+	_expect(objective.text.begins_with("East trail to the Dark Forest") and "\nThen: east fork to Goblin Caves." in objective.text and objective.get_line_count() == 2, "The directions remain readable in two lines after closing the briefing")
 	_tap_key(KEY_Z)
 	_expect(GameState.world_progress.completed_events.count(TRACE_REPORTED) == 1, "Blake cannot repeat the same turn-in")
 	_tap_key(KEY_Z)
-	player.position = Vector2(747, 575)
+	await _walk_rescue_return(player, KEY_DOWN, 575.0, 60)
+	_send_key(KEY_RIGHT, true)
+	for _frame in range(18):
+		if player.position.x >= 747.0:
+			break
+		await get_tree().physics_frame
+	_send_key(KEY_RIGHT, false)
 	await _wait_for_physics()
+	if not _expect(player.position.distance_to(Vector2(747, 575)) < 10.0, "The player can walk south from the watch door and turn right to the trail"):
+		return
 	_tap_key(KEY_Z)
 	await get_tree().scene_changed
 	_expect(get_tree().current_scene.scene_file_path == FOREST, "The party can head back to the forest after turning in the report")
@@ -985,6 +997,8 @@ func _verify_cave_trail(title: Node) -> void:
 	var forest := get_tree().current_scene
 	if not _expect(forest.scene_file_path == FOREST, "Continue restores the forest after the turn-in"):
 		return
+	var objective := forest.get_node("HUD/Objective") as Label
+	_expect("north to the east fork" in objective.text and "Z at the lantern" in objective.text, "The forest distinguishes the cave fork from the lantern at the entrance")
 	var entrance := forest.get_node_or_null("Gameplay/CaveEntrance")
 	if not _expect(entrance != null and _has_no_overhead_text(entrance), "The report opens the cave fork without floating prompts"):
 		return
