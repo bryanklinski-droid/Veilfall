@@ -24,6 +24,7 @@ var _compact := false
 var message_label: Label
 var keyboard_hint: Label
 var active_portrait: TextureRect
+var _foreground_battle_sprite := false
 var _go_back := Callable()
 var _choice_focus: StyleBoxFlat
 var choices: VBoxContainer
@@ -111,11 +112,8 @@ func _build_ui() -> void:
 	active_portrait.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	active_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_stage.add_child(active_portrait)
-	active_portrait.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	active_portrait.anchor_left = 0.64
-	active_portrait.anchor_right = 0.98
-	active_portrait.offset_top = 8
-	active_portrait.offset_bottom = -8
+	_stage.resized.connect(_layout_active_party_art)
+	_layout_active_party_art()
 
 	var menu_frame := PanelContainer.new()
 	var frame_style := StyleBoxFlat.new()
@@ -582,14 +580,25 @@ func _on_turn_changed(unit: CombatUnit) -> void:
 		show_message("%s is acting." % battle_manager.get_combat_name(unit))
 
 func _show_active_party_art(character: CharacterData) -> void:
-	var has_sprite := character.battle_sprite != null
-	active_portrait.texture = character.battle_sprite if has_sprite else character.portrait
-	# Full-body art stands on the same stage floor as the first opponent.
-	# Companions with only a portrait retain the original portrait frame area.
-	active_portrait.anchor_top = 0.03 if has_sprite else 0.0
-	active_portrait.anchor_bottom = 0.82 if has_sprite else 1.0
-	active_portrait.offset_top = 0 if has_sprite else 8
-	active_portrait.offset_bottom = 0 if has_sprite else -8
+	_foreground_battle_sprite = character.battle_sprite != null
+	active_portrait.texture = character.battle_sprite if _foreground_battle_sprite else character.portrait
+	_layout_active_party_art()
+
+func _layout_active_party_art() -> void:
+	if _foreground_battle_sprite and active_portrait.texture != null:
+		# The battle reference frames the character as a close foreground
+		# cut-in. Let the battlefield clip the lower figure at the menu line.
+		active_portrait.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+		var art_size := active_portrait.texture.get_size()
+		var scale_factor := minf(_stage.size.x * 0.43 / art_size.x, _stage.size.y * 1.16 / art_size.y)
+		active_portrait.size = art_size * scale_factor
+		active_portrait.position = Vector2(_stage.size.x * 0.99 - active_portrait.size.x, _stage.size.y * 0.012)
+	else:
+		active_portrait.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		active_portrait.anchor_left = 0.64
+		active_portrait.anchor_right = 0.98
+		active_portrait.offset_top = 8
+		active_portrait.offset_bottom = -8
 
 func _on_unit_acted(_unit: CombatUnit, _action: String) -> void:
 	update_battle_display()

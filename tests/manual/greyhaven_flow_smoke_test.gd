@@ -2538,7 +2538,11 @@ func _verify_battle_keyboard() -> void:
 	var aria_sprite := ui.active_portrait.texture
 	if not _expect(aria_sprite != null and aria_sprite == aria.character_data.battle_sprite and aria_sprite.resource_path.ends_with("/battle/aria.png"), "Aria’s turn shows her dedicated battle PNG, not her portrait"):
 		return
-	_expect(aria_sprite.get_image().get_pixel(0, 0).a == 0.0 and ui.active_portrait.anchor_bottom < 1.0, "Aria’s PNG has a transparent border and sits on the battlefield floor")
+	for _frame in range(3):
+		await get_tree().process_frame
+	var battlefield := ui.active_portrait.get_parent() as Control
+	_expect(aria_sprite.get_image().get_pixel(0, 0).a == 0.0 and battlefield.clip_contents, "The clean PNG draws in a clipped stage rather than painting over the menu")
+	_expect(ui.active_portrait.position.x > battlefield.size.x * 0.5 and ui.active_portrait.get_rect().end.x <= battlefield.size.x, "Aria’s foreground art stays on the player side")
 	_expect(_visible_battle_history(ui).is_empty(), "A fresh battle starts without old action messages")
 	var mp := aria.current_mp
 	_tap_key(KEY_DOWN)
