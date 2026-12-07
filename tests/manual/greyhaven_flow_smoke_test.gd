@@ -2197,11 +2197,21 @@ func _verify_no_grind_route(solo: bool) -> void:
 	await _use_world_z(crypt, Vector2(720, 464))
 	if not _expect(CRYPT_OPEN in GameState.world_progress.completed_events, "The no-grind route follows the actual wards and seal"):
 		return
+	if solo:
+		# Model arriving after spending the two supplies and all MP. Keep the
+		# actual earned level, equipment and HP from the route above.
+		InventoryManager.remove_item(POTION, 2)
+		GameState.player_stats["mp"] = 0
 	await _use_world_z(crypt, CAPTAIN_ENTRY)
 	await get_tree().scene_changed
 	var manager := get_tree().current_scene.get_node("BattleManager") as BattleManager
+	var gold := GameState.party_gold
+	var xp := GameState.party_experience
 	if solo:
 		_expect(manager.party_units.size() == 1 and manager.party_units[0].character_data.level == 2, "Aria earns level two from the required sentries alone")
+		manager = await _retry_captain_without_supplies(manager)
+		if manager == null:
+			return
 	else:
 		_expect(manager.party_units.size() == 2 and manager.party_units.all(func(unit: CombatUnit) -> bool: return unit.character_data.level == 1), "Both companions face the Captain at starting level")
 	_fight_normally(manager)
@@ -2216,6 +2226,46 @@ func _verify_no_grind_route(solo: bool) -> void:
 		if PATROL_STATE.is_regular_patrol(str(flag).trim_prefix("encounter_")):
 			basic_defeats += 1
 	_expect(basic_defeats == 0 and ORDERS in GameState.world_progress.completed_events, "The party reaches the current story endpoint after skipping all 21 basic cave patrols")
+	if solo:
+		_expect(GameState.party_gold == gold + 120 and GameState.party_experience == xp + 220, "The solo retry awards exactly one boss payout")
+
+func _retry_captain_without_supplies(manager: BattleManager) -> BattleManager:
+	var half_hp := int(manager.party_units[0].character_data.max_hp / 2)
+	for _turn in range(140):
+		if manager.battle_over:
+			break
+		var unit := manager.current_unit
+		if not manager.execute_action("give_up" if unit.is_restrained else "defend"):
+			break
+	if not _expect(manager.battle_over, "A solo loss resolves with no remaining supplies"):
+		return null
+	await get_tree().scene_changed
+	var cell := get_tree().current_scene
+	if not _expect(cell.scene_file_path == CELL and GameState.hero_captured, "The solo loss opens the Crypt holding cell"):
+		return null
+	await _escape_cell(cell)
+	if not _expect(get_tree().current_scene.scene_file_path == CRYPT, "The solo escape returns Aria to the Crypt"):
+		return null
+	get_tree().change_scene_to_file(TITLE)
+	await get_tree().scene_changed
+	var title := get_tree().current_scene
+	(title.get("continue_button") as Button).pressed.emit()
+	await get_tree().scene_changed
+	var crypt := get_tree().current_scene
+	if not _expect(crypt.scene_file_path == CRYPT and not GameState.hero_captured and crypt.has_node(CAPTAIN), "Continue restores the escaped checkpoint rather than the cell"):
+		return null
+	var player := crypt.get_node("Gameplay/Player") as Node2D
+	_expect(player.position == CAPTAIN_ENTRY, "Continue puts solo Aria back at the challenge spot")
+	await _wait_for_physics()
+	_tap_key(KEY_Z)
+	await get_tree().scene_changed
+	var battle := get_tree().current_scene
+	if not _expect(battle.scene_file_path == BATTLE, "Z retries the boss from the saved spot"):
+		return null
+	var retry := battle.get_node("BattleManager") as BattleManager
+	var aria := retry.party_units[0]
+	_expect(retry.party_units.size() == 1 and aria.current_hp == half_hp and aria.current_mp == 0 and InventoryManager.items.is_empty(), "The retry has half HP and no MP, potions, or companion")
+	return retry
 
 func _use_world_z(world: Node, at: Vector2) -> void:
 	(world.get_node("Gameplay/Player") as Node2D).position = at

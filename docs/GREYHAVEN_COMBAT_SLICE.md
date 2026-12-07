@@ -11,7 +11,7 @@ Older saves keep their inventory, earned rewards and completed-event history. An
 - The runner also checks shop sales in the same isolated profile: valid sales award the right gold, and invalid sales leave inventory and gold unchanged.
 - Run `godot --headless --path . --scene res://tests/manual/greyhaven_battle_smoke_test.tscn` for the battle mechanics smoke test alone. The full flow runner also runs the shop checks and the battle smoke test; the battle test gets its own disposable save profile.
 - In battle, a grabbed character can choose Struggle or Wait and see. Waiting spends a turn without loosening the grip. Give up asks for confirmation and uses the encounter’s existing defeat outcome.
-- Regression checks cover Freya’s permanent departure across Continue and both solo and companion-assisted clears through the current endpoint at starting level.
+- Regression checks cover Freya’s permanent departure across Continue and both solo and companion-assisted clears through the current endpoint without grinding. The solo check also verifies that Aria can escape the Crypt, Continue, and beat the Captain with half HP and no MP or potions.
 - The final two phases confirm Freya retains bond gains from separate battles and that combat bonuses survive Continue but reset on New Game.
 
 **Save recovery:** Continue uses the newest complete save and falls back to the previous checkpoint if that file is unreadable. It ignores unfinished writes. If neither copy can be read, it stays on the title screen without replacing either file. Battle rewards, companion bond, encounter completion, patrol deadlines, and the destination are committed together. An interruption before the result is saved leaves the fight available to retry without partial rewards.
