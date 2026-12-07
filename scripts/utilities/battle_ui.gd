@@ -201,7 +201,7 @@ func _build_ui() -> void:
 		row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		row.max_lines_visible = 2
 		row.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		row.add_theme_color_override("font_color", Color(0.95, 0.88, 0.83) if index == 0 else Color(0.81, 0.77, 0.86))
+		row.add_theme_color_override("font_color", Color(0.98, 0.92, 0.88) if index == 0 else Color(0.89, 0.84, 0.93))
 		history.add_child(row)
 		_recent_rows.append(row)
 	get_viewport().size_changed.connect(_layout_screen)
@@ -247,9 +247,9 @@ func _layout_screen() -> void:
 	message_label.add_theme_font_size_override("font_size", 17 if _compact else 19)
 	message_label.custom_minimum_size.y = 22.0 if _compact else 29.0
 	_fit_primary_actions()
-	_recent_title.add_theme_font_size_override("font_size", 11 if _compact else 13)
+	_recent_title.add_theme_font_size_override("font_size", 13)
 	for row in _recent_rows:
-		row.add_theme_font_size_override("font_size", 14)
+		row.add_theme_font_size_override("font_size", 17)
 	_layout_status()
 	_refresh_combat_history()
 
@@ -583,7 +583,6 @@ func _refresh_combat_history() -> void:
 		var row := _recent_rows[index]
 		row.visible = index < shown
 		row.text = _recent_combat[index] if index < shown else ""
-		row.max_lines_visible = 2 if index == 0 or not compact else 1
 
 func show_result(message: String, save_failed := false) -> void:
 	keyboard_hint.hide()

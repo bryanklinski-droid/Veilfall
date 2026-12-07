@@ -2281,7 +2281,21 @@ func _verify_no_grind_route(solo: bool) -> void:
 			return
 	else:
 		_expect(manager.party_units.size() == 2 and manager.party_units.all(func(unit: CombatUnit) -> bool: return unit.character_data.level == 1), "Both companions face the Captain at starting level")
+	var strike_stayed_readable := [false]
+	if not solo:
+		var ui := get_tree().current_scene.get_node("BattleUI") as BattleUI
+		var previous_outcome := ui.find_child("Entry1", true, false) as Label
+		manager.combat_message.connect(func(_line: String) -> void:
+			if previous_outcome.visible and "uses Arcane Strike" in previous_outcome.text:
+				strike_stayed_readable[0] = (
+					previous_outcome.text.ends_with("damage.")
+					and previous_outcome.max_lines_visible == 2
+					and previous_outcome.get_theme_font_size("font_size") >= ui.enemy_status_label.get_theme_font_size("font_size")
+				)
+		)
 	_fight_normally(manager)
+	if not solo:
+		_expect(strike_stayed_readable[0], "Arcane Strike retains its damage and readable wrapping after the next action")
 	if not _expect(manager.battle_over, "Normal combat actions finish the Captain fight without grinding"):
 		return
 	await get_tree().scene_changed
