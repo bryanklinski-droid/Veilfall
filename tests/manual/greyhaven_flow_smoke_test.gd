@@ -1316,8 +1316,27 @@ func _verify_cave_return(title: Node) -> void:
 	_tap_key(KEY_Z)
 	_expect(InventoryManager.get_item_count("large_potion") == before + 2, "Taking the vault loot grants two Large Potions only once")
 	_expect(notice == null or not notice.visible, "Rechecking the looted vault chest does not repeat the notice")
-	player.position = Vector2(765, 390)
+	_expect(not chest.is_in_group("interactable"), "Looting leaves the chest art without intercepting Z")
+
+	# Reopen through the title before taking the ledger, not just after both
+	# objectives are complete.
+	get_tree().change_scene_to_file(TITLE)
+	await get_tree().scene_changed
+	var return_title := get_tree().current_scene
+	(return_title.get("continue_button") as Button).pressed.emit()
+	await get_tree().scene_changed
+	caves = get_tree().current_scene
+	if not _expect(caves.scene_file_path == CAVES and GameState.is_chest_open(CAVE_LOOT) and not LEDGER in GameState.world_progress.completed_events, "Continue keeps the chest open without collecting the ledger"):
+		return
+	chest = caves.get_node("Gameplay/VaultLoot") as Area2D
+	_expect(chest.get_node("ChestArt/Open").visible and not (caves.get_node("HUD/VaultLootNotice") as PanelContainer).visible and InventoryManager.get_item_count("large_potion") == before + 2, "The open chest reloads without replaying its reward")
+	objective = caves.get_node("HUD/Objective") as Label
+	_expect(objective.text == "Find the ledger at the violet stone (Z).", "The reloaded vault points only to the unfinished ledger")
+	player = caves.get_node("Gameplay/Player") as CharacterBody2D
+	# This spot is in reach of both, but closer to the looted chest.
+	player.position = Vector2(720, 389)
 	await _wait_for_physics()
+	_expect(player.position.distance_to(chest.position) < player.position.distance_to((caves.get_node("Gameplay/LedgerCache") as Node2D).position), "The approach is closer to the now looted chest")
 	_check_milestone_save_failure(caves, LEDGER, "Ledger not saved")
 	_tap_key(KEY_Z)
 	_tap_key(KEY_Z)

@@ -173,6 +173,8 @@ func _add_vault() -> void:
 	chest.amount = 2
 	chest.looted.connect(_show_loot.bind(chest))
 	$Gameplay.add_child(chest)
+	if GameState.is_chest_open(VAULT_LOOT):
+		chest.remove_from_group("interactable")
 	_update_ledger_objective()
 
 func _add_rescue() -> void:
@@ -204,6 +206,8 @@ func _open_holding_room() -> void:
 	$HoldingRoom/LatchArt.hide()
 
 func _show_loot(chest: Area2D) -> void:
+	# Open chest art stays, but the chest must not eat Z meant for the ledger.
+	chest.remove_from_group("interactable")
 	_update_ledger_objective()
 	var item_id := str(chest.get("item_id"))
 	var item := load("res://data/items/%s.tres" % item_id) as ItemData
