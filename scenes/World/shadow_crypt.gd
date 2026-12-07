@@ -57,16 +57,16 @@ func _inspect(key: String) -> void:
 		WEST, EAST:
 			if key not in events:
 				_mark(key, WEST_CHECKPOINT if key == WEST else EAST_CHECKPOINT)
+			elif OPEN not in events:
+				# A quiet ward is read-only. Refresh the directions so a retry hint
+				# from a different spot is not mistaken for an instruction here.
+				_show_ward_objective(events)
 		OPEN:
 			if OPEN not in events:
 				if WEST in events and EAST in events:
 					_mark(OPEN, GATE_CHECKPOINT)
-				elif WEST in events:
-					objective.text = "Seal still locked.\nPress Z at the east ward."
-				elif EAST in events:
-					objective.text = "Seal still locked.\nPress Z at the west ward."
 				else:
-					objective.text = "Seal still locked.\nPress Z at both side wards."
+					_show_ward_objective(events, true)
 		ORDERS:
 			if CAPTAIN_CLEARED in events and ORDERS not in events:
 				_mark(ORDERS, ORDERS_CHECKPOINT)
@@ -110,11 +110,16 @@ func _refresh() -> void:
 			captain.position = Vector2(772, 328)
 			$Gameplay.add_child(captain)
 		objective.text = "Seal lifted. Press Z to challenge\nAldric Vane, the Crimson Captain."
-	elif WEST in events and EAST in events:
+	else:
+		_show_ward_objective(events)
+
+func _show_ward_objective(events: Array, at_seal := false) -> void:
+	var locked := "Seal still locked.\n" if at_seal else ""
+	if WEST in events and EAST in events:
 		objective.text = "Both wards are quiet.\nPress Z at the north seal."
 	elif WEST in events:
-		objective.text = "West ward quiet.\nPress Z at the east ward."
+		objective.text = (locked if at_seal else "West ward quiet.\n") + "Press Z at the east ward."
 	elif EAST in events:
-		objective.text = "East ward quiet.\nPress Z at the west ward."
+		objective.text = (locked if at_seal else "East ward quiet.\n") + "Press Z at the west ward."
 	else:
-		objective.text = "Press Z at both side wards.\nThen return to the north seal."
+		objective.text = locked + "Press Z at both side wards." if at_seal else "Press Z at both side wards.\nThen return to the north seal."
