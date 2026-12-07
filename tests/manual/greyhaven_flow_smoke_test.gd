@@ -1330,9 +1330,21 @@ func _verify_greyhaven_return(title: Node) -> void:
 	player.position = Vector2(720, 410)
 	await _wait_for_physics()
 	var potions := InventoryManager.get_item_count(POTION)
-	_tap_key(KEY_Z)
+	var inventory_before := InventoryManager.items.duplicate()
+	var checkpoint_before := FileAccess.get_file_as_string(SaveManager.SAVE_PATH)
+	var position_before: Variant = GameState.world_progress.get("return_position")
+	if not _expect(DirAccess.make_dir_absolute(SaveManager.SAVE_STAGE) == OK, "Fixture blocks the chapter turn-in save"):
+		return
 	var report := gatehouse.get_node("HUD/Report") as PanelContainer
-	_expect(report.visible and "Shadow Crypt" in (report.get_node("Lines/Body") as Label).text, "The chapter ending points to the Shadow Crypt")
+	var body := report.get_node("Lines/Body") as Label
+	_tap_key(KEY_Z)
+	_expect(report.visible and "Ledger not turned in" in body.text and "retry" in body.text, "A failed turn-in offers a retry rather than announcing the Crypt")
+	_expect(not CHAPTER_COMPLETE in GameState.world_progress.completed_events and "Bring the cave ledger" in (gatehouse.get_node("HUD/Objective") as Label).text, "The ledger remains ready to hand in after a failed save")
+	_expect(InventoryManager.items == inventory_before and GameState.world_progress.get("return_position") == position_before and FileAccess.get_file_as_string(SaveManager.SAVE_PATH) == checkpoint_before, "Failed turn-in changes neither supplies nor the last checkpoint")
+	_expect(DirAccess.remove_absolute(SaveManager.SAVE_STAGE) == OK, "Fixture unblocks the chapter turn-in retry")
+	_tap_key(KEY_Z)
+	_tap_key(KEY_Z)
+	_expect(report.visible and "Shadow Crypt" in body.text, "The chapter ending points to the Shadow Crypt")
 	_expect(GameState.world_progress.completed_events.count(CHAPTER_COMPLETE) == 1, "Turning in the ledger completes Chapter 1")
 	_expect(InventoryManager.get_item_count(POTION) == potions + 2, "The watch grants two potions for the turn-in")
 	_tap_key(KEY_Z)

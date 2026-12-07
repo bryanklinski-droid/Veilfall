@@ -80,9 +80,9 @@ func _open_report() -> void:
 		line = "The west lantern on the forest trail marks the way to the Shadow Crypt."
 	elif LEDGER in GameState.world_progress.completed_events:
 		line = "These shipments went to the Shadow Crypt. Take two potions, then look for the west lantern on the forest trail."
-		GameState.world_progress["return_position"] = [SAFE_CHECKPOINT.x, SAFE_CHECKPOINT.y]
-		InventoryManager.add_item("small_potion", WATCH_SUPPLIES)
-		GameState.record_completed_event(CHAPTER_COMPLETE)
+		if not SaveManager.save_world_milestone(CHAPTER_COMPLETE, SAFE_CHECKPOINT, "small_potion", WATCH_SUPPLIES):
+			_open_note("Save failed", "Ledger not turned in. Close this message, then press Z at the watch door to retry.")
+			return
 	elif CAVES_CLEARED in GameState.world_progress.completed_events:
 		line = "Good work clearing the approach. Search the violet stone in the caves before you come back."
 	elif FOREST_REPORTED in GameState.world_progress.completed_events:
