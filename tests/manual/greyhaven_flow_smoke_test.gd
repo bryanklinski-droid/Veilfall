@@ -935,6 +935,7 @@ func _verify_forest(title: Node) -> void:
 	_tap_key(KEY_Z)
 	var objective := forest.get_node("HUD/Objective") as Label
 	_expect("violet veins match" in objective.text, "Inspecting the trail stone confirms the chapel clue")
+	_expect(not stone.is_in_group("interactable"), "Reading the stone leaves the landmark art but retires its interaction")
 	_tap_key(KEY_Z)
 	_expect(GameState.world_progress.completed_events.count(TRACE) == 1, "Inspecting the evidence twice records one finding")
 
@@ -1461,11 +1462,19 @@ func _verify_crypt_trail(title: Node) -> void:
 	if not _expect(exit != null and _has_no_overhead_text(exit), "Chapter 1 unlocks a crypt entrance without a floating prompt"):
 		return
 	var player := forest.get_node("Gameplay/Player") as CharacterBody2D
-	player.position = Vector2(695, 462)
+	# In reach of the west entrance and the slightly closer, already-read stone.
+	player.position = Vector2(697, 419)
 	await _wait_for_physics()
+	var reach := player.get_node("InteractionArea") as Area2D
+	_expect(exit in reach.get_overlapping_areas(), "The northwest approach is inside the Crypt entrance range")
 	_tap_key(KEY_Z)
-	await get_tree().scene_changed
+	for _frame in range(10):
+		if get_tree().current_scene != forest and get_tree().current_scene != null:
+			break
+		await get_tree().process_frame
 	var crypt := get_tree().current_scene
+	if not _expect(crypt != null and crypt != forest, "The already-read trail stone does not intercept Z within reach of the west entrance"):
+		return
 	_expect(crypt.scene_file_path == CRYPT, "Z at the forest's west lantern enters Shadow Crypt")
 	_expect((crypt.get_node("Gameplay/Player") as Node2D).position == Vector2(720, 805), "The party enters at the south end")
 

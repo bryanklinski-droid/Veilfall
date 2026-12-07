@@ -29,7 +29,8 @@ func _ready() -> void:
 		$Gameplay/Player.position = Vector2(720, 529)
 	elif saved == [CRYPT_FORK.x, CRYPT_FORK.y]:
 		$Gameplay/Player.position = CRYPT_FORK
-	_add_waypoint("OldTrailStone", "trace", Vector2(743, 377))
+	if TRACE not in GameState.world_progress.completed_events:
+		_add_waypoint("OldTrailStone", "trace", Vector2(743, 377))
 	_add_waypoint("BackToGatehouse", "return", Vector2(720, 814))
 	if TRACE_REPORTED in GameState.world_progress.completed_events:
 		_add_waypoint("CaveEntrance", "caves", Vector2(795, 529))
@@ -52,6 +53,11 @@ func _on_inspected(key: String) -> void:
 		if not SaveManager.save_world_milestone(TRACE, CHECKPOINT):
 			objective.text = "Trail finding not saved.\nPress Z at the stone to retry."
 			return
+		# Keep the landmark art, but stop the completed interaction from
+		# intercepting Z near the west lantern.
+		var stone := $Gameplay/OldTrailStone
+		stone.remove_from_group("interactable")
+		stone.queue_free()
 		_update_objective()
 	elif key == "caves" and TRACE_REPORTED in GameState.world_progress.completed_events:
 		if get_tree().change_scene_to_file(CAVES) == OK:
