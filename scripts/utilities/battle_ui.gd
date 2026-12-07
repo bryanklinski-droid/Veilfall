@@ -245,7 +245,7 @@ func _layout_screen() -> void:
 		child.custom_minimum_size.y = 26 if _compact else 34
 	message_label.add_theme_font_size_override("font_size", 17 if _compact else 19)
 	message_label.custom_minimum_size.y = 22.0 if _compact else 29.0
-	_action_scroll.custom_minimum_size.y = 114.0 if _compact else 151.0
+	_action_scroll.custom_minimum_size.y = 150.0 if _compact else 151.0
 	_recent_title.add_theme_font_size_override("font_size", 11 if _compact else 13)
 	for row in _recent_rows:
 		row.add_theme_font_size_override("font_size", 14)
