@@ -2381,6 +2381,11 @@ func _verify_battle_grab_hints() -> void:
 				_tap_key(KEY_Z)
 			if not _expect(grabbed.is_restrained and manager.current_unit != grabbed, "The seeded grab reaches a free ally's turn"):
 				return
+			for _frame in range(4):
+				await get_tree().process_frame
+			var scroll := ui.get("_action_scroll") as ScrollContainer
+			var rescue := ui.choices.get_child(-1) as Button
+			_expect(rescue.text == "Rescue ally" and scroll.get_global_rect().grow(0.5).encloses(rescue.get_global_rect()) and not scroll.get_v_scroll_bar().visible, "Rescue is visible beside the four basic actions before any scrolling")
 			for _step in range(4):
 				_tap_key(KEY_DOWN)
 			_expect(_battle_focus_text() == "Rescue ally", "A free ally can reach Rescue ally by keyboard")

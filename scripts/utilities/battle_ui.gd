@@ -38,6 +38,7 @@ var _column: VBoxContainer
 var _details: VBoxContainer
 var _stage := BATTLE_STAGE.new()
 var _action_scroll: ScrollContainer
+var _showing_rescue_action := false
 var _battle_heading: Label
 
 func _ready() -> void:
@@ -245,7 +246,7 @@ func _layout_screen() -> void:
 		child.custom_minimum_size.y = 26 if _compact else 34
 	message_label.add_theme_font_size_override("font_size", 17 if _compact else 19)
 	message_label.custom_minimum_size.y = 22.0 if _compact else 29.0
-	_action_scroll.custom_minimum_size.y = 150.0 if _compact else 151.0
+	_fit_primary_actions()
 	_recent_title.add_theme_font_size_override("font_size", 11 if _compact else 13)
 	for row in _recent_rows:
 		row.add_theme_font_size_override("font_size", 14)
@@ -342,6 +343,8 @@ func show_action_menu(unit: CombatUnit) -> void:
 	for ally in battle_manager.party_units:
 		if ally.is_restrained and not ally.is_defeated():
 			_add_choice("Rescue ally", Callable(self, "_choose_action").bind("rescue"))
+			_showing_rescue_action = true
+			_fit_primary_actions()
 			break
 
 func _choose_action(action: String) -> void:
@@ -524,7 +527,14 @@ func _add_back(callback: Callable, focus_message := "") -> void:
 	_go_back = callback
 	_add_choice("Back", callback, focus_message)
 
+func _fit_primary_actions() -> void:
+	var standard_height := 150.0 if _compact else 151.0
+	# Rescue is situational; don't make players scroll to discover it.
+	_action_scroll.custom_minimum_size.y = maxf(standard_height, choices.get_combined_minimum_size().y) if _showing_rescue_action else standard_height
+
 func _clear_choices() -> void:
+	_showing_rescue_action = false
+	_fit_primary_actions()
 	_focus_enemy(null)
 	_go_back = Callable()
 	for child in choices.get_children():
