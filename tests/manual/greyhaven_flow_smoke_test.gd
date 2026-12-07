@@ -373,7 +373,9 @@ func _verify_controls(player: CharacterBody2D, chest: Area2D) -> void:
 	var hud_backdrop := get_tree().current_scene.get_node("HUD/Backdrop") as Control
 	_expect(not menu.get_rect().intersects(hud_backdrop.get_rect()), "The open menu does not overlap the area HUD")
 	var instructions := menu.get_node("Instructions") as Label
-	_expect(instructions.text.contains("Small Potion: 0\nLarge Potion: 0\nMana Potion: 0"), "A fresh inventory displays zero for all three potions")
+	_expect("Battle supplies (up to)\nSmall Potion x0 · 50 HP\nLarge Potion x0 · 80 HP\nMana Potion x0 · 50 MP" in instructions.text, "The field menu distinguishes the three battle supplies, counts, and recovery limits")
+	var vitals_column := menu.get_node("PartyVitals") as Label
+	_expect(instructions.position.x + instructions.get_minimum_size().x + 4.0 <= vitals_column.position.x and instructions.get_minimum_size().y <= instructions.size.y, "The expanded supply labels fit without touching party vitals (%s inside %s)" % [instructions.get_minimum_size(), instructions.size])
 	var original_minute := TimeManager.get_game_minute()
 	_expect(instructions.text.contains("Day %d, %s" % [TimeManager.current_day, TimeManager.get_time_string()]) and not instructions.text.contains("Days Remaining"), "The menu shows the real day and time instead of an inactive countdown")
 	TimeManager.set_time(14, 37)
@@ -1859,7 +1861,7 @@ func _verify_primary_continue(title: Node) -> void:
 	_tap_key(KEY_X)
 	_expect(menu.visible and (menu.get_node("Instructions") as Label).text.contains("Day 2, 06:06"), "The field menu displays the restored day and time after Continue")
 	var instructions := menu.get_node("Instructions") as Label
-	_expect(instructions.text.contains("Small Potion: 2\nLarge Potion: 3\nMana Potion: 4"), "Continue displays separate counts for all three saved potion types")
+	_expect("Small Potion x2 · 50 HP\nLarge Potion x3 · 80 HP\nMana Potion x4 · 50 MP" in instructions.text, "Continue displays separate counts and recovery limits for all three saved potion types")
 	_tap_key(KEY_X)
 	GameState.party_gold = 87
 	_expect(SaveManager.save_game(), "A new committed checkpoint rotates an intact previous copy")

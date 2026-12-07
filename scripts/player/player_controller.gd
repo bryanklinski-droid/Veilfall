@@ -136,7 +136,7 @@ func _create_menu() -> void:
 	var instructions := Label.new()
 	instructions.name = "Instructions"
 	instructions.position = Vector2(20, 60)
-	instructions.size = Vector2(180, 240)
+	instructions.size = Vector2(193, 240)
 	instructions.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	menu_panel.add_child(instructions)
 
@@ -162,15 +162,16 @@ func _update_menu() -> void:
 	var instructions: Label = menu_panel.get_node("Instructions")
 	var companions := GameState.party.size() - 1
 	var lines := PackedStringArray(["Party: %d companion%s" % [companions, "" if companions == 1 else "s"]])
+	lines.append("Battle supplies (up to)")
 	for item_id in MENU_POTIONS:
-		lines.append("%s: %d" % [MENU_POTIONS[item_id].item_name, InventoryManager.get_item_count(item_id)])
+		var potion := MENU_POTIONS[item_id]
+		var recovery := BattleManager.format_recovery(Vector2i(potion.hp_restore, potion.mp_restore)).trim_prefix("+")
+		lines.append("%s x%d · %s" % [potion.item_name, InventoryManager.get_item_count(item_id), recovery])
 	lines.append_array([
 		"Corruption Stage: %d" % GameState.corruption_stage,
 		"Day %d, %s" % [TimeManager.current_day, TimeManager.get_time_string()],
-		"",
 		"Arrow Keys — Move",
-		"Z — Interact",
-		"X — Close Menu",
+		"Z Interact  ·  X Close",
 	])
 	instructions.text = "\n".join(lines)
 	_update_party_rows()
