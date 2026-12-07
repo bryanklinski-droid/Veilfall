@@ -160,11 +160,12 @@ func _add_patrol(tier: int, index: int, id: String, formation: Vector3i) -> void
 	$Gameplay.add_child(group)
 
 func _add_vault() -> void:
-	var cache := WAYPOINT.new()
-	cache.name = "LedgerCache"
-	cache.position = Vector2(765, 384)
-	cache.inspected.connect(_inspect_cache)
-	$Gameplay.add_child(cache)
+	if LEDGER not in GameState.world_progress.completed_events:
+		var cache := WAYPOINT.new()
+		cache.name = "LedgerCache"
+		cache.position = Vector2(765, 384)
+		cache.inspected.connect(_inspect_cache)
+		$Gameplay.add_child(cache)
 	var chest := CHEST.instantiate()
 	chest.name = "VaultLoot"
 	chest.position = Vector2(693, 384)
@@ -222,6 +223,10 @@ func _inspect_cache(_key: String) -> void:
 	if not SaveManager.save_world_milestone(LEDGER, LEDGER_CHECKPOINT):
 		$HUD/Objective.text = "Ledger not saved.\nPress Z at the stone to retry."
 		return
+	# The stone is permanent scenery; only the completed interaction goes away.
+	var cache := $Gameplay/LedgerCache
+	cache.remove_from_group("interactable")
+	cache.queue_free()
 	_update_ledger_objective()
 
 func _update_ledger_objective() -> void:

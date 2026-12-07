@@ -1784,6 +1784,11 @@ func _verify_cave_legacy() -> void:
 	var cave := tree.current_scene
 	_expect(cave.get_node_or_null("Gameplay/VaultLoot") != null and cave.get_node_or_null(CAVE_GUARD) == null, "Old cave victories remain complete and can access the loot")
 	_expect(LEDGER in GameState.world_progress.completed_events, "Migration does not award or reset the old ledger")
+	var potions := InventoryManager.get_item_count("large_potion")
+	await _use_world_z(cave, Vector2(740, 389))
+	_expect(GameState.is_chest_open(CAVE_LOOT) and InventoryManager.get_item_count("large_potion") == potions + 2, "Collecting the ledger first does not let its stone intercept Z meant for the chest")
+	_expect(GameState.world_progress.completed_events.count(LEDGER) == 1, "Opening the chest does not repeat the ledger objective")
+
 	GameState.world_progress.completed_events = ["dungeon_tutorial_seen", "encounter_goblin_caves_elite_01", "encounter_goblin_caves_elite_02", "encounter_goblin_caves_elite_03"]
 	tree.change_scene_to_file(CAVES)
 	await tree.scene_changed
@@ -2311,6 +2316,8 @@ func _verify_no_grind_route(solo: bool) -> void:
 	_expect(_has_separate_vault_objectives(cave), "The last elite victory identifies the ledger as the goal and the chest as optional")
 	await _use_world_z(cave, Vector2(765, 390))
 	_expect(LEDGER in GameState.world_progress.completed_events and not GameState.is_chest_open(CAVE_LOOT), "The ledger can be taken without relying on optional vault loot")
+	var taken_cache := cave.get_node_or_null("Gameplay/LedgerCache")
+	_expect(taken_cache == null or not taken_cache.is_in_group("interactable"), "Collecting the ledger immediately frees Z for nearby objects")
 	await _use_world_z(cave, Vector2(720, 1145))
 	await get_tree().scene_changed
 	await _use_world_z(get_tree().current_scene, Vector2(720, 774))
