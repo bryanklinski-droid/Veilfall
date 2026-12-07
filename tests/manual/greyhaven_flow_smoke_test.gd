@@ -1279,12 +1279,13 @@ func _verify_cave_return(title: Node) -> void:
 	var rescue := caves.get_node("HUD/Rescue") as Label
 	var rescue_before := rescue.text
 	var objective := caves.get_node("HUD/Objective") as Label
+	_expect(_has_separate_vault_objectives(caves), "Continue gives the required ledger and optional chest separate directions")
 	player.position = Vector2(649, 389)
 	await _wait_for_physics()
 	_tap_key(KEY_Z)
 	var notice := caves.get_node_or_null("HUD/VaultLootNotice") as PanelContainer
 	_expect(notice != null and notice.visible and (notice.get_node("Message") as Label).text == "Found: Large Potion x2", "The vault names the item and quantity in a separate notice")
-	_expect(objective.text == "Search the violet stone for evidence (Z)." and rescue.visible and rescue.text == rescue_before, "Opening the chest preserves clean ledger and rescue directions")
+	_expect(objective.text == "Find the ledger at the violet stone (Z)." and rescue.visible and rescue.text == rescue_before, "Opening the chest preserves clean ledger and rescue directions")
 	if notice != null:
 		var notice_timer := notice.get_node("Timeout") as Timer
 		_expect(not notice_timer.is_stopped(), "The vault notice clears without blocking movement")
@@ -1300,6 +1301,12 @@ func _verify_cave_return(title: Node) -> void:
 	_tap_key(KEY_Z)
 	_expect(GameState.world_progress.completed_events.count(LEDGER) == 1, "Searching twice only collects the ledger once")
 	_expect("Return south" in (caves.get_node("HUD/Objective") as Label).text, "The objective points back to Blake")
+
+func _has_separate_vault_objectives(cave: Node) -> bool:
+	var objective := cave.get_node("HUD/Objective") as Label
+	var lines := objective.text.split("\n")
+	return lines.size() == 2 and "ledger at the violet stone (Z)" in lines[0] and lines[1].begins_with("Optional: vault chest")
+
 
 func _check_milestone_save_failure(room: Node, event_id: String, notice: String) -> void:
 	var prior := FileAccess.get_file_as_string(SaveManager.SAVE_PATH)
@@ -2260,6 +2267,7 @@ func _verify_no_grind_route(solo: bool) -> void:
 		if not _expect(not GameState.hero_captured and ("encounter_" + id) in GameState.world_progress.completed_events, "The party wins the sentry fight without grinding"):
 			return
 	_expect(InventoryManager.items.is_empty() and cave.has_node("Gameplay/VaultLoot"), "Three elite victories open the vault even without supplies")
+	_expect(_has_separate_vault_objectives(cave), "The last elite victory identifies the ledger as the goal and the chest as optional")
 	await _use_world_z(cave, Vector2(765, 390))
 	_expect(LEDGER in GameState.world_progress.completed_events and not GameState.is_chest_open(CAVE_LOOT), "The ledger can be taken without relying on optional vault loot")
 	await _use_world_z(cave, Vector2(720, 1145))

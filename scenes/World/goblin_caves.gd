@@ -225,10 +225,11 @@ func _update_ledger_objective() -> void:
 		$HUD/Objective.text = "Blake has the ledger. Press Z at the south end to leave."
 	elif LEDGER in GameState.world_progress.completed_events:
 		$HUD/Objective.text = "Ledger recovered. Return south.\nZ at exit. Report to Captain Blake."
-	elif GameState.is_chest_open(VAULT_LOOT):
-		$HUD/Objective.text = "Search the violet stone for evidence (Z)."
 	else:
-		$HUD/Objective.text = "Vault open. Search the chest and the violet stone (Z)."
+		var objective := "Find the ledger at the violet stone (Z)."
+		if not GameState.is_chest_open(VAULT_LOOT):
+			objective += "\nOptional: vault chest (Z)."
+		$HUD/Objective.text = objective
 
 func _return_to_forest(_key: String) -> void:
 	if get_tree().change_scene_to_file(FOREST) == OK:
