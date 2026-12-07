@@ -1142,6 +1142,9 @@ func _verify_cave_cell(title: Node) -> void:
 	_expect(not prisoner.test_move(Transform2D(0.0, Vector2(943, 261)), Vector2(103, 0)), "The path to the east hatch is physically clear")
 	prisoner.position = Vector2(1040, 261)
 	await _wait_for_physics()
+	if not _check_escape_save_failure(room):
+		return
+	_expect(int(captivity.rope_cuts) == 3 and not prisoner.world_text_open, "Save failure does not retie Aria before the clock runs out")
 	_tap_key(KEY_Z)
 	await get_tree().scene_changed
 	var caves := get_tree().current_scene
@@ -1191,7 +1194,7 @@ func _verify_cave_cell(title: Node) -> void:
 	_expect(GameState.party_gold > gold and GameState.party_experience > xp, "Cave victories grant gold and experience")
 	_expect(CAVE_CLEARED in GameState.world_progress.completed_events, "Beating the third elite permanently unlocks the vault")
 
-func _escape_cell(cell: Node) -> void:
+func _escape_cell(cell: Node, check_retry := false) -> void:
 	var player := cell.get_node("Gameplay/Player") as CharacterBody2D
 	player.position = Vector2(720, 774)
 	await _wait_for_physics()
@@ -1203,8 +1206,22 @@ func _escape_cell(cell: Node) -> void:
 	_expect("Latch released" in (cell.get_node("HUD/Objective") as Label).text, "Z opens the loose latch")
 	player.position = Vector2(720, 774)
 	await _wait_for_physics()
+	if check_retry and not _check_escape_save_failure(cell):
+		return
 	_tap_key(KEY_Z)
 	await get_tree().scene_changed
+
+func _check_escape_save_failure(room: Node) -> bool:
+	var primary := FileAccess.get_file_as_string(SaveManager.SAVE_PATH)
+	var backup := FileAccess.get_file_as_string(SaveManager.BACKUP_PATH)
+	if not _expect(DirAccess.make_dir_absolute(SaveManager.SAVE_STAGE) == OK, "Fixture blocks the escape checkpoint write"):
+		return false
+	_tap_key(KEY_Z)
+	var stayed := get_tree().current_scene == room and GameState.hero_captured and GameState.world_progress.has("dungeon_capture")
+	var objective := room.get_node("HUD/Objective") as Label
+	_expect(stayed and "Escape not saved" in objective.text and "Press Z" in objective.text and objective.get_line_count() <= 2, "A failed escape save stays in the room with a short Z-to-retry notice")
+	_expect(FileAccess.get_file_as_string(SaveManager.SAVE_PATH) == primary and FileAccess.get_file_as_string(SaveManager.BACKUP_PATH) == backup, "A failed escape keeps both Continue checkpoint files intact")
+	return _expect(DirAccess.remove_absolute(SaveManager.SAVE_STAGE) == OK, "Fixture unblocks the retry") and stayed
 
 func _fight_normally(manager: BattleManager) -> void:
 	for i in range(45):
@@ -2245,7 +2262,7 @@ func _retry_captain_without_supplies(manager: BattleManager) -> BattleManager:
 	var cell := get_tree().current_scene
 	if not _expect(cell.scene_file_path == CELL and GameState.hero_captured, "The solo loss opens the Crypt holding cell"):
 		return null
-	await _escape_cell(cell)
+	await _escape_cell(cell, true)
 	if not _expect(get_tree().current_scene.scene_file_path == CRYPT, "The solo escape returns Aria to the Crypt"):
 		return null
 	get_tree().change_scene_to_file(TITLE)

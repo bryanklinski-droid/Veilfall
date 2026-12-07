@@ -45,6 +45,25 @@ func save_completed_update(update: Callable) -> bool:
 	_update_depth -= 1
 	return save_game()
 
+# Checkpoint the escape before changing scenes. If the disk write fails,
+# keep the live capture and the last valid Continue checkpoint intact.
+func save_dungeon_escape(destination: String, return_position: Variant) -> bool:
+	var previous_progress := GameState.world_progress
+	var was_captured := GameState.hero_captured
+	GameState.world_progress = previous_progress.duplicate()
+	GameState.hero_captured = false
+	GameState.world_progress.erase("dungeon_capture")
+	GameState.world_progress["current_scene"] = destination
+	if return_position == null:
+		GameState.world_progress.erase("return_position")
+	else:
+		GameState.world_progress["return_position"] = return_position
+	if save_game():
+		return true
+	GameState.world_progress = previous_progress
+	GameState.hero_captured = was_captured
+	return false
+
 func save_game() -> bool:
 	if _update_depth > 0:
 		return true # The enclosing synchronous update will save once.

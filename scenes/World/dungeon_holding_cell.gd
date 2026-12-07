@@ -31,14 +31,11 @@ func _inspect(key: String) -> void:
 	elif key == "door" and bool(capture.get("latch_open", false)):
 		var origin: String = str(capture.get("origin", FOREST))
 		var destination := origin if origin in [CAVES, CRYPT] else FOREST
-		if get_tree().change_scene_to_file(destination) != OK:
+		var return_position: Variant = capture.get("position", []) if destination in [CAVES, CRYPT] else null
+		if not SaveManager.save_dungeon_escape(destination, return_position):
+			$HUD/Objective.text = "Escape not saved.\nPress Z at the door to retry."
 			return
-		GameState.hero_captured = false
-		GameState.world_progress.erase("dungeon_capture")
-		if destination in [CAVES, CRYPT]:
-			GameState.world_progress["return_position"] = capture.get("position", [])
-		else:
-			GameState.world_progress.erase("return_position")
+		get_tree().change_scene_to_file(destination)
 
 func _refresh() -> void:
 	$HUD/Objective.text = "Latch released. Head south and press Z at the door." if bool(capture.get("latch_open", false)) else "Captured. Search the loose latch at the north end (Z)."

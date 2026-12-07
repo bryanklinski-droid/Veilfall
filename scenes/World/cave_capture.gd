@@ -13,6 +13,7 @@ var _ropes: Line2D
 var _saved_after := 0.0
 var _displayed_seconds := -1
 var _retry_notice := false
+var _save_retry := false
 var _controls: Label
 var _objective: Label
 var _countdown: Label
@@ -90,6 +91,8 @@ func _refresh() -> void:
 	else:
 		_controls.text = "ARROWS  Move"
 		_objective.text = "Go right to the floor hatch.\nPress Z beside it to escape."
+		if _save_retry:
+			_objective.text = "Escape not saved.\nPress Z at the hatch to retry."
 	_countdown.text = "Goblins return in %ds" % _displayed_seconds
 	var countdown_color := Color(1.0, 0.68, 0.57) if _displayed_seconds <= 5 else Color(1.0, 0.85, 0.62)
 	_countdown.add_theme_color_override("font_color", countdown_color)
@@ -98,6 +101,7 @@ func _restart() -> void:
 	_capture["escape_remaining"] = ESCAPE_SECONDS
 	_capture["rope_cuts"] = 0
 	_retry_notice = true
+	_save_retry = false
 	_player.position = START
 	_player.set_world_text_open(true)
 	_saved_after = 0.0
@@ -107,10 +111,9 @@ func _restart() -> void:
 func _escape(_key: String) -> void:
 	if _leaving or int(_capture.get("rope_cuts", 0)) < CUTS_REQUIRED or float(_capture["escape_remaining"]) <= 0.0:
 		return
-	var world := get_tree()
-	if world.reload_current_scene() != OK:
+	if not SaveManager.save_dungeon_escape(_cave.scene_file_path, _capture.get("position", [])):
+		_save_retry = true
+		_refresh()
 		return
 	_leaving = true
-	GameState.hero_captured = false
-	GameState.world_progress.erase("dungeon_capture")
-	GameState.world_progress["return_position"] = _capture.get("position", [])
+	get_tree().reload_current_scene()
