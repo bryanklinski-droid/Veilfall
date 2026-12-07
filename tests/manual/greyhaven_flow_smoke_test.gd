@@ -1366,16 +1366,22 @@ func _verify_greyhaven_return(title: Node) -> void:
 	_expect(DirAccess.remove_absolute(SaveManager.SAVE_STAGE) == OK, "Fixture unblocks the chapter turn-in retry")
 	_tap_key(KEY_Z)
 	_tap_key(KEY_Z)
-	_expect(report.visible and "Shadow Crypt" in body.text, "The chapter ending points to the Shadow Crypt")
+	_expect(report.visible and "east trail into the Dark Forest" in body.text and "west lantern" in body.text and "Shadow Crypt" in body.text, "Blake explains both parts of the route when the ledger is turned in")
 	_expect(GameState.world_progress.completed_events.count(CHAPTER_COMPLETE) == 1, "Turning in the ledger completes Chapter 1")
 	_expect(InventoryManager.get_item_count(POTION) == potions + 2, "The watch grants two potions for the turn-in")
 	_tap_key(KEY_Z)
+	_expect(not report.visible and _has_crypt_route_hint(gatehouse), "The same route stays on the HUD after closing the dialogue")
 	_tap_key(KEY_Z)
 	_expect(InventoryManager.get_item_count(POTION) == potions + 2, "Repeated dialogue does not grant more supplies")
 	var f := FileAccess.open(CHAPTER_POTIONS, FileAccess.WRITE)
 	if _expect(f != null, "The test records the chapter reward total"):
 		f.store_string(str(potions + 2))
 		f.close()
+
+func _has_crypt_route_hint(gatehouse: Node) -> bool:
+	var hud := gatehouse.get_node("HUD/Objective") as Label
+	var lines := hud.text.split("\n")
+	return lines.size() == 2 and "East trail" in lines[0] and "Dark Forest" in lines[0] and "(Z)" in lines[0] and lines[1].begins_with("Then: west lantern") and "Shadow Crypt" in lines[1]
 
 func _verify_chapter_complete(title: Node) -> void:
 	(title.get("continue_button") as Button).pressed.emit()
@@ -1386,7 +1392,7 @@ func _verify_chapter_complete(title: Node) -> void:
 	var player := gatehouse.get_node("Gameplay/Player") as CharacterBody2D
 	_expect(player.position == Vector2(720, 431), "The chapter ending saves at the watch")
 	_expect(GameState.world_progress.completed_events.count(CHAPTER_COMPLETE) == 1, "Continue remembers the chapter ending")
-	_expect("Chapter 1 complete" in (gatehouse.get_node("HUD/Objective") as Label).text, "The completed chapter remains visible after reload")
+	_expect(_has_crypt_route_hint(gatehouse), "Continue keeps both route directions without reopening Blake’s dialogue")
 	var expected := FileAccess.get_file_as_string(CHAPTER_POTIONS)
 	_expect(expected.is_valid_int() and InventoryManager.get_item_count(POTION) == int(expected), "Continue keeps exactly the earned supplies")
 	player.position = Vector2(747, 575)
@@ -1401,6 +1407,8 @@ func _verify_crypt_trail(title: Node) -> void:
 	var forest := get_tree().current_scene
 	if not _expect(forest.scene_file_path == FOREST, "Continue restores the forest approach to the crypt"):
 		return
+	var hud := forest.get_node("HUD/Objective") as Label
+	_expect("press Z" in hud.text and "west edge" in hud.text and "Shadow Crypt" in hud.text, "The forest HUD confirms which lantern leads to the Crypt")
 	var exit := forest.get_node_or_null("Gameplay/CryptEntrance")
 	if not _expect(exit != null and _has_no_overhead_text(exit), "Chapter 1 unlocks a crypt entrance without a floating prompt"):
 		return

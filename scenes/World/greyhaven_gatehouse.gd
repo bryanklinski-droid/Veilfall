@@ -77,9 +77,9 @@ func _open_report() -> void:
 	elif CRYPT_ORDERS in GameState.world_progress.completed_events:
 		line = "Vane’s orders point to a stronghold."
 	elif CHAPTER_COMPLETE in GameState.world_progress.completed_events:
-		line = "The west lantern on the forest trail marks the way to the Shadow Crypt."
+		line = "Take the east trail into the Dark Forest. Its west lantern leads to the Shadow Crypt."
 	elif LEDGER in GameState.world_progress.completed_events:
-		line = "These shipments went to the Shadow Crypt. Take two potions, then look for the west lantern on the forest trail."
+		line = "These shipments went to the Shadow Crypt. Take two potions. Use the east trail into the Dark Forest, then look for the west lantern."
 		milestone = CHAPTER_COMPLETE
 		supplies = WATCH_SUPPLIES
 	elif CAVES_CLEARED in GameState.world_progress.completed_events:
@@ -113,7 +113,7 @@ func _update_objective() -> void:
 	if CRYPT_ORDERS in GameState.world_progress.completed_events:
 		objective.text = "Stronghold clue found.\nEnd of the current story."
 	elif CHAPTER_COMPLETE in GameState.world_progress.completed_events:
-		objective.text = "Chapter 1 complete. Next lead: Shadow Crypt."
+		objective.text = "East trail to the Dark Forest (Z).\nThen: west lantern to Shadow Crypt."
 	elif LEDGER in GameState.world_progress.completed_events:
 		objective.text = "Bring the cave ledger to Captain Blake."
 	elif CAVES_CLEARED in GameState.world_progress.completed_events:
