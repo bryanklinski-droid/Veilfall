@@ -322,7 +322,7 @@ func update_battle_display() -> void:
 	_layout_status()
 	_stage.refresh()
 
-func show_action_menu(unit: CombatUnit) -> void:
+func show_action_menu(unit: CombatUnit, focus_rescue := false) -> void:
 	if unit == null or battle_manager == null or battle_manager.battle_over:
 		return
 	waiting_for_input = true
@@ -342,9 +342,11 @@ func show_action_menu(unit: CombatUnit) -> void:
 	_add_choice("Defend", Callable(self, "_choose_action").bind("defend"))
 	for ally in battle_manager.party_units:
 		if ally.is_restrained and not ally.is_defeated():
-			_add_choice("Rescue ally", Callable(self, "_choose_action").bind("rescue"))
+			var rescue := _add_choice("Rescue ally", Callable(self, "_choose_action").bind("rescue"))
 			_showing_rescue_action = true
 			_fit_primary_actions()
+			if focus_rescue:
+				rescue.grab_focus()
 			break
 
 func _choose_action(action: String) -> void:
@@ -472,12 +474,16 @@ func _choose_target(action: String, targets: Array[CombatUnit]) -> void:
 	var previous := Callable(self, "_show_actions")
 	if action == "skill":
 		previous = _show_skills.bind(selected_skill)
+	elif action == "rescue":
+		previous = _show_actions.bind(true)
 	if targets.is_empty():
-		show_message("No valid targets.")
+		show_message("No allies to free." if action == "rescue" else "No valid targets.")
 	else:
-		show_message("Choose a target.")
+		show_message("Choose an ally to free." if action == "rescue" else "Choose a target.")
 		for target in targets:
-			_add_choice("%s  (%d HP)" % [battle_manager.get_combat_name(target), target.current_hp], Callable(self, "_confirm_target").bind(action, target))
+			var name_for_ui := battle_manager.get_combat_name(target)
+			var label := "%s  [GRABBED]" % name_for_ui if action == "rescue" else "%s  (%d HP)" % [name_for_ui, target.current_hp]
+			_add_choice(label, Callable(self, "_confirm_target").bind(action, target))
 			if not target.is_player:
 				var button := choices.get_child(-1) as Button
 				button.focus_entered.connect(_focus_enemy.bind(target))
@@ -498,8 +504,8 @@ func _confirm_target(action: String, target: CombatUnit) -> void:
 	_clear_choices()
 	action_selected.emit(action, target)
 
-func _show_actions() -> void:
-	show_action_menu(battle_manager.current_unit)
+func _show_actions(focus_rescue := false) -> void:
+	show_action_menu(battle_manager.current_unit, focus_rescue)
 
 func _add_choice(text_value: String, callback: Callable, focus_message := "") -> Button:
 	var button := Button.new()

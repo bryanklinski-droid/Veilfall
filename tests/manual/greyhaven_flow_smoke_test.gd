@@ -2389,6 +2389,16 @@ func _verify_battle_grab_hints() -> void:
 			for _step in range(4):
 				_tap_key(KEY_DOWN)
 			_expect(_battle_focus_text() == "Rescue ally", "A free ally can reach Rescue ally by keyboard")
+			var rescuer := manager.current_unit
+			_tap_key(KEY_Z)
+			_expect(ui.message_label.text == "Choose an ally to free." and _battle_focus_text() == "%s  [GRABBED]" % manager.get_combat_name(grabbed), "The rescue picker identifies the grabbed ally and what the action does")
+			_tap_key(KEY_X)
+			_expect(_battle_focus_text() == "Rescue ally" and ui.message_label.text.ends_with("choose an action.") and grabbed.is_restrained and manager.current_unit == rescuer, "X cancels rescue and returns focus without spending a turn")
+			_tap_key(KEY_Z)
+			_tap_key(KEY_DOWN)
+			_expect(_battle_focus_text() == "Back", "The rescue picker also offers Back")
+			_tap_key(KEY_Z)
+			_expect(_battle_focus_text() == "Rescue ally" and grabbed.is_restrained and manager.current_unit == rescuer, "Confirming Back returns focus without spending a turn")
 			_tap_key(KEY_Z)
 			_tap_key(KEY_Z)
 			_expect(not grabbed.is_restrained, "Confirming Rescue ally frees the grabbed character")
