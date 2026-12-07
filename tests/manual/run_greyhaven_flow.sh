@@ -25,3 +25,12 @@ done
 
 # Keep economy checks in the same disposable profile.
 run_checked --scene res://tests/manual/shop_sell_smoke_test.tscn
+
+# Battle mechanics mutate inventory and set RNG seeds. Run independently of
+# the multi-restart flow so neither suite can depend on the other's saves.
+(
+	export XDG_DATA_HOME="$profile/battle/data" XDG_CONFIG_HOME="$profile/battle/config" XDG_CACHE_HOME="$profile/battle/cache"
+	unset VEILFALL_FLOW_TMP
+	mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+	run_checked --scene res://tests/manual/greyhaven_battle_smoke_test.tscn
+)
