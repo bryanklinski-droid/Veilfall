@@ -36,13 +36,14 @@ scale = Vector2(0.28, 0.28)
 [node name="TrailLantern" type="Sprite2D" parent="."]
 texture = ExtResource("3_lantern")
 position = Vector2(813, 649)
-scale = Vector2(0.46, 0.46)
+scale = Vector2(0.36, 0.36)
+modulate = Color(0.48, 0.48, 0.48, 1)
 
 [node name="CaveLantern" type="Sprite2D" parent="."]
 visible = false
 texture = ExtResource("3_lantern")
 position = Vector2(824, 529)
-scale = Vector2(0.38, 0.38)
+scale = Vector2(0.50, 0.50)
 
 [node name="CryptLantern" type="Sprite2D" parent="."]
 visible = false
