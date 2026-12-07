@@ -1280,8 +1280,16 @@ func _verify_cave_return(title: Node) -> void:
 	var rescue_before := rescue.text
 	var objective := caves.get_node("HUD/Objective") as Label
 	_expect(_has_separate_vault_objectives(caves), "Continue gives the required ledger and optional chest separate directions")
-	player.position = Vector2(649, 389)
+	# Approach from the final sentry checkpoint through the open vault.
+	await _walk_rescue_return(player, KEY_LEFT, chest.position.x, 70)
+	_send_key(KEY_UP, true)
+	for _frame in range(45):
+		if player.position.y <= chest.position.y + 40.0:
+			break
+		await get_tree().physics_frame
+	_send_key(KEY_UP, false)
 	await _wait_for_physics()
+	_expect(player.position.distance_to(chest.position + Vector2(0.0, 40.0)) < 8.0, "Arrow keys reach the front of the chest through the vault opening")
 	_tap_key(KEY_Z)
 	var notice := caves.get_node_or_null("HUD/VaultLootNotice") as PanelContainer
 	_expect(notice != null and notice.visible and (notice.get_node("Message") as Label).text == "Found: Large Potion x2", "The vault names the item and quantity in a separate notice")

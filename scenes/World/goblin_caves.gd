@@ -167,7 +167,7 @@ func _add_vault() -> void:
 	$Gameplay.add_child(cache)
 	var chest := CHEST.instantiate()
 	chest.name = "VaultLoot"
-	chest.position = Vector2(649, 384)
+	chest.position = Vector2(693, 384)
 	chest.chest_id = VAULT_LOOT
 	chest.item_id = "large_potion"
 	chest.amount = 2
