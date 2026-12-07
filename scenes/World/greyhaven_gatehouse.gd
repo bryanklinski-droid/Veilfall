@@ -66,29 +66,32 @@ func _on_day_changed(_day: int) -> void:
 
 func _open_report() -> void:
 	var line: String
+	var milestone := ""
+	var supplies := 0
 	if REPORTED not in GameState.world_progress.completed_events:
 		line = "My watch saw the same violet marks in the Dark Forest. Take the east trail and see how far they spread."
-		GameState.world_progress["return_position"] = [SAFE_CHECKPOINT.x, SAFE_CHECKPOINT.y]
-		GameState.record_completed_event(REPORTED)
+		milestone = REPORTED
 	elif FOREST_TRACE in GameState.world_progress.completed_events and FOREST_REPORTED not in GameState.world_progress.completed_events:
 		line = "The same marks on the old trail stone? Then the chapel wasn't where this started. Take the marked fork to the Goblin Caves. See what they're guarding."
-		GameState.world_progress["return_position"] = [SAFE_CHECKPOINT.x, SAFE_CHECKPOINT.y]
-		GameState.record_completed_event(FOREST_REPORTED)
+		milestone = FOREST_REPORTED
 	elif CRYPT_ORDERS in GameState.world_progress.completed_events:
 		line = "Vane’s orders point to a stronghold."
 	elif CHAPTER_COMPLETE in GameState.world_progress.completed_events:
 		line = "The west lantern on the forest trail marks the way to the Shadow Crypt."
 	elif LEDGER in GameState.world_progress.completed_events:
 		line = "These shipments went to the Shadow Crypt. Take two potions, then look for the west lantern on the forest trail."
-		if not SaveManager.save_world_milestone(CHAPTER_COMPLETE, SAFE_CHECKPOINT, "small_potion", WATCH_SUPPLIES):
-			_open_note("Save failed", "Ledger not turned in. Close this message, then press Z at the watch door to retry.")
-			return
+		milestone = CHAPTER_COMPLETE
+		supplies = WATCH_SUPPLIES
 	elif CAVES_CLEARED in GameState.world_progress.completed_events:
 		line = "Good work clearing the approach. Search the violet stone in the caves before you come back."
 	elif FOREST_REPORTED in GameState.world_progress.completed_events:
 		line = "I've logged both reports. The cave fork is marked on the forest trail."
 	else:
 		line = "I've logged your report. Check the Dark Forest from the east trail."
+	if not milestone.is_empty() and not SaveManager.save_world_milestone(milestone, SAFE_CHECKPOINT, "small_potion", supplies):
+		var failure := "Ledger not turned in." if milestone == CHAPTER_COMPLETE else "Report not filed."
+		_open_note("Save failed", failure + " Close this message, then press Z at the watch door to retry.")
+		return
 	_update_objective()
 	_open_note(BLAKE.display_name, line)
 

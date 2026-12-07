@@ -164,7 +164,9 @@ func _on_waypoint_inspected(waypoint: String) -> void:
 		"rest":
 			_show_observation("A rolled blanket and dry kindling wait beneath the shelter.")
 		"chapel":
-			GameState.record_completed_event(CHAPEL_SURVEY)
+			if not SaveManager.save_world_milestone(CHAPEL_SURVEY):
+				_show_observation("Chapel survey not saved. Press Z at the chapel to retry.")
+				return
 			_update_objective()
 			_show_observation("Violet threads run through the mortar, but the ruined chapel is quiet.")
 		"north_road":

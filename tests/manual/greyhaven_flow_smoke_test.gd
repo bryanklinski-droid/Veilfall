@@ -457,6 +457,13 @@ func _verify_recruited_save(title: Node) -> void:
 	await _verify_crossroads_sign(world, player)
 	await _verify_waypoint(world, player, "Gameplay/WaysideWell", "well rope")
 	await _verify_waypoint(world, player, "Gameplay/TravellersRest", "rolled blanket")
+	var prior := FileAccess.get_file_as_string(SaveManager.SAVE_PATH)
+	if not _expect(DirAccess.make_dir_absolute(SaveManager.SAVE_STAGE) == OK, "Fixture blocks the chapel survey save"):
+		return
+	await _verify_waypoint(world, player, "Gameplay/ChapelThreshold", "Chapel survey not saved")
+	_expect(CHAPEL_EVENT not in GameState.world_progress.completed_events and FileAccess.get_file_as_string(SaveManager.SAVE_PATH) == prior, "A failed survey keeps the old checkpoint")
+	await _verify_waypoint(world, player, NORTH_EXIT, "Survey the ruined chapel")
+	_expect(DirAccess.remove_absolute(SaveManager.SAVE_STAGE) == OK, "Fixture unblocks the chapel survey retry")
 	await _verify_waypoint(world, player, "Gameplay/ChapelThreshold", "Violet threads")
 	_expect(GameState.world_progress.completed_events.count(CHAPEL_EVENT) == 1, "Surveying records prologue progress once")
 	_expect("Follow the north road" in objective.text, "The chapel survey unlocks the route north")
@@ -856,6 +863,7 @@ func _verify_briefing(title: Node) -> void:
 	_tap_key(KEY_Z)
 	player.position = Vector2(720, 410)
 	await _wait_for_physics()
+	_check_early_report_save_failure(gatehouse, REPORT_EVENT)
 	_tap_key(KEY_Z)
 	_expect(report.visible and (report.get_node("Lines/Speaker") as Label).text == "Captain Blake", "Z opens Captain Blake's dialogue")
 	_expect("Dark Forest" in (report.get_node("Lines/Body") as Label).text, "The watch links the chapel to the Dark Forest")
@@ -871,6 +879,18 @@ func _verify_briefing(title: Node) -> void:
 	_tap_key(KEY_Z)
 	_expect(not report.visible, "Z closes the gatehouse dialogue")
 	await _verify_arrow(player, KEY_DOWN, Vector2.DOWN, "Aria can walk again after reporting")
+
+func _check_early_report_save_failure(gatehouse: Node, event_id: String) -> void:
+	var prior := FileAccess.get_file_as_string(SaveManager.SAVE_PATH)
+	if not _expect(DirAccess.make_dir_absolute(SaveManager.SAVE_STAGE) == OK, "Fixture blocks the watch report save"):
+		return
+	_tap_key(KEY_Z)
+	var report := gatehouse.get_node("HUD/Report") as PanelContainer
+	var body := report.get_node("Lines/Body") as Label
+	_expect(report.visible and "Report not filed" in body.text and "retry" in body.text, "A failed report offers a retry without announcing the next route")
+	_expect(event_id not in GameState.world_progress.completed_events and FileAccess.get_file_as_string(SaveManager.SAVE_PATH) == prior, "The next route stays locked and the previous checkpoint survives")
+	_expect(DirAccess.remove_absolute(SaveManager.SAVE_STAGE) == OK, "Fixture unblocks the watch report retry")
+	_tap_key(KEY_Z)
 
 func _verify_reported_save(title: Node) -> void:
 	(title.get("continue_button") as Button).pressed.emit()
@@ -911,6 +931,7 @@ func _verify_forest(title: Node) -> void:
 	_expect(_has_no_overhead_text(stone), "No floating prompt appears at the trail stone")
 	player.position = Vector2(720, 422)
 	await _wait_for_physics()
+	_check_milestone_save_failure(forest, TRACE, "Trail finding not saved")
 	_tap_key(KEY_Z)
 	var objective := forest.get_node("HUD/Objective") as Label
 	_expect("violet veins match" in objective.text, "Inspecting the trail stone confirms the chapel clue")
@@ -945,6 +966,7 @@ func _verify_forest_return(title: Node) -> void:
 	_expect("Tell Captain Blake" in (gatehouse.get_node("HUD/Objective") as Label).text, "The forest finding is ready to turn in")
 	player.position = Vector2(720, 410)
 	await _wait_for_physics()
+	_check_early_report_save_failure(gatehouse, TRACE_REPORTED)
 	_tap_key(KEY_Z)
 	_expect(GameState.world_progress.completed_events.count(TRACE_REPORTED) == 1, "Reporting the finding completes the investigation")
 	_tap_key(KEY_Z)

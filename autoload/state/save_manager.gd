@@ -66,7 +66,7 @@ func save_dungeon_escape(destination: String, return_position: Variant) -> bool:
 
 # Save the milestone, the Continue location, and any reward together.
 # A failed write leaves the original interaction and inventory unchanged.
-func save_world_milestone(event_id: String, at: Vector2, reward_id := "", reward_amount := 0) -> bool:
+func save_world_milestone(event_id: String, at: Variant = null, reward_id := "", reward_amount := 0) -> bool:
 	var previous_progress := GameState.world_progress
 	var events: Array = previous_progress.completed_events.duplicate()
 	if event_id in events:
@@ -74,7 +74,8 @@ func save_world_milestone(event_id: String, at: Vector2, reward_id := "", reward
 	events.append(event_id)
 	GameState.world_progress = previous_progress.duplicate()
 	GameState.world_progress["completed_events"] = events
-	GameState.world_progress["return_position"] = [at.x, at.y]
+	if at is Vector2:
+		GameState.world_progress["return_position"] = [at.x, at.y]
 	var previous_items := InventoryManager.items
 	if not reward_id.is_empty() and reward_amount > 0:
 		InventoryManager.items = previous_items.duplicate()

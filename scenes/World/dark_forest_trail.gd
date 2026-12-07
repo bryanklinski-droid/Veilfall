@@ -49,8 +49,9 @@ func _add_waypoint(node_name: String, key: String, at: Vector2) -> void:
 
 func _on_inspected(key: String) -> void:
 	if key == "trace" and TRACE not in GameState.world_progress.completed_events:
-		GameState.world_progress["return_position"] = [CHECKPOINT.x, CHECKPOINT.y]
-		GameState.record_completed_event(TRACE)
+		if not SaveManager.save_world_milestone(TRACE, CHECKPOINT):
+			objective.text = "Trail finding not saved.\nPress Z at the stone to retry."
+			return
 		_update_objective()
 	elif key == "caves" and TRACE_REPORTED in GameState.world_progress.completed_events:
 		if get_tree().change_scene_to_file(CAVES) == OK:
