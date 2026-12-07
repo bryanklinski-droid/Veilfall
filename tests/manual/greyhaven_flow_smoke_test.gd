@@ -2655,7 +2655,22 @@ func _verify_paired_battle_keyboard() -> void:
 	_tap_key(KEY_DOWN)
 	_tap_key(KEY_Z)
 	_expect(_battle_focus_text() == "Small Potion x1", "Entering the item list starts on its first entry")
+	elara.current_hp = elara.character_data.max_hp
+	_tap_key(KEY_Z)
+	_expect(_battle_focus_text() == "Back" and ui.choices.get_child_count() == 1 and ui.message_label.text == "All allies are at full HP.", "A health potion explains why a full party cannot use it")
+	_tap_key(KEY_X)
+	elara.current_hp = 0
+	_tap_key(KEY_Z)
+	_expect(_battle_focus_text() == "Back" and "don’t revive allies" in ui.message_label.text, "A Potion explains that it will not revive a knocked-out ally")
+	_tap_key(KEY_X)
+	elara.current_hp = elara.character_data.max_hp - 5
 	_tap_key(KEY_DOWN)
+	aria.current_mp = aria.character_data.max_mp
+	_tap_key(KEY_Z)
+	_expect(_battle_focus_text() == "Back" and ui.message_label.text == "Standing allies are at full MP.", "Mana Potion explains full MP even when one ally is missing HP")
+	_tap_key(KEY_X)
+	_expect(manager.current_unit == aria and InventoryManager.get_item_count(POTION) == 1 and InventoryManager.get_item_count("mana_potion") == 1, "Leaving unusable items spends no item and no turn")
+	aria.current_mp = aria.character_data.max_mp - 4
 	_expect(_battle_focus_text() == "Mana Potion x1" and ui.message_label.text == "Restores up to 50 MP to one ally.", "Focusing a Mana Potion shows MP rather than HP before choosing a target")
 	_tap_key(KEY_DOWN)
 	_expect(_battle_focus_text() == "Back" and ui.message_label.text == "Choose an item.", "Moving to Back clears the item description")

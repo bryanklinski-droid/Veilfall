@@ -450,8 +450,19 @@ func _choose_item(item_id: String) -> void:
 			stats.append("%d/%d MP" % [unit.current_mp, unit.character_data.max_mp])
 		var label := "%s  %s  (%s)" % [battle_manager.get_combat_name(unit), ", ".join(stats), BattleManager.format_recovery(recovery)]
 		_add_choice(label, Callable(self, "_confirm_target").bind("item", unit))
-	show_message("Choose a target." if choices.get_child_count() > 0 else "No one can use this item right now.")
+	show_message("Choose a target." if choices.get_child_count() > 0 else _no_item_target_message(item))
 	_add_back(_show_items.bind(item_id))
+
+func _no_item_target_message(item: ItemData) -> String:
+	if item == null:
+		return "This item is unavailable."
+	if item.hp_restore > 0:
+		if battle_manager.party_units.any(func(unit: CombatUnit) -> bool: return unit.is_defeated()):
+			return "No valid target. Potions don’t revive allies."
+		if item.mp_restore > 0:
+			return "All allies are at full HP and MP."
+		return "All allies are at full HP."
+	return "Standing allies are at full MP."
 
 func _choose_target(action: String, targets: Array[CombatUnit]) -> void:
 	_clear_choices()
