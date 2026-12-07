@@ -215,8 +215,9 @@ func _show_loot(chest: Area2D) -> void:
 func _inspect_cache(_key: String) -> void:
 	if CLEARED not in GameState.world_progress.completed_events or LEDGER in GameState.world_progress.completed_events:
 		return
-	GameState.world_progress["return_position"] = [LEDGER_CHECKPOINT.x, LEDGER_CHECKPOINT.y]
-	GameState.record_completed_event(LEDGER)
+	if not SaveManager.save_world_milestone(LEDGER, LEDGER_CHECKPOINT):
+		$HUD/Objective.text = "Ledger not saved.\nPress Z at the stone to retry."
+		return
 	_update_ledger_objective()
 
 func _update_ledger_objective() -> void:

@@ -1273,10 +1273,22 @@ func _verify_cave_return(title: Node) -> void:
 	_expect(notice == null or not notice.visible, "Rechecking the looted vault chest does not repeat the notice")
 	player.position = Vector2(765, 390)
 	await _wait_for_physics()
+	_check_milestone_save_failure(caves, LEDGER, "Ledger not saved")
 	_tap_key(KEY_Z)
 	_tap_key(KEY_Z)
 	_expect(GameState.world_progress.completed_events.count(LEDGER) == 1, "Searching twice only collects the ledger once")
 	_expect("Return south" in (caves.get_node("HUD/Objective") as Label).text, "The objective points back to Blake")
+
+func _check_milestone_save_failure(room: Node, event_id: String, notice: String) -> void:
+	var prior := FileAccess.get_file_as_string(SaveManager.SAVE_PATH)
+	var at: Variant = GameState.world_progress.get("return_position")
+	if not _expect(DirAccess.make_dir_absolute(SaveManager.SAVE_STAGE) == OK, "Fixture blocks the milestone save"):
+		return
+	_tap_key(KEY_Z)
+	var objective := room.get_node("HUD/Objective") as Label
+	_expect(not event_id in GameState.world_progress.completed_events and notice in objective.text and "Press Z" in objective.text and objective.get_line_count() == 2, "Failed %s displays a retry instead of completion" % event_id)
+	_expect(GameState.world_progress.get("return_position") == at and FileAccess.get_file_as_string(SaveManager.SAVE_PATH) == prior, "Failed %s preserves the previous Continue checkpoint" % event_id)
+	_expect(DirAccess.remove_absolute(SaveManager.SAVE_STAGE) == OK, "Fixture unblocks the milestone retry")
 
 func _verify_ledger_save(title: Node) -> void:
 	(title.get("continue_button") as Button).pressed.emit()
@@ -1384,6 +1396,7 @@ func _verify_crypt_west(title: Node) -> void:
 	_expect("Seal still locked" in (crypt.get_node("HUD/Objective") as Label).text and "0 / 2" in (crypt.get_node("HUD/WardProgress") as Label).text, "The seal explains the lock and shows zero wards quiet")
 	player.position = Vector2(478, 572)
 	await _wait_for_physics()
+	_check_milestone_save_failure(crypt, WEST_WARD, "Checkpoint not saved")
 	_tap_key(KEY_Z)
 	_tap_key(KEY_Z)
 	_expect(GameState.world_progress.completed_events.count(WEST_WARD) == 1, "The west ward can be activated only once")
@@ -1524,6 +1537,7 @@ func _verify_captain_orders(title: Node) -> void:
 	await _wait_for_physics()
 	if not _expect(player.position.y <= 353.0, "The route back to the banner is walkable from the south entrance"):
 		return
+	_check_milestone_save_failure(crypt, ORDERS, "Checkpoint not saved")
 	_tap_key(KEY_Z)
 	_tap_key(KEY_Z)
 	_expect(GameState.world_progress.completed_events.count(ORDERS) == 1, "The stronghold clue is read once")

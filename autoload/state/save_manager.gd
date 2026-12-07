@@ -64,6 +64,22 @@ func save_dungeon_escape(destination: String, return_position: Variant) -> bool:
 	GameState.hero_captured = was_captured
 	return false
 
+# Checkpoint the finding and its spawn together; a failed write leaves
+# the interaction available instead of showing completion in memory only.
+func save_world_milestone(event_id: String, at: Vector2) -> bool:
+	var previous_progress := GameState.world_progress
+	var events: Array = previous_progress.completed_events.duplicate()
+	if event_id in events:
+		return true
+	events.append(event_id)
+	GameState.world_progress = previous_progress.duplicate()
+	GameState.world_progress["completed_events"] = events
+	GameState.world_progress["return_position"] = [at.x, at.y]
+	if save_game():
+		return true
+	GameState.world_progress = previous_progress
+	return false
+
 func save_game() -> bool:
 	if _update_depth > 0:
 		return true # The enclosing synchronous update will save once.

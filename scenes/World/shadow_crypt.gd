@@ -75,8 +75,9 @@ func _inspect(key: String) -> void:
 				GameState.world_progress["return_position"] = [720.0, 462.0]
 
 func _mark(key: String, at: Vector2) -> void:
-	GameState.world_progress["return_position"] = [at.x, at.y]
-	GameState.record_completed_event(key)
+	if not SaveManager.save_world_milestone(key, at):
+		objective.text = "Checkpoint not saved.\nPress Z here to retry."
+		return
 	_refresh()
 
 func _refresh() -> void:
