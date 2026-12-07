@@ -483,15 +483,23 @@ func _choose_target(action: String, targets: Array[CombatUnit]) -> void:
 		for target in targets:
 			var name_for_ui := battle_manager.get_combat_name(target)
 			var label := "%s  [GRABBED]" % name_for_ui if action == "rescue" else "%s  (%d HP)" % [name_for_ui, target.current_hp]
-			_add_choice(label, Callable(self, "_confirm_target").bind(action, target))
+			var button := _add_choice(label, Callable(self, "_confirm_target").bind(action, target))
 			if not target.is_player:
-				var button := choices.get_child(-1) as Button
-				button.focus_entered.connect(_focus_enemy.bind(target))
-				button.mouse_entered.connect(_focus_enemy.bind(target))
-				if button.has_focus():
-					_focus_enemy(target)
-	_add_back(previous)
-	(choices.get_child(-1) as Button).focus_entered.connect(_focus_enemy.bind(null))
+				_bind_enemy_target_focus(button, target)
+	var back := _add_back(previous)
+	if targets.any(func(unit: CombatUnit) -> bool: return not unit.is_player):
+		_bind_enemy_target_focus(back, null)
+
+func _bind_enemy_target_focus(button: Button, target: CombatUnit) -> void:
+	button.focus_entered.connect(_focus_enemy.bind(target))
+	# Use the same focus for the stage outline, keyboard confirmation and pointer.
+	# Ignore a stationary cursor when the menu opens or scrolls under it.
+	button.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseMotion and event.relative != Vector2.ZERO:
+			button.grab_focus()
+	)
+	if button.has_focus():
+		_focus_enemy(target)
 
 func _focus_enemy(target: CombatUnit) -> void:
 	_stage.focused_enemy = target
@@ -529,9 +537,9 @@ func _add_choice(text_value: String, callback: Callable, focus_message := "") ->
 		button.grab_focus()
 	return button
 
-func _add_back(callback: Callable, focus_message := "") -> void:
+func _add_back(callback: Callable, focus_message := "") -> Button:
 	_go_back = callback
-	_add_choice("Back", callback, focus_message)
+	return _add_choice("Back", callback, focus_message)
 
 func _fit_primary_actions() -> void:
 	var standard_height := 150.0 if _compact else 151.0

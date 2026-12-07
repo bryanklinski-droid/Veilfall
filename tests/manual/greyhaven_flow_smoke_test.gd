@@ -2821,6 +2821,18 @@ func _verify_paired_battle_keyboard() -> void:
 	_tap_key(KEY_DOWN)
 	_expect(_battle_focus_text().begins_with(name_b + " "), "Down selects the matching goblin marked B")
 	_expect(stage != null and stage.get("focused_enemy") == second, "Focusing the target highlights the matching goblin on the battlefield")
+	var first_option := ui.choices.get_child(0) as Button
+	var second_option := ui.choices.get_child(1) as Button
+	var back_option := ui.choices.get_child(2) as Button
+	for _frame in range(3):
+		await get_tree().process_frame
+	# Hover must change the actual Z selection, not only the stage outline.
+	_move_battle_pointer_to(first_option)
+	_expect(_battle_focus_text().begins_with(name_a + " ") and stage.get("focused_enemy") == first, "Moving the pointer to A selects and highlights A together")
+	_move_battle_pointer_to(back_option)
+	_expect(_battle_focus_text() == "Back" and stage.get("focused_enemy") == null, "Moving the pointer to Back clears the target highlight")
+	_tap_key(KEY_UP)
+	_expect(_battle_focus_text() == second_option.text and stage.get("focused_enemy") == second, "Up from Back brings both focus and highlight back to B")
 	# Guarantee that this selected attack also checks the defeated-target case.
 	second.current_hp = 1
 	_tap_key(KEY_Z)
@@ -2837,6 +2849,13 @@ func _verify_paired_battle_keyboard() -> void:
 	_expect(manager.battle_over and first.is_defeated(), "The paired fight can still be cleared with the keyboard")
 	if manager.battle_over:
 		await get_tree().scene_changed
+
+func _move_battle_pointer_to(button: Button) -> void:
+	var motion := InputEventMouseMotion.new()
+	motion.position = button.get_global_rect().get_center()
+	motion.global_position = motion.position
+	motion.relative = Vector2.DOWN
+	get_viewport().push_input(motion, true)
 
 func _visible_battle_history(ui: BattleUI) -> Array[String]:
 	var history := ui.find_child("RecentCombat", true, false)
