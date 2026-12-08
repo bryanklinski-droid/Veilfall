@@ -23,7 +23,7 @@ func begin(cave: Node, capture: Dictionary) -> void:
 	_cave = cave
 	_capture = capture
 	_player = cave.get_node("Gameplay/Player")
-	_player.position = START
+	_place_player_at_start()
 	_ropes = Line2D.new()
 	_ropes.width = 2
 	_ropes.default_color = Color(0.67, 0.53, 0.36)
@@ -51,6 +51,13 @@ func begin(cave: Node, capture: Dictionary) -> void:
 	_countdown.add_theme_font_size_override("font_size", 22)
 	_countdown.show()
 	_refresh()
+
+func _place_player_at_start() -> void:
+	_player.position = START
+	# A capture or retry is a teleport, not normal camera tracking.
+	var camera := _player.get_node("Camera2D") as Camera2D
+	camera.reset_smoothing()
+	camera.force_update_scroll()
 
 func _process(delta: float) -> void:
 	if _cave == null or _leaving or get_tree().current_scene != _cave:
@@ -102,7 +109,7 @@ func _restart() -> void:
 	_capture["rope_cuts"] = 0
 	_retry_notice = true
 	_save_retry = false
-	_player.position = START
+	_place_player_at_start()
 	_player.set_world_text_open(true)
 	_saved_after = 0.0
 	SaveManager.save_game()

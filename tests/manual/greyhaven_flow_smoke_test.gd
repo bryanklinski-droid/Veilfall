@@ -1134,6 +1134,8 @@ func _resume_capture_result(title: Node) -> void:
 	var player := cave.get_node("Gameplay/Player") as CharacterBody2D
 	_expect(float(capture.get("escape_remaining", 0.0)) > 19.9 and "20s" in (cave.get_node("HUD/Rescue") as Label).text, "The resumed escape starts with the full 20 seconds")
 	_expect(player.position == Vector2(943, 261) and player.world_text_open and int(capture.get("rope_cuts", 0)) == 0, "Aria starts at the holding-room checkpoint with all three knots")
+	var room_center := player.get_global_transform_with_canvas().origin
+	_expect(get_viewport().get_visible_rect().grow(-64.0).has_point(room_center), "The captured player is fully in frame immediately on Continue")
 	_expect("Z  Loosen ropes" in (cave.get_node("HUD/Controls") as Label).text and "0 / 3" in (cave.get_node("HUD/Objective") as Label).text, "The capture HUD shows the correct key and knot count")
 	_tap_key(KEY_Z)
 	_expect(int(capture.get("rope_cuts", 0)) == 1 and player.world_text_open, "The first Z after loading loosens only one knot")
