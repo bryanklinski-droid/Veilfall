@@ -27,10 +27,10 @@ texture = ExtResource("4_wall")
 position = Vector2(720, 350)
 scale = Vector2(0.68, 0.68)
 
-[node name="TrailLantern" type="Sprite2D" parent="."]
+[node name="ExitLantern" type="Sprite2D" parent="."]
 texture = ExtResource("3_lantern")
-position = Vector2(813, 649)
-scale = Vector2(0.46, 0.46)
+position = Vector2(813, 814)
+scale = Vector2(0.62, 0.62)
 
 [node name="Bounds" type="StaticBody2D" parent="."]
 

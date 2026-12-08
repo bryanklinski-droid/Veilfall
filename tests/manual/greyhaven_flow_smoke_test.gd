@@ -1238,11 +1238,12 @@ func _escape_cell(cell: Node, check_retry := false) -> void:
 	player.position = Vector2(720, 774)
 	await _wait_for_physics()
 	_tap_key(KEY_Z)
-	_expect(get_tree().current_scene == cell, "The cell door is locked until the latch is opened")
+	var objective := cell.get_node("HUD/Objective") as Label
+	_expect(get_tree().current_scene == cell and "Exit locked" in objective.text and "north" in objective.text, "The locked cell exit points the player back to the latch")
 	player.position = Vector2(720, 420)
 	await _wait_for_physics()
 	_tap_key(KEY_Z)
-	_expect("Latch released" in (cell.get_node("HUD/Objective") as Label).text, "Z opens the loose latch")
+	_expect("Latch released" in objective.text and "south to the lantern" in objective.text, "Z opens the latch and points to the lit exit")
 	player.position = Vector2(720, 774)
 	await _wait_for_physics()
 	if check_retry and not _check_escape_save_failure(cell):
