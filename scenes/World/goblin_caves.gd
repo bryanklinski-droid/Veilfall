@@ -196,7 +196,9 @@ func _rescue_captives(_key: String) -> void:
 	GameState.world_progress.erase(PATROL_STATE.KEY)
 	GameState.world_progress["return_position"] = [RESCUE_CHECKPOINT.x, RESCUE_CHECKPOINT.y]
 	GameState.record_completed_event(PATROL_STATE.RESCUED)
-	$Gameplay/CaptivesLatch.queue_free()
+	var latch := $Gameplay/CaptivesLatch
+	latch.remove_from_group("interactable")
+	latch.queue_free()
 	_open_holding_room()
 	$HUD/Rescue.text = "Captives freed. Defeated patrols will not return."
 

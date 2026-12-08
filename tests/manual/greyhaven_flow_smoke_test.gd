@@ -1864,9 +1864,13 @@ func _verify_cave_rescue(title: Node) -> void:
 	player.position = Vector2(1007, 337)
 	await _wait_for_physics()
 	_expect(player.test_move(Transform2D(0.0, player.position), Vector2(0, -90)), "Closed bars physically block entry")
+	var latch_uses := [0]
+	latch.inspected.connect(func(_key: String) -> void: latch_uses[0] += 1)
+	_tap_key(KEY_Z)
 	_tap_key(KEY_Z)
 	await _wait_for_physics()
 	_expect(PATROL_STATE.rescued() and not room.get_node("HoldingRoom/Captives").visible, "Z frees all three women and records the rescue")
+	_expect(latch_uses[0] == 1 and not room.has_node("Gameplay/CaptivesLatch"), "An immediate second Z does not reach the completed latch")
 	_expect(not player.test_move(Transform2D(0.0, player.position), Vector2(0, -90)), "The bars are open after rescue")
 	_expect(not GameState.world_progress.has(PATROL_STATE.KEY), "Rescuing the women permanently cancels pending patrol respawns")
 	TimeManager.restore_game_minute(12 * 1440)
