@@ -23,12 +23,15 @@ func _ready() -> void:
 	if "dark_forest" not in GameState.world_progress.visited_areas:
 		GameState.world_progress.visited_areas.append("dark_forest")
 	var saved: Variant = GameState.world_progress.get("return_position", [])
-	if saved == [CHECKPOINT.x, CHECKPOINT.y]:
-		$Gameplay/Player.position = CHECKPOINT
-	elif saved == [720.0, 529.0]:
-		$Gameplay/Player.position = Vector2(720, 529)
-	elif saved == [CRYPT_FORK.x, CRYPT_FORK.y]:
-		$Gameplay/Player.position = CRYPT_FORK
+	var player := $Gameplay/Player as CharacterBody2D
+	for point in [CHECKPOINT, Vector2(720, 529), CRYPT_FORK]:
+		if saved == [point.x, point.y]:
+			player.position = point
+			# Restored trail positions should be visible without a pan from the entrance.
+			var camera := player.get_node("Camera2D") as Camera2D
+			camera.reset_smoothing()
+			camera.force_update_scroll()
+			break
 	if TRACE not in GameState.world_progress.completed_events:
 		_add_waypoint("OldTrailStone", "trace", Vector2(743, 377))
 	_add_waypoint("BackToGatehouse", "return", Vector2(720, 814))

@@ -950,6 +950,9 @@ func _verify_trace_save(title: Node) -> void:
 		return
 	var player := forest.get_node("Gameplay/Player") as CharacterBody2D
 	_expect(player.position == Vector2(720, 427), "Continue resumes beside the trail stone")
+	await get_tree().process_frame
+	var at := player.get_global_transform_with_canvas().origin
+	_expect(get_viewport().get_visible_rect().grow(-64.0).has_point(at), "Continue keeps Aria beside the visible trail stone before the first move")
 	_expect(GameState.world_progress.completed_events.count(TRACE) == 1, "The finding survives a new process")
 	player.position = Vector2(720, 774)
 	await _wait_for_physics()
