@@ -683,7 +683,7 @@ func _verify_gatehouse(title: Node) -> void:
 	var player := gatehouse.get_node("Gameplay/Player") as CharacterBody2D
 	_expect(player.position == Vector2(720, 742), "Continue loads the town entrance")
 	var objective := gatehouse.get_node("HUD/Objective") as Label
-	_expect("Report to Captain Blake" in objective.text and "Optional: Freya at the tavern" in objective.text, "Greyhaven shows Blake as the main objective and the tavern as optional")
+	_expect("North: report to Captain Blake" in objective.text and "West lantern: tavern (Freya, optional)" in objective.text and objective.get_line_count() == 2, "Greyhaven gives a separate direction for the watch door and optional tavern")
 	player.position = Vector2(695, 660)
 	await _wait_for_physics()
 	_tap_key(KEY_Z)

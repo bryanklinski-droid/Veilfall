@@ -127,4 +127,4 @@ func _update_objective() -> void:
 	else:
 		objective.text = "Report to Captain Blake.\nPress Z at the watch door."
 		if not GameState.party.has("Freya") and not GameState.party.has("Elara") and GameState.freya_tavern_status() == FreyaStatus.AVAILABLE:
-			objective.text = "Report to Captain Blake (Z).\nOptional: Freya at the tavern."
+			objective.text = "North: report to Captain Blake (Z).\nWest lantern: tavern (Freya, optional)."
