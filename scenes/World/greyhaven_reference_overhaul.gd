@@ -12,6 +12,7 @@ const CORRUPT := preload("res://assets/art/world/greyhaven_corrupt_growth.svg")
 const CHAPEL := preload("res://assets/art/world/greyhaven_ruined_chapel.svg")
 const COTTAGE_LANDMARK := preload("res://scenes/World/greyhaven_landmark.gd")
 const SIGN := preload("res://assets/art/world/greyhaven_crossroads_sign.svg")
+const SIGNPOST_LAMP := Vector2(1177, 704)
 
 const PROLOGUE_PROPS := preload("res://assets/art/world/greyhaven_prologue_props.svg")
 
@@ -86,7 +87,7 @@ func _add_landmarks() -> void:
 		_sprite(STONE,d[0],d[1],Color(0.62,0.62,0.59,0.74),0.0,2)
 
 	# Keep the lantern artwork separate from the lighting on the canvas.
-	for d in [[Vector2(860,590),.44],[Vector2(1085,405),.39],[Vector2(920,930),.42],[Vector2(1129,690),.37]]:
+	for d in [[Vector2(860,590),.44],[Vector2(1085,405),.39],[Vector2(920,930),.42],[SIGNPOST_LAMP,.37]]:
 		_sprite(LANTERN,d[0],d[1],Color(1.0,0.91,0.70,0.98),0.0,40)
 
 func _add_foreground() -> void:
@@ -204,7 +205,7 @@ func _add_scene_lights() -> void:
 	_place_light("WestRoadLantern", glow, Vector2(868, 581), amber, 1.62, 0.74)
 	_place_light("NorthRoadLantern", glow, Vector2(1092, 397), amber, 1.48, 0.66)
 	_place_light("CrossroadsLantern", glow, Vector2(928, 921), amber, 1.82, 0.84)
-	_place_light("SignpostLantern", glow, Vector2(1135, 682), amber, 1.52, 0.74)
+	_place_light("SignpostLantern", glow, SIGNPOST_LAMP + Vector2(6, -8), amber, 1.52, 0.74)
 
 	_place_light("WellLantern", glow, Vector2(1200, 850), amber, 1.28, 0.57)
 	_place_light("ShelterLantern", glow, Vector2(1464, 899), amber, 1.36, 0.65)
