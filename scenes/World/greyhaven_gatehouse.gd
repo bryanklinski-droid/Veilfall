@@ -31,6 +31,10 @@ func _ready() -> void:
 	for point in [SAFE_CHECKPOINT, FOREST_ARRIVAL, TAVERN_ARRIVAL]:
 		if saved == [point.x, point.y]:
 			player.position = point
+			# Saved arrivals are teleports; don't pan from the default south entrance.
+			var camera := player.get_node("Camera2D") as Camera2D
+			camera.reset_smoothing()
+			camera.force_update_scroll()
 			break
 	_add_waypoint("WatchDoor", "report", Vector2(720, 367))
 	_add_waypoint("SouthRoad", "return", Vector2(720, 814))
