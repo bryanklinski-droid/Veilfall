@@ -26,15 +26,22 @@ func _ready() -> void:
 	if pending is Dictionary and pending.get("id") == CAPTAIN:
 		GameState.world_progress.erase("pending_encounter")
 	var saved: Variant = GameState.world_progress.get("return_position", [])
+	var player := $Gameplay/Player as CharacterBody2D
+	var entrance := player.position
 	for point in [WEST_CHECKPOINT, EAST_CHECKPOINT, GATE_CHECKPOINT]:
 		if saved == [point.x, point.y]:
-			$Gameplay/Player.position = point
+			player.position = point
 			break
 	if OPEN in GameState.world_progress.completed_events and saved is Array and saved.size() == 2:
 		if (saved[0] is int or saved[0] is float) and (saved[1] is int or saved[1] is float):
 			var at := Vector2(float(saved[0]), float(saved[1]))
 			if Rect2(635, 247, 170, 187).has_point(at):
-				$Gameplay/Player.position = at
+				player.position = at
+	if player.position != entrance:
+		# A restored checkpoint should be in frame before normal tracking resumes.
+		var camera := player.get_node("Camera2D") as Camera2D
+		camera.reset_smoothing()
+		camera.force_update_scroll()
 	_add_point("WestWard", WEST, Vector2(478, 531))
 	_add_point("EastWard", EAST, Vector2(962, 531))
 	if OPEN not in GameState.world_progress.completed_events:
@@ -99,7 +106,7 @@ func _refresh() -> void:
 	elif CAPTAIN_CLEARED in events:
 		if not $Gameplay.has_node("CaptainOrders"):
 			_add_point("CaptainOrders", ORDERS, Vector2(720, 305))
-		objective.text = "Vane defeated. Go north to the banner.\nPress Z to read his orders."
+		objective.text = "Go north to the banner.\nPress Z to read Vane’s orders."
 	elif OPEN in events:
 		if not $Gameplay.has_node("Encounter_" + CAPTAIN):
 			var captain := ENCOUNTER.new()

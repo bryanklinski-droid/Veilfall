@@ -1625,6 +1625,9 @@ func _verify_captain_orders(title: Node) -> void:
 	_expect(crypt.get_node_or_null("Gameplay/CaptainOrders") != null, "Victory unlocks the captain's orders")
 	if not _expect("north to the banner" in (crypt.get_node("HUD/Objective") as Label).text and ORDERS not in GameState.world_progress.completed_events, "Continue directs the party north before the orders are read"):
 		return
+	await get_tree().process_frame
+	var objective := crypt.get_node("HUD/Objective") as Label
+	_expect(objective.get_line_count() == 2 and (crypt.get_node("HUD/Backdrop") as ColorRect).get_global_rect().encloses(objective.get_global_rect()), "The post-victory directions fit the dark HUD in two lines")
 	await _use_world_z(crypt, Vector2(720, 835))
 	await get_tree().scene_changed
 	var forest := get_tree().current_scene
@@ -1663,6 +1666,8 @@ func _verify_captain_orders_continue(title: Node) -> void:
 		return
 	var player := crypt.get_node("Gameplay/Player") as CharacterBody2D
 	_expect(player.position == Vector2(720, 357), "Continue resumes at the banner checkpoint")
+	var position_on_screen := player.get_global_transform_with_canvas().origin
+	_expect(get_viewport().get_visible_rect().grow(-64.0).has_point(position_on_screen), "The banner checkpoint is fully in view immediately after Continue")
 	_expect(GameState.world_progress.completed_events.count(ORDERS) == 1 and GameState.world_progress.completed_events.count(CAPTAIN_CLEARED) == 1, "The clue and Vane's defeat are already saved before leaving the chamber")
 	_expect(crypt.get_node_or_null(CAPTAIN) == null and crypt.get_node_or_null("Gameplay/CaptainOrders") == null, "Continue does not respawn Vane or reopen the orders interaction")
 	_expect("Stronghold clue found" in (crypt.get_node("HUD/Objective") as Label).text, "The resumed chamber shows the story endpoint")
