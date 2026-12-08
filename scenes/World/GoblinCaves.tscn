@@ -126,12 +126,12 @@ scale = Vector2(0.42, 0.42)
 
 [node name="VaultLanternWest" type="Sprite2D" parent="."]
 texture = ExtResource("3_lantern")
-position = Vector2(584, 423)
+position = Vector2(584, 385)
 scale = Vector2(0.42, 0.42)
 
 [node name="VaultLanternEast" type="Sprite2D" parent="."]
 texture = ExtResource("3_lantern")
-position = Vector2(856, 423)
+position = Vector2(835, 385)
 scale = Vector2(0.42, 0.42)
 
 [node name="GuardGateArt" type="Sprite2D" parent="."]
