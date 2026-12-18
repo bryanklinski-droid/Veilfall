@@ -16,11 +16,12 @@ func _ready() -> void:
 	_test_struggle()
 	_test_victory_and_rewards()
 	_test_grab_and_ally_rescue()
+	_test_defeating_the_captor()
 	InventoryManager.items = original_inventory
 	print("Greyhaven battle smoke test: %d passed, %d failed" % [passed, failed])
 	get_tree().quit(0 if failed == 0 else 1)
 
-func _make_battle(powerful: bool = false, with_companion: bool = false) -> BattleManager:
+func _make_battle(powerful: bool = false, with_companion: bool = false, two_enemies: bool = false) -> BattleManager:
 	var aria := (load("res://data/characters/aria.tres") as CharacterData).duplicate(true) as CharacterData
 	var goblin := (load("res://data/characters/goblin.tres") as CharacterData).duplicate(true) as CharacterData
 	aria.hp = aria.max_hp
@@ -36,6 +37,10 @@ func _make_battle(powerful: bool = false, with_companion: bool = false) -> Battl
 		elara.speed = 1
 		members.append(elara)
 	var enemies: Array[CharacterData] = [goblin]
+	if two_enemies:
+		var second := goblin.duplicate(true) as CharacterData
+		second.speed = 250
+		enemies.append(second)
 	var manager := BattleManager.new()
 	add_child(manager)
 	manager.init_battle(members, enemies)
@@ -152,12 +157,50 @@ func _test_grab_and_ally_rescue() -> void:
 			manager.queue_free()
 			continue
 
-		_check(grab_events.has(enemy), "Goblin's turn emits a grab action and restrains Aria")
+		_check(grab_events.has(enemy) and hero.restrained_by == enemy, "Goblin's grab records the enemy holding Aria")
 		_check(manager.current_unit == ally and not ally.is_restrained, "Elara gets a turn while Aria is restrained")
+		var outsider := CombatUnit.new()
+		outsider.is_player = true
+		outsider.is_restrained = true
+		outsider.current_hp = 1
+		_check(not manager.execute_action("rescue", outsider) and manager.current_unit == ally, "Rescue rejects targets outside the active party without spending a turn")
 		_check(manager.execute_action("rescue", hero), "Elara can rescue Aria")
-		_check(not hero.is_restrained, "Rescue clears Aria's restraint")
-		_check(manager.current_unit == hero and manager.execute_action("defend"), "Aria can take a normal action after rescue")
+		_check(not hero.is_restrained and hero.restrained_by == null, "Rescue clears Aria's restraint and its source")
+		_check(manager.current_unit == hero and hero.grab_immunity_turns == 1, "Rescue protection survives the start of Aria's next turn")
+		_check(not manager.execute_action("struggle") and hero.grab_immunity_turns == 1 and manager.current_unit == hero, "Struggle cannot spend a turn or protection while free")
+		_check(manager.execute_action("defend"), "Aria can take a normal action after rescue")
+		_check(hero.grab_immunity_turns == 0, "Protection expires after Aria commits that action")
 		manager.queue_free()
 		return
 
 	_check(false, "Goblin grabs Aria in at least one of the 64 seeded battles")
+
+
+func _test_defeating_the_captor() -> void:
+	for trial_seed in range(64):
+		var manager := _make_battle(false, true, true)
+		var hero := manager.party_units[0]
+		var ally := manager.party_units[1]
+		ally.grab_immunity_turns = 4
+		seed(trial_seed)
+		manager.execute_action("defend")
+		if not hero.is_restrained or manager.current_unit != ally:
+			manager.queue_free()
+			continue
+
+		var captor := hero.restrained_by
+		if captor == null:
+			_check(false, "A real enemy grab records its source")
+			manager.queue_free()
+			return
+		var other_enemy := manager.enemy_units[1] if manager.enemy_units[0] == captor else manager.enemy_units[0]
+		other_enemy.current_hp = 1
+		_check(manager.execute_action("attack", other_enemy) and other_enemy.is_defeated(), "Elara can defeat a different enemy")
+		_check(hero.is_restrained and hero.restrained_by == captor, "Defeating a different enemy does not release Aria")
+		_check(manager.execute_action("wait") and manager.current_unit == ally, "Aria can wait for Elara's turn")
+		captor.current_hp = 1
+		_check(manager.execute_action("attack", captor) and captor.is_defeated(), "Elara can defeat the goblin holding Aria")
+		_check(not hero.is_restrained and hero.restrained_by == null and hero.grab_immunity_turns == 1, "Defeating the captor releases Aria with fresh protection")
+		manager.queue_free()
+		return
+	_check(false, "Two-goblin fixture produces a real grab in at least one seeded battle")

@@ -286,7 +286,7 @@ func _play(title: Node) -> void:
 	# Force a one-hit loss without modifying the saved character or enemy assets.
 	var expected_hp := maxi(1, int(GameState.get_party_member("Aria").max_hp / 2))
 	manager.current_unit.current_hp = 1
-	manager.current_unit.grab_immunity_turns = 1
+	manager.current_unit.grab_immunity_turns = 2
 	if not _expect(manager.execute_action("defend"), "Aria can take the opening turn"):
 		return
 	await get_tree().scene_changed

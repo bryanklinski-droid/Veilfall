@@ -67,8 +67,6 @@ func _advance_turn() -> void:
 			continue
 		# Defend lasts through enemy attacks until this unit's next turn.
 		current_unit.is_defending = false
-		if current_unit.is_player and current_unit.grab_immunity_turns > 0:
-			current_unit.grab_immunity_turns -= 1
 		turn_changed.emit(current_unit)
 		if not current_unit.is_player:
 			_enemy_act()
@@ -82,6 +80,7 @@ func execute_action(action: String, target: CombatUnit = null, skill: SkillData 
 		_announce("%s is restrained! Struggle to break free." % get_combat_name(current_unit))
 		return false
 
+	var had_grab_immunity := current_unit.grab_immunity_turns > 0
 	var succeeded := false
 	match action:
 		"attack":
@@ -97,15 +96,14 @@ func execute_action(action: String, target: CombatUnit = null, skill: SkillData 
 		"item":
 			succeeded = _use_item(current_unit, item_id, target)
 		"struggle":
-			current_unit.struggle_attempts += 1
-			if current_unit.struggle_attempts >= 2 or randf() < 0.70:
-				current_unit.is_restrained = false
-				current_unit.struggle_attempts = 0
-				current_unit.grab_immunity_turns = 1
-				_announce("%s breaks free!" % get_combat_name(current_unit))
-			else:
-				_announce("%s struggles, but the grip holds!" % get_combat_name(current_unit))
-			succeeded = true
+			if current_unit.is_restrained:
+				current_unit.struggle_attempts += 1
+				if current_unit.struggle_attempts >= 2 or randf() < 0.70:
+					_release_restraint(current_unit)
+					_announce("%s breaks free!" % get_combat_name(current_unit))
+				else:
+					_announce("%s struggles, but the grip holds!" % get_combat_name(current_unit))
+				succeeded = true
 		"wait":
 			if current_unit.is_restrained:
 				_announce("%s waits and stays restrained." % get_combat_name(current_unit))
@@ -119,16 +117,18 @@ func execute_action(action: String, target: CombatUnit = null, skill: SkillData 
 				battle_ended.emit(false, {})
 				return true
 		"rescue":
-			if target != null and target.is_player and target.is_restrained and not target.is_defeated():
-				target.is_restrained = false
-				target.struggle_attempts = 0
-				target.grab_immunity_turns = 1
+			if target != null and party_units.has(target) and target.is_restrained and not target.is_defeated():
+				_release_restraint(target)
 				_announce("%s rescues %s!" % [get_combat_name(current_unit), get_combat_name(target)])
 				succeeded = true
 
 	if not succeeded:
 		_announce("That action is not available.")
 		return false
+	# A release during this action grants fresh protection; only spend immunity
+	# the acting character already had when they committed a valid action.
+	if had_grab_immunity and action != "struggle":
+		current_unit.grab_immunity_turns -= 1
 	unit_acted.emit(current_unit, action)
 	if not battle_over:
 		_advance_turn()
@@ -163,6 +163,7 @@ func _enemy_act() -> void:
 	# Future enemy families can define their own grab conditions and counters.
 	if not target.is_restrained and target.grab_immunity_turns == 0 and randf() < 0.35:
 		target.is_restrained = true
+		target.restrained_by = current_unit
 		target.struggle_attempts = 0
 		var ally_can_rescue := party_units.any(func(ally: CombatUnit) -> bool:
 			return ally != target and not ally.is_defeated() and not ally.is_restrained
@@ -284,8 +285,19 @@ func _announce_recovery(user: CombatUnit, source_name: String, target: CombatUni
 	var suffix := " (%s)" % restored if not restored.is_empty() else ""
 	_announce("%s uses %s on %s%s." % [get_combat_name(user), source_name, get_combat_name(target), suffix])
 
-func _on_unit_killed(unit: CombatUnit) -> void:
+func _release_restraint(unit: CombatUnit, grant_immunity: bool = true) -> void:
 	unit.is_restrained = false
+	unit.restrained_by = null
+	unit.struggle_attempts = 0
+	unit.grab_immunity_turns = 1 if grant_immunity else 0
+
+func _on_unit_killed(unit: CombatUnit) -> void:
+	_release_restraint(unit, false)
+	if not unit.is_player:
+		for ally in party_units:
+			if ally.is_restrained and ally.restrained_by == unit:
+				_release_restraint(ally)
+				_announce("%s breaks free as %s falls!" % [get_combat_name(ally), get_combat_name(unit)])
 	unit_defeated.emit(unit)
 	if not unit.is_player:
 		if unit.character_data is EnemyData:
