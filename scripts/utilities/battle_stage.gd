@@ -53,9 +53,34 @@ func configure(enemies: Array[CharacterData], location: String) -> void:
 		_concept_foes.append(foe)
 	refresh()
 
+func _label_font_size() -> int:
+	return 17 if size.x >= 840 else 14
+
+func target_name(unit: CombatUnit) -> String:
+	var full_name := manager.get_combat_name(unit)
+	# Keep the stage and picker names identical even if the window resizes.
+	if origin == CAVES and manager.enemy_units.size() > 1:
+		return full_name.trim_prefix("Goblin ")
+	return full_name
+
 func _foe_foot(index: int, count: int) -> Vector2:
+	var font := ThemeDB.fallback_font
+	var max_foot_y := size.y - font.get_height(_label_font_size()) - 8.0
+	var ideal_y := size.y * (0.81 if count == 1 or index % 2 == 0 else 0.73)
 	return Vector2(size.x * 0.62 * (0.10 + (float(index) + 0.5) * 0.80 / count),
-		size.y * (0.81 if count == 1 or index % 2 == 0 else 0.73))
+		maxf(0.0, minf(ideal_y, max_foot_y)))
+
+func _foe_label(index: int, count: int) -> String:
+	var label := target_name(manager.enemy_units[index])
+	var width := ThemeDB.fallback_font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, _label_font_size()).x
+	return label.get_slice(",", 0) if width > size.x * 0.62 * 0.78 / count else label
+
+func _foe_label_rect(index: int, count: int) -> Rect2:
+	var font := ThemeDB.fallback_font
+	var font_size := _label_font_size()
+	var width := font.get_string_size(_foe_label(index, count), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var foot := _foe_foot(index, count)
+	return Rect2(foot.x - width * 0.5, foot.y + 3.0, width, font.get_height(font_size))
 
 func refresh() -> void:
 	var count := _concept_foes.size()
@@ -65,7 +90,7 @@ func refresh() -> void:
 			continue
 		var foot := _foe_foot(index, count)
 		var frame_size := foe.texture.get_size()
-		var scale_factor := minf(size.y * 0.71 / frame_size.y, size.x * 0.48 / (count * frame_size.x))
+		var scale_factor := minf(minf(size.y * 0.71, foot.y) / frame_size.y, size.x * 0.48 / (count * frame_size.x))
 		foe.size = frame_size * scale_factor
 		foe.position = Vector2(foot.x - foe.size.x * 0.5, foot.y - foe.size.y * 0.97)
 		var defeated := manager != null and index < manager.enemy_units.size() and manager.enemy_units[index].is_defeated()
@@ -104,11 +129,9 @@ func _draw() -> void:
 	for i in range(count):
 		var unit := manager.enemy_units[i]
 		var foot := _foe_foot(i, count)
-		var cx := foot.x
-		var feet := foot.y
-		var scale_px := clampf(floorf(minf(h * 0.79, left_width * 0.79 / count) / GOBLIN_ART.FRAME.y), 1.0, 5.0)
+		var scale_px := minf(5.0, minf(foot.y, left_width * 0.79 / count) / GOBLIN_ART.FRAME.y)
 		var frame_size := GOBLIN_ART.FRAME * scale_px
-		var sprite_box := Rect2(Vector2(roundf(cx - frame_size.x / 2), roundf(feet - frame_size.y * 0.88)), frame_size)
+		var sprite_box := Rect2(Vector2(roundf(foot.x - frame_size.x / 2), roundf(foot.y - frame_size.y * 0.88)), frame_size)
 		var defeated := unit.is_defeated()
 		var tint := Color(0.65, 0.64, 0.72, 0.28) if defeated else Color.WHITE
 		var concept_foe := _concept_foes[i] if i < _concept_foes.size() else null
@@ -118,13 +141,10 @@ func _draw() -> void:
 			# A non-goblin without authored art gets an emblem, not a reused goblin.
 			var portrait := fallback_portraits[i] if i < fallback_portraits.size() else null
 			draw_texture_rect(portrait if portrait != null else SEAL, sprite_box.grow(-frame_size.x * 0.14), false, tint)
-		var label := manager.get_combat_name(unit)
-		var font_size := 17 if w >= 840 else 14
-		# The full long boss name remains in the party/enemy information panel.
-		if font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > left_width * 0.78 / count:
-			label = label.get_slice(",", 0)
-		var label_width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-		var text_pos := Vector2(cx - label_width * 0.5, feet + font_size + 12)
+		var label := _foe_label(i, count)
+		var font_size := _label_font_size()
+		var label_rect := _foe_label_rect(i, count)
+		var text_pos := label_rect.position + Vector2(0.0, font.get_ascent(font_size))
 		draw_string_outline(font, text_pos, label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 5, Color("#17131b"))
 		draw_string(font, text_pos, label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color("#a9a0ac") if defeated else (Color("#ffda99") if unit == focused_enemy else Color("#f4e3cd")))
 

@@ -18,6 +18,7 @@ func _ready() -> void:
 	_test_grab_and_ally_rescue()
 	_test_defeating_the_captor()
 	await _test_scout_windup()
+	await _test_cave_pair_targeting()
 	InventoryManager.items = original_inventory
 	print("Greyhaven battle smoke test: %d passed, %d failed" % [passed, failed])
 	get_tree().quit(0 if failed == 0 else 1)
@@ -251,3 +252,70 @@ func _test_scout_windup() -> void:
 	interrupted.execute_action("attack", interrupted.enemy_units[0])
 	_check(interrupted.battle_over and interrupted.scout_grab_target == null and not interrupted.party_units[0].is_restrained, "Defeating the Scout cancels the queued grab")
 	interrupted.queue_free()
+
+
+func _test_cave_pair_targeting() -> void:
+	const CAVE := "res://scenes/World/GoblinCaves.tscn"
+	for extent in [Vector2i(480, 270), Vector2i(640, 360)]:
+		var viewport := SubViewport.new()
+		viewport.size = extent
+		add_child(viewport)
+		var manager := BattleManager.new()
+		viewport.add_child(manager)
+		var ui := BattleUI.new()
+		ui.battle_manager = manager
+		viewport.add_child(ui)
+		var aria := load("res://data/characters/aria.tres") as CharacterData
+		var goblin := load("res://data/characters/cave_skirmisher.tres") as CharacterData
+		var enemies: Array[CharacterData] = [goblin, goblin]
+		ui.configure_battlefield(enemies, CAVE)
+		manager.init_battle([aria], enemies)
+		var first := manager.enemy_units[0]
+		var second := manager.enemy_units[1]
+		var hero := manager.party_units[0]
+		ui.action_selected.connect(func(action: String, target: CombatUnit) -> void:
+			manager.execute_action(action, target)
+		)
+		await get_tree().process_frame
+		_pair_key(viewport, KEY_Z)
+		await get_tree().process_frame
+		await get_tree().process_frame
+
+		var stage = ui._stage
+		var left: Rect2 = stage._foe_label_rect(0, 2)
+		var right: Rect2 = stage._foe_label_rect(1, 2)
+		var bounds := Rect2(Vector2.ZERO, stage.size)
+		var art_a: Rect2 = stage._concept_foes[0].get_rect()
+		var art_b: Rect2 = stage._concept_foes[1].get_rect()
+		_check(bounds.encloses(left.grow(2)) and bounds.encloses(right.grow(2)) and not left.grow(2).intersects(right.grow(2)), "Both stage labels fit without touching at %s" % str(extent))
+		_check(bounds.encloses(art_a) and bounds.encloses(art_b) and not art_a.intersects(art_b), "Both cave cutouts fit without overlapping at %s" % str(extent))
+		var choices := ui.choices.get_children()
+		if choices.size() != 3:
+			_check(false, "Attack opens two target choices and Back")
+			viewport.queue_free()
+			continue
+		var labels_fit := true
+		for i in range(2):
+			var button := choices[i] as Button
+			var button_font := button.get_theme_font("font")
+			var font_size := button.get_theme_font_size("font_size")
+			labels_fit = labels_fit and button_font.get_string_size(button.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x <= button.size.x - button.get_theme_stylebox("normal").get_minimum_size().x
+		_check(labels_fit and " A " in choices[0].text and " B " in choices[1].text and stage.focused_enemy == first, "Both target names fit and A is focused at %s" % str(extent))
+		_pair_key(viewport, KEY_DOWN)
+		_check(stage.focused_enemy == second, "Moving down highlights B at %s" % str(extent))
+		_pair_key(viewport, KEY_X)
+		_check(stage.focused_enemy == null and manager.current_unit == hero, "Back clears highlighting without spending a turn at %s" % str(extent))
+		_pair_key(viewport, KEY_Z)
+		_pair_key(viewport, KEY_DOWN)
+		var first_hp := first.current_hp
+		var second_hp := second.current_hp
+		_pair_key(viewport, KEY_Z)
+		_check(first.current_hp == first_hp and second.current_hp < second_hp, "Confirm damages only B at %s" % str(extent))
+		viewport.queue_free()
+
+
+func _pair_key(viewport: Viewport, key: Key) -> void:
+	var press := InputEventKey.new()
+	press.physical_keycode = key
+	press.pressed = true
+	viewport.push_input(press)

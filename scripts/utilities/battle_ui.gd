@@ -497,7 +497,7 @@ func _choose_target(action: String, targets: Array[CombatUnit]) -> void:
 	else:
 		show_message("Choose an ally to free." if action == "rescue" else "Choose a target.")
 		for target in targets:
-			var name_for_ui := battle_manager.get_combat_name(target)
+			var name_for_ui := battle_manager.get_combat_name(target) if target.is_player else _stage.target_name(target)
 			var label := "%s  [GRABBED]" % name_for_ui if action == "rescue" else "%s  (%d HP)" % [name_for_ui, target.current_hp]
 			var button := _add_choice(label, Callable(self, "_confirm_target").bind(action, target))
 			if not target.is_player:

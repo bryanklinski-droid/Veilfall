@@ -2882,6 +2882,9 @@ func _verify_paired_battle_keyboard() -> void:
 	var name_a := base_name + " A"
 	var name_b := base_name + " B"
 	_expect(first_hp == second.current_hp and name_a in ui.enemy_status_label.text and name_b in ui.enemy_status_label.text, "Matching, full-health goblins get distinct labels in the HP list")
+	# The picker omits the shared Goblin prefix to fit small windows.
+	var picker_a := name_a.trim_prefix("Goblin ")
+	var picker_b := name_b.trim_prefix("Goblin ")
 	var stage := ui.find_child("Battlefield", true, false)
 	if not _expect(stage != null, "A real battle loads the battlefield"):
 		return
@@ -2936,9 +2939,9 @@ func _verify_paired_battle_keyboard() -> void:
 	_tap_key(KEY_X)
 	_expect(manager.current_unit == aria and _battle_focus_text() == "Attack" and InventoryManager.get_item_count("mana_potion") == 1 and aria.current_mp == aria.character_data.max_mp - 4, "Canceling the mana preview leaves the turn, potion, and MP untouched")
 	_tap_key(KEY_Z)
-	_expect(_battle_focus_text().begins_with(name_a + " "), "The first identical-looking target is marked A")
+	_expect(_battle_focus_text().begins_with(picker_a + " "), "The first identical-looking target is marked A")
 	_tap_key(KEY_DOWN)
-	_expect(_battle_focus_text().begins_with(name_b + " "), "Down selects the matching goblin marked B")
+	_expect(_battle_focus_text().begins_with(picker_b + " "), "Down selects the matching goblin marked B")
 	_expect(stage != null and stage.get("focused_enemy") == second, "Focusing the target highlights the matching goblin on the battlefield")
 	var first_option := ui.choices.get_child(0) as Button
 	var second_option := ui.choices.get_child(1) as Button
@@ -2947,7 +2950,7 @@ func _verify_paired_battle_keyboard() -> void:
 		await get_tree().process_frame
 	# Hover must change the actual Z selection, not only the stage outline.
 	_move_battle_pointer_to(first_option)
-	_expect(_battle_focus_text().begins_with(name_a + " ") and stage.get("focused_enemy") == first, "Moving the pointer to A selects and highlights A together")
+	_expect(_battle_focus_text().begins_with(picker_a + " ") and stage.get("focused_enemy") == first, "Moving the pointer to A selects and highlights A together")
 	_move_battle_pointer_to(back_option)
 	_expect(_battle_focus_text() == "Back" and stage.get("focused_enemy") == null, "Moving the pointer to Back clears the target highlight")
 	_tap_key(KEY_UP)
@@ -2957,10 +2960,10 @@ func _verify_paired_battle_keyboard() -> void:
 	_tap_key(KEY_Z)
 	_expect(second.is_defeated() and first.current_hp == first_hp, "Confirming B hits B, not A")
 	_expect(stage != null and stage.get("focused_enemy") == null, "Confirming the attack clears the targeting highlight")
-	_expect(_visible_battle_history(ui).any(func(line: String): return ("hits " + name_b + " for") in line), "The damage report uses the same B label as targeting")
+	_expect(_visible_battle_history(ui).any(func(line: String): return ("hits " + name_b + " for") in line), "The damage report retains the full name and the B identifier")
 	_expect((name_b + "    HP 0/") in ui.enemy_status_label.text and "[DEFEATED]" in ui.enemy_status_label.text, "The defeated goblin remains identifiable on the HP list")
 	_tap_key(KEY_Z)
-	_expect(_battle_focus_text().begins_with(name_a + " ") and ui.choices.get_child_count() == 2, "The survivor stays A and the defeated B is no longer selectable")
+	_expect(_battle_focus_text().begins_with(picker_a + " ") and ui.choices.get_child_count() == 2, "The survivor stays A and the defeated B is no longer selectable")
 	for _turn in range(18):
 		if manager.battle_over:
 			break
