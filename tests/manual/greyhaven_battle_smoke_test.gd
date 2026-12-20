@@ -17,11 +17,12 @@ func _ready() -> void:
 	_test_victory_and_rewards()
 	_test_grab_and_ally_rescue()
 	_test_defeating_the_captor()
+	await _test_scout_windup()
 	InventoryManager.items = original_inventory
 	print("Greyhaven battle smoke test: %d passed, %d failed" % [passed, failed])
 	get_tree().quit(0 if failed == 0 else 1)
 
-func _make_battle(powerful: bool = false, with_companion: bool = false, two_enemies: bool = false) -> BattleManager:
+func _make_battle(powerful: bool = false, with_companion: bool = false, two_enemies: bool = false, encounter_id := "") -> BattleManager:
 	var aria := (load("res://data/characters/aria.tres") as CharacterData).duplicate(true) as CharacterData
 	var goblin := (load("res://data/characters/goblin.tres") as CharacterData).duplicate(true) as CharacterData
 	aria.hp = aria.max_hp
@@ -43,7 +44,7 @@ func _make_battle(powerful: bool = false, with_companion: bool = false, two_enem
 		enemies.append(second)
 	var manager := BattleManager.new()
 	add_child(manager)
-	manager.init_battle(members, enemies)
+	manager.init_battle(members, enemies, encounter_id)
 	return manager
 
 func _check(condition: bool, message: String) -> void:
@@ -204,3 +205,49 @@ func _test_defeating_the_captor() -> void:
 		manager.queue_free()
 		return
 	_check(false, "Two-goblin fixture produces a real grab in at least one seeded battle")
+
+func _test_scout_windup() -> void:
+	for extent in [Vector2i(480, 270), Vector2i(640, 360)]:
+		var viewport := SubViewport.new()
+		viewport.size = extent
+		add_child(viewport)
+		var manager := _make_battle(false, false, false, BattleManager.APPROACH_SCOUT_ID)
+		manager.reparent(viewport)
+		var ui := BattleUI.new()
+		ui.battle_manager = manager
+		viewport.add_child(ui)
+		var aria := manager.party_units[0]
+		var before := aria.current_hp
+		_check(manager.execute_action("defend") and manager.scout_grab_target == aria and aria.current_hp == before, "Scout spends a turn winding up at Aria")
+		await get_tree().process_frame
+		ui._show_skills()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var cue := ui.scout_warning
+		var size_ok := cue.get_global_rect().size.x > 0 and Rect2(Vector2.ZERO, Vector2(extent)).encloses(cue.get_global_rect())
+		var line_height := cue.get_theme_font("font").get_height(cue.get_theme_font_size("font_size"))
+		var glyphs_fit := cue.get_line_count() * line_height <= cue.size.y + 1.0
+		_check(cue.visible and "Aria. Defend to block" in cue.text and size_ok and glyphs_fit, "Scout cue fits at %s and persists in Skill menu" % str(extent))
+		ui.show_action_menu(aria)
+		await get_tree().process_frame
+		var defend: Button
+		for child in ui.choices.get_children():
+			if child is Button and child.text == "Defend":
+				defend = child
+		_check(defend != null and Rect2(Vector2.ZERO, Vector2(extent)).encloses(defend.get_global_rect()), "Defend is in view at %s" % str(extent))
+		_check(manager.execute_action("defend") and manager.scout_grab_target == null and not aria.is_restrained and aria.current_hp == before and not cue.visible, "Defend blocks the queued grab and clears the cue")
+		viewport.queue_free()
+
+	var exposed := _make_battle(false, false, false, BattleManager.APPROACH_SCOUT_ID)
+	var enemy := exposed.enemy_units[0]
+	enemy.current_hp = 999
+	exposed.execute_action("attack", enemy)
+	exposed.execute_action("attack", enemy)
+	_check(exposed.party_units[0].restrained_by == enemy and exposed.scout_grab_target == null, "Attacking instead of defending lets the queued grab land")
+	exposed.queue_free()
+
+	var interrupted := _make_battle(true, false, false, BattleManager.APPROACH_SCOUT_ID)
+	interrupted.execute_action("defend")
+	interrupted.execute_action("attack", interrupted.enemy_units[0])
+	_check(interrupted.battle_over and interrupted.scout_grab_target == null and not interrupted.party_units[0].is_restrained, "Defeating the Scout cancels the queued grab")
+	interrupted.queue_free()

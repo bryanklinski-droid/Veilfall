@@ -62,7 +62,7 @@ func _ready() -> void:
 		enemies.append(load("res://data/characters/goblin.tres") as CharacterData)
 
 	battle_ui.configure_battlefield(enemies, str(pending.get("return_scene", "")))
-	battle_manager.init_battle(party_members, enemies)
+	battle_manager.init_battle(party_members, enemies, str(pending.get("id", "")))
 
 func _on_action_selected(action: String, target: CombatUnit) -> void:
 	var accepted := battle_manager.execute_action(action, target, battle_ui.selected_skill, battle_ui.selected_item_id)

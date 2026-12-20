@@ -8,6 +8,8 @@ signal unit_defeated(unit: CombatUnit)
 signal battle_ended(victory: bool, rewards: Dictionary)
 signal combat_message(message: String)
 
+const APPROACH_SCOUT_ID := "greyhaven_approach_scout"
+
 var party_units: Array[CombatUnit] = []
 var enemy_units: Array[CombatUnit] = []
 var all_units: Array[CombatUnit] = []
@@ -15,11 +17,14 @@ var current_turn_index := 0
 var current_unit: CombatUnit = null
 var battle_over := false
 var standard_recovery := false
+var scout_grab_target: CombatUnit
+var _approach_scout: CombatUnit
+var _scout_windup_used := false
 var total_experience := 0
 var total_gold := 0
 var dropped_items: Dictionary = {}
 
-func init_battle(party_members: Array[CharacterData], enemies: Array[CharacterData]) -> void:
+func init_battle(party_members: Array[CharacterData], enemies: Array[CharacterData], encounter_id := "") -> void:
 	party_units.clear()
 	enemy_units.clear()
 	all_units.clear()
@@ -29,6 +34,9 @@ func init_battle(party_members: Array[CharacterData], enemies: Array[CharacterDa
 	total_experience = 0
 	total_gold = 0
 	dropped_items.clear()
+	scout_grab_target = null
+	_approach_scout = null
+	_scout_windup_used = false
 
 	for member in party_members:
 		var unit := CombatUnit.new()
@@ -46,6 +54,9 @@ func init_battle(party_members: Array[CharacterData], enemies: Array[CharacterDa
 		unit.current_mp = enemy.mp
 		enemy_units.append(unit)
 		all_units.append(unit)
+
+	if encounter_id == APPROACH_SCOUT_ID and enemy_units.size() == 1:
+		_approach_scout = enemy_units[0]
 
 	all_units.sort_custom(func(a: CombatUnit, b: CombatUnit) -> bool: return a.character_data.speed > b.character_data.speed)
 	battle_started.emit()
@@ -159,23 +170,44 @@ func _enemy_act() -> void:
 					_advance_turn()
 				return
 
-	# First-pass restraint: readable, reversible, and available in normal encounters.
-	# Future enemy families can define their own grab conditions and counters.
-	if not target.is_restrained and target.grab_immunity_turns == 0 and randf() < 0.35:
-		target.is_restrained = true
-		target.restrained_by = current_unit
-		target.struggle_attempts = 0
-		var ally_can_rescue := party_units.any(func(ally: CombatUnit) -> bool:
-			return ally != target and not ally.is_defeated() and not ally.is_restrained
-		)
-		var hint := "Use Struggle or Rescue ally." if ally_can_rescue else "Struggle to break free."
-		_announce("%s grabs %s! %s" % [get_combat_name(current_unit), get_combat_name(target), hint])
-		unit_acted.emit(current_unit, "grab")
+	if current_unit == _approach_scout:
+		if scout_grab_target != null:
+			var intended := scout_grab_target
+			scout_grab_target = null
+			if intended.is_defeated() or intended.is_restrained or intended.grab_immunity_turns > 0:
+				_announce("The Goblin Scout's grab misses.")
+				unit_acted.emit(current_unit, "grab_missed")
+			elif intended.is_defending:
+				_announce("%s blocks the Goblin Scout's grab!" % get_combat_name(intended))
+				unit_acted.emit(current_unit, "grab_blocked")
+			else:
+				_grab(intended)
+		elif not _scout_windup_used and not target.is_restrained and target.grab_immunity_turns == 0:
+			_scout_windup_used = true
+			scout_grab_target = target
+			_announce("Goblin Scout winds up a grab at %s." % get_combat_name(target))
+			unit_acted.emit(current_unit, "grab_windup")
+		else:
+			_perform_attack(current_unit, target)
+			unit_acted.emit(current_unit, "attack")
+	elif not target.is_restrained and target.grab_immunity_turns == 0 and randf() < 0.35:
+		_grab(target)
 	else:
 		_perform_attack(current_unit, target)
 		unit_acted.emit(current_unit, "attack")
 	if not battle_over:
 		_advance_turn()
+
+func _grab(target: CombatUnit) -> void:
+	target.is_restrained = true
+	target.restrained_by = current_unit
+	target.struggle_attempts = 0
+	var ally_can_rescue := party_units.any(func(ally: CombatUnit) -> bool:
+		return ally != target and not ally.is_defeated() and not ally.is_restrained
+	)
+	var hint := "Use Struggle or Rescue ally." if ally_can_rescue else "Struggle to break free."
+	_announce("%s grabs %s! %s" % [get_combat_name(current_unit), get_combat_name(target), hint])
+	unit_acted.emit(current_unit, "grab")
 
 func _try_boss_phase_skill(unit: CombatUnit, boss: BossData, target: CombatUnit) -> bool:
 	var skill := boss.one_time_phase_skill
@@ -292,6 +324,8 @@ func _release_restraint(unit: CombatUnit, grant_immunity: bool = true) -> void:
 	unit.grab_immunity_turns = 1 if grant_immunity else 0
 
 func _on_unit_killed(unit: CombatUnit) -> void:
+	if unit == _approach_scout:
+		scout_grab_target = null
 	_release_restraint(unit, false)
 	if not unit.is_player:
 		for ally in party_units:
@@ -332,6 +366,8 @@ func _check_battle_end() -> bool:
 	return false
 
 func get_combat_name(unit: CombatUnit) -> String:
+	if unit == _approach_scout:
+		return "Goblin Scout"
 	var base_name := unit.character_data.display_name
 	if unit.is_player:
 		return base_name

@@ -592,6 +592,12 @@ func _verify_checkpoint_save(title: Node) -> void:
 	_expect(get_tree().current_scene.scene_file_path == BATTLE, "Z on the tracks enters the actual scout battle")
 	var pending: Dictionary = GameState.world_progress.get("pending_encounter", {})
 	_expect(pending.get("id") == SCOUT_ID and pending.get("return_scene") == APPROACH, "The battle records its encounter and origin")
+	var manager := get_tree().current_scene.get_node("BattleManager") as BattleManager
+	var ui := get_tree().current_scene.get_node("BattleUI") as BattleUI
+	var aria := manager.party_units[0]
+	var hp_before := aria.current_hp
+	_expect(manager.execute_action("defend") and ui.scout_warning.visible, "The real Approach Scout announces its wind-up")
+	_expect(manager.execute_action("defend") and not aria.is_restrained and aria.current_hp == hp_before and not ui.scout_warning.visible, "Defend blocks the real Approach Scout before saving or reload")
 	# Leave the save in combat, then relaunch to test recovering the prior map.
 
 func _retry_scout(title: Node) -> void:

@@ -30,6 +30,8 @@ var _choice_focus: StyleBoxFlat
 var choices: VBoxContainer
 var _recent_combat: Array[String] = []
 var _recent_panel: PanelContainer
+var _short_screen := false
+var scout_warning: Label
 var _recent_title: Label
 var _sidebar: VBoxContainer
 var _recent_rows: Array[Label] = []
@@ -150,6 +152,14 @@ func _build_ui() -> void:
 	_party_status_extra = _add_status_label(party_columns)
 	enemy_status_label = _add_status_label(_add_status_group("ENEMIES"))
 
+	scout_warning = Label.new()
+	scout_warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	scout_warning.add_theme_font_size_override("font_size", 16)
+	scout_warning.add_theme_color_override("font_color", Color("#ffd398"))
+	scout_warning.hide()
+	_sidebar.add_child(scout_warning)
+	_sidebar.move_child(scout_warning, 0)
+
 	message_label = Label.new()
 	message_label.text = "Choose an action."
 	message_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -230,6 +240,7 @@ func _screen_extent() -> Vector2:
 
 func _layout_screen() -> void:
 	var extent := _screen_extent()
+	_short_screen = get_viewport().get_visible_rect().size.y < 320.0
 	_compact = extent.y < COMPACT_HEIGHT or extent.x < 840.0
 	for side in ["left", "right", "top", "bottom"]:
 		_screen_margin.add_theme_constant_override("margin_" + side, 8 if _compact else 14)
@@ -237,14 +248,16 @@ func _layout_screen() -> void:
 	_details.add_theme_constant_override("separation", 4 if _compact else 7)
 	_battle_heading.add_theme_font_size_override("font_size", 18 if _compact else 22)
 	keyboard_hint.add_theme_font_size_override("font_size", 14 if _compact else 15)
-	_stage.custom_minimum_size.y = 108.0 if _compact else 210.0
+	_stage.custom_minimum_size.y = 48.0 if _short_screen else (78.0 if extent.y < 400.0 else (108.0 if _compact else 210.0))
+	scout_warning.add_theme_font_size_override("font_size", 14 if _short_screen else 16)
 	for label in [_party_status, _party_status_extra, enemy_status_label]:
-		label.add_theme_font_size_override("font_size", 16 if _compact else 17)
+		label.add_theme_font_size_override("font_size", 14 if _short_screen else (16 if _compact else 17))
 		label.add_theme_constant_override("line_spacing", 0)
 	choices.add_theme_constant_override("separation", 3 if _compact else 5)
 	for child in choices.get_children():
-		child.custom_minimum_size.y = 26 if _compact else 34
-	message_label.add_theme_font_size_override("font_size", 17 if _compact else 19)
+		child.custom_minimum_size.y = 24 if _short_screen else (26 if _compact else 34)
+		child.add_theme_font_size_override("font_size", 14 if _short_screen else 18)
+	message_label.add_theme_font_size_override("font_size", 14 if _short_screen else (17 if _compact else 19))
 	message_label.custom_minimum_size.y = 22.0 if _compact else 29.0
 	_fit_primary_actions()
 	_recent_title.add_theme_font_size_override("font_size", 13)
@@ -305,6 +318,9 @@ func _move_choice_focus(direction: int) -> void:
 func update_battle_display() -> void:
 	if battle_manager == null or enemy_status_label == null:
 		return
+	var threatened := battle_manager.scout_grab_target
+	scout_warning.visible = threatened != null and not threatened.is_defeated() and not battle_manager.battle_over
+	scout_warning.text = "Scout targets %s. Defend to block." % battle_manager.get_combat_name(threatened) if scout_warning.visible else ""
 	_party_lines.clear()
 	for unit in battle_manager.party_units:
 		var tag := "  [GRABBED]" if unit.is_restrained else ""
@@ -335,7 +351,7 @@ func show_action_menu(unit: CombatUnit, focus_rescue := false) -> void:
 		_add_choice("Wait and see", Callable(self, "_choose_action").bind("wait"))
 		_add_choice("Give up", Callable(self, "_choose_action").bind("give_up"))
 		return
-	show_message("%s's turn — choose an action." % battle_manager.get_combat_name(unit))
+	show_message(("%s's turn." if _short_screen else "%s's turn — choose an action.") % battle_manager.get_combat_name(unit))
 	_add_choice("Attack", Callable(self, "_choose_action").bind("attack"))
 	_add_choice("Skill", Callable(self, "_choose_action").bind("skill"))
 	_add_choice("Item", Callable(self, "_choose_action").bind("item"))
@@ -518,9 +534,9 @@ func _show_actions(focus_rescue := false) -> void:
 func _add_choice(text_value: String, callback: Callable, focus_message := "") -> Button:
 	var button := Button.new()
 	button.text = text_value
-	button.custom_minimum_size.y = 26 if _compact else 34
+	button.custom_minimum_size.y = 24 if _short_screen else (26 if _compact else 34)
 	button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	button.add_theme_font_size_override("font_size", 18)
+	button.add_theme_font_size_override("font_size", 14 if _short_screen else 18)
 	button.add_theme_stylebox_override("focus", _choice_focus)
 	button.disabled = not callback.is_valid()
 	if button.disabled:
@@ -542,7 +558,7 @@ func _add_back(callback: Callable, focus_message := "") -> Button:
 	return _add_choice("Back", callback, focus_message)
 
 func _fit_primary_actions() -> void:
-	var standard_height := 150.0 if _compact else 151.0
+	var standard_height := 113.0 if _short_screen else (150.0 if _compact else 151.0)
 	# Rescue is situational; don't make players scroll to discover it.
 	_action_scroll.custom_minimum_size.y = maxf(standard_height, choices.get_combined_minimum_size().y) if _showing_rescue_action else standard_height
 
@@ -577,7 +593,7 @@ func _refresh_combat_history() -> void:
 		return
 	var extent := _screen_extent()
 	var compact := extent.y < COMPACT_HEIGHT or extent.x < 840.0
-	var shown := mini(2 if compact else RECENT_LIMIT, _recent_combat.size())
+	var shown := mini(1 if _short_screen else (2 if compact else RECENT_LIMIT), _recent_combat.size())
 	_recent_panel.visible = shown > 0
 	for index in range(_recent_rows.size()):
 		var row := _recent_rows[index]
