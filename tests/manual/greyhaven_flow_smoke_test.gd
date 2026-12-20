@@ -62,7 +62,7 @@ func _ready() -> void:
 		tree.quit(1)
 		return
 	var mode := OS.get_cmdline_user_args()
-	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "gatehouse", "tavern", "after_tavern", "freya_drink", "freya_absent", "briefing", "reported", "forest", "trace", "forest_return", "cave_trail", "cave_tutorial_quit", "cave_fight", "cave_cell", "cave_return", "ledger", "greyhaven_return", "chapter_complete", "crypt_trail", "crypt_west", "crypt_east", "crypt_open", "captain", "captain_orders", "captain_orders_continue", "crypt_return", "approach_return", "back", "bond_reload", "cave_legacy", "cave_respawn", "cave_rescue", "cave_rescue_reload", "cave_legacy_capture", "save_interrupted", "save_primary_continue", "save_backup_continue", "save_unreadable", "save_numeric_fallback", "reward_settlement", "reward_continue", "reward_retry", "potion_quit", "potion_retry", "potion_continue", "no_grind_route", "solo_route", "battle_keys", "battle_grab_hints", "battle_grab_choices", "battle_restore", "level_earned", "level_continue", "capture_result_quit", "capture_result_resume"]:
+	if mode.size() != 1 or mode[0] not in ["play", "continue", "recruited", "surveyed", "approach", "checkpoint", "scout_retry", "scout_cleared", "gatehouse", "tavern", "after_tavern", "freya_drink", "freya_absent", "briefing", "reported", "forest", "trace", "forest_return", "cave_trail", "cave_tutorial_quit", "cave_fight", "cave_cell", "cave_return", "ledger", "greyhaven_return", "chapter_complete", "crypt_trail", "crypt_west", "crypt_east", "crypt_open", "captain", "captain_orders", "captain_orders_continue", "crypt_return", "approach_return", "back", "bond_reload", "cave_legacy", "cave_respawn", "cave_rescue", "cave_rescue_reload", "cave_legacy_capture", "save_interrupted", "save_primary_continue", "save_backup_continue", "save_unreadable", "save_numeric_fallback", "reward_settlement", "reward_continue", "reward_retry", "potion_quit", "potion_retry", "potion_continue", "no_grind_route", "solo_route", "battle_keys", "battle_grab_hints", "battle_grab_choices", "battle_restore", "level_earned", "level_continue", "capture_result_quit", "capture_result_resume", "cave_retreat"]:
 		tree.quit(1)
 		return
 	if mode[0] == "play" and SaveManager.has_save_file():
@@ -130,6 +130,8 @@ func _ready() -> void:
 		await _verify_cave_cell(title)
 	elif mode[0] == "cave_return":
 		await _verify_cave_return(title)
+	elif mode[0] == "cave_retreat":
+		await _verify_cave_retreat()
 	elif mode[0] == "ledger":
 		await _verify_ledger_save(title)
 	elif mode[0] == "greyhaven_return":
@@ -1288,6 +1290,62 @@ func _fight_normally(manager: BattleManager) -> void:
 			manager.execute_action("item", unit, null, POTION)
 		else:
 			manager.execute_action("attack", manager.get_valid_targets(unit)[0])
+
+func _verify_cave_retreat() -> void:
+	TimeManager.pause_time()
+	GameState.reset_new_game()
+	GameState.player_stats["hp"] = 9
+	GameState.player_stats["mp"] = 0
+	InventoryManager.add_item(POTION, 1)
+	var elite := "goblin_caves_elite_01"
+	GameState.world_progress.completed_events.assign([
+		TRACE, TRACE_REPORTED, "dungeon_tutorial_seen", "encounter_" + REWARD_PATROL, "encounter_" + elite,
+	])
+	PATROL_STATE.record_defeat(REWARD_PATROL)
+	var deadline := int(PATROL_STATE.patrol_deadlines()[REWARD_PATROL])
+	get_tree().change_scene_to_file(CAVES)
+	await get_tree().scene_changed
+	if not _expect(SaveManager.save_new_game(), "The low-HP cave fixture has a working checkpoint"):
+		return
+	var cave := get_tree().current_scene
+	var objective := cave.get_node("HUD/Objective") as Label
+	await _wait_for_physics()
+	_expect("South exit (Z)" in objective.text and "Patrols optional" in objective.text and "(1/3)" in objective.text and objective.get_line_count() == 2, "Before the vault opens, the cave names the south exit and preserves the patrol/elite directions in two lines")
+
+	var player := cave.get_node("Gameplay/Player") as CharacterBody2D
+	await _walk_rescue_return(player, KEY_DOWN, 1145.0, 40)
+	_expect(player.position.y >= 1145.0, "Arrows reach the exit from the cave entrance")
+	_tap_key(KEY_Z)
+	await get_tree().scene_changed
+	if not _expect(get_tree().current_scene.scene_file_path == FOREST, "Z leaves the cave before the vault opens"):
+		return
+
+	get_tree().change_scene_to_file(TITLE)
+	await get_tree().scene_changed
+	(get_tree().current_scene.get("continue_button") as Button).pressed.emit()
+	await get_tree().scene_changed
+	var forest := get_tree().current_scene
+	if not _expect(forest.scene_file_path == FOREST, "Continue after retreat returns to the forest"):
+		return
+	player = forest.get_node("Gameplay/Player") as CharacterBody2D
+	_expect(player.position == Vector2(720, 529), "Continue places the party at the cave fork")
+	_send_key(KEY_RIGHT, true)
+	for _frame in range(30):
+		if player.position.x >= 750.0:
+			break
+		await get_tree().physics_frame
+	_send_key(KEY_RIGHT, false)
+	await _wait_for_physics()
+	_tap_key(KEY_Z)
+	await get_tree().scene_changed
+	cave = get_tree().current_scene
+	if not _expect(cave.scene_file_path == CAVES, "Z at the forest lantern re-enters the cave"):
+		return
+	player = cave.get_node("Gameplay/Player") as CharacterBody2D
+	_expect(player.position == Vector2(720, 1096) and not cave.has_node("DungeonTutorial"), "Re-entry returns to the cave entrance without replaying the tutorial")
+	_expect(GameState.player_stats.hp == 9 and GameState.player_stats.mp == 0 and InventoryManager.get_item_count(POTION) == 1, "Retreat, Continue, and re-entry preserve HP, MP, and supplies")
+	_expect(not cave.has_node("Gameplay/Encounter_" + REWARD_PATROL) and int(PATROL_STATE.patrol_deadlines().get(REWARD_PATROL, -1)) == deadline, "Retreat keeps the defeated patrol and its original respawn deadline")
+	_expect(not cave.has_node("Gameplay/Encounter_" + elite) and cave.has_node(CAVE_GUARD) and cave.get_node_or_null("Gameplay/LedgerCache") == null, "Retreat preserves partial elite progress without opening the vault")
 
 func _verify_cave_return(title: Node) -> void:
 	(title.get("continue_button") as Button).pressed.emit()
