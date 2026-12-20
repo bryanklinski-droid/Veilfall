@@ -177,9 +177,6 @@ func _enemy_act() -> void:
 			if intended.is_defeated() or intended.is_restrained or intended.grab_immunity_turns > 0:
 				_announce("The Goblin Scout's grab misses.")
 				unit_acted.emit(current_unit, "grab_missed")
-			elif intended.is_defending:
-				_announce("%s blocks the Goblin Scout's grab!" % get_combat_name(intended))
-				unit_acted.emit(current_unit, "grab_blocked")
 			else:
 				_grab(intended)
 		elif not _scout_windup_used and not target.is_restrained and target.grab_immunity_turns == 0:

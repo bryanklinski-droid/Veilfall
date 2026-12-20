@@ -320,7 +320,7 @@ func update_battle_display() -> void:
 		return
 	var threatened := battle_manager.scout_grab_target
 	scout_warning.visible = threatened != null and not threatened.is_defeated() and not battle_manager.battle_over
-	scout_warning.text = "Scout targets %s. Defend to block." % battle_manager.get_combat_name(threatened) if scout_warning.visible else ""
+	scout_warning.text = "Scout targets %s. Grab is unblockable." % battle_manager.get_combat_name(threatened) if scout_warning.visible else ""
 	_party_lines.clear()
 	for unit in battle_manager.party_units:
 		var tag := "  [GRABBED]" if unit.is_restrained else ""

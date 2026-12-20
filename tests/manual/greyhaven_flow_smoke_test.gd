@@ -599,7 +599,12 @@ func _verify_checkpoint_save(title: Node) -> void:
 	var aria := manager.party_units[0]
 	var hp_before := aria.current_hp
 	_expect(manager.execute_action("defend") and ui.scout_warning.visible, "The real Approach Scout announces its wind-up")
-	_expect(manager.execute_action("defend") and not aria.is_restrained and aria.current_hp == hp_before and not ui.scout_warning.visible, "Defend blocks the real Approach Scout before saving or reload")
+	_expect(manager.execute_action("defend") and aria.is_restrained and aria.current_hp == hp_before and not ui.scout_warning.visible, "The real Approach Scout grabs through Defend")
+	_expect(not manager.execute_action("attack", manager.enemy_units[0]) and manager.current_unit == aria, "The grabbed hero cannot attack or lose a turn by trying")
+	for _attempt in range(2):
+		if aria.is_restrained:
+			manager.execute_action("struggle")
+	_expect(not aria.is_restrained and _battle_focus_text() == "Attack", "Struggling free restores the normal battle actions")
 	# Leave the save in combat, then relaunch to test recovering the prior map.
 
 func _retry_scout(title: Node) -> void:
