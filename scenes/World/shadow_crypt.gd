@@ -116,7 +116,7 @@ func _refresh() -> void:
 			captain.capture_on_defeat = true
 			captain.position = Vector2(772, 328)
 			$Gameplay.add_child(captain)
-		objective.text = "Seal lifted. Press Z to challenge\nAldric Vane, the Crimson Captain."
+		objective.text = "North: challenge Aldric Vane (Z).\nSouth: return to the forest (Z)."
 	else:
 		_show_ward_objective(events)
 

@@ -78,7 +78,7 @@ func _update_objective() -> void:
 	elif CRYPT_CAPTAIN_DEFEATED in events:
 		objective.text = "Orders unread at the crypt banner.\nPress Z at the west lantern to return."
 	elif CRYPT_OPEN in events:
-		objective.text = "The crypt seal is open. The west lantern leads back inside."
+		objective.text = "The Shadow Crypt seal is open.\nPress Z at the west lantern to return."
 	elif CHAPTER_COMPLETE in GameState.world_progress.completed_events:
 		objective.text = "Shadow Crypt: press Z at the lantern on the west edge."
 	elif LEDGER in GameState.world_progress.completed_events:

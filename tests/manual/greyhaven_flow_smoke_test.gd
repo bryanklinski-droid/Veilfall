@@ -1620,6 +1620,36 @@ func _verify_crypt_open(title: Node) -> void:
 	var captain := crypt.get_node_or_null(CAPTAIN)
 	if not _expect(captain != null and _has_no_overhead_text(captain), "The captain awaits beyond the seal without a floating prompt"):
 		return
+	var objective := crypt.get_node("HUD/Objective") as Label
+	_expect("North: challenge Aldric Vane (Z)" in objective.text and "South: return to the forest (Z)" in objective.text and objective.get_line_count() == 2 and (crypt.get_node("HUD/Backdrop") as ColorRect).get_global_rect().encloses(objective.get_global_rect()), "The open crypt names both choices and fits them inside the HUD")
+	await _walk_rescue_return(player, KEY_DOWN, 835.0, 180)
+	if not _expect(player.position.y >= 835.0, "The south exit is walkable from the seal checkpoint"):
+		return
+	_tap_key(KEY_Z)
+	await get_tree().scene_changed
+	var forest := get_tree().current_scene
+	if not _expect(forest.scene_file_path == FOREST, "Z at the south exit returns to the forest"):
+		return
+	player = forest.get_node("Gameplay/Player") as CharacterBody2D
+	_expect(player.position == Vector2(720, 462) and "Press Z at the west lantern" in (forest.get_node("HUD/Objective") as Label).text, "The west fork shows the way back to the crypt")
+	await _walk_rescue_return(player, KEY_LEFT, 685.0, 30)
+	_tap_key(KEY_Z)
+	await get_tree().scene_changed
+	crypt = get_tree().current_scene
+	await _wait_for_physics()
+	if not _expect(crypt.scene_file_path == CRYPT and crypt.has_node(CAPTAIN) and (crypt.get_node("Bounds/Seal") as CollisionShape2D).disabled, "Re-entry keeps the seal open and Vane available"):
+		return
+	player = crypt.get_node("Gameplay/Player") as CharacterBody2D
+	_send_key(KEY_UP, true)
+	for _frame in range(200):
+		if player.position.y <= CAPTAIN_ENTRY.y:
+			break
+		await get_tree().physics_frame
+	_send_key(KEY_UP, false)
+	await _wait_for_physics()
+	if not _expect(player.position.y <= CAPTAIN_ENTRY.y, "Arrows lead back through the open seal to Vane"):
+		return
+	# Keep the exact boss approach checkpoint used by the next restart phase.
 	player.position = CAPTAIN_ENTRY
 	await _wait_for_physics()
 	_tap_key(KEY_Z)
