@@ -1352,6 +1352,25 @@ func _verify_cave_retreat() -> void:
 	_expect(not cave.has_node("Gameplay/Encounter_" + REWARD_PATROL) and int(PATROL_STATE.patrol_deadlines().get(REWARD_PATROL, -1)) == deadline, "Retreat keeps the defeated patrol and its original respawn deadline")
 	_expect(not cave.has_node("Gameplay/Encounter_" + elite) and cave.has_node(CAVE_GUARD) and cave.get_node_or_null("Gameplay/LedgerCache") == null, "Retreat preserves partial elite progress without opening the vault")
 
+func _verify_compact_vault_hud(caves: Node) -> void:
+	var hud := caves.get_node("HUD") as CanvasLayer
+	var viewport := SubViewport.new()
+	add_child(viewport)
+	hud.reparent(viewport, false)
+	for extent in [Vector2i(480, 270), Vector2i(640, 360)]:
+		viewport.size = extent
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var bounds := viewport.get_visible_rect()
+		var backdrop := (hud.get_node("Backdrop") as Control).get_rect()
+		var objective := (hud.get_node("Objective") as Label).get_rect()
+		var rescue := (hud.get_node("Rescue") as Label).get_rect()
+		var notice := (hud.get_node("VaultLootNotice") as Control).get_rect()
+		_expect(bounds.size == Vector2(extent) and bounds.encloses(backdrop) and bounds.encloses(notice), "Vault HUD and loot notice fit %s" % extent)
+		_expect(backdrop.grow(-8.0).encloses(rescue) and not objective.intersects(rescue) and not backdrop.intersects(notice), "Rescue instructions and loot notice have separate readable space at %s" % extent)
+	hud.reparent(caves, false)
+	viewport.queue_free()
+
 func _verify_cave_return(title: Node) -> void:
 	(title.get("continue_button") as Button).pressed.emit()
 	await get_tree().scene_changed
@@ -1388,6 +1407,7 @@ func _verify_cave_return(title: Node) -> void:
 	_expect(notice != null and notice.visible and (notice.get_node("Message") as Label).text == "Found: Large Potion x2", "The vault names the item and quantity in a separate notice")
 	_expect(objective.text == "Find the ledger at the violet stone (Z)." and rescue.visible and rescue.text == rescue_before, "Opening the chest preserves clean ledger and rescue directions")
 	if notice != null:
+		await _verify_compact_vault_hud(caves)
 		var notice_timer := notice.get_node("Timeout") as Timer
 		_expect(not notice_timer.is_stopped(), "The vault notice clears without blocking movement")
 		notice_timer.stop()

@@ -182,7 +182,7 @@ func _add_rescue() -> void:
 	if PATROL_STATE.rescued():
 		_open_holding_room()
 		return
-	$HUD/Backdrop.offset_bottom = 242
+	$HUD/Backdrop.offset_bottom = 213
 	$HUD/Rescue.visible = true
 	var latch := WAYPOINT.new()
 	latch.name = "CaptivesLatch"
