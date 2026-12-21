@@ -8,6 +8,8 @@ const LEDGER := "goblin_caves_ledger_recovered"
 const CHAPTER_COMPLETE := "greyhaven_chapter_one_complete"
 const CRYPT_ORDERS := "shadow_crypt_orders_read"
 const WATCH_SUPPLIES := 2
+const REPORT_MAX_WIDTH := 620.0
+const REPORT_MARGIN := 18.0
 const FOREST := "res://scenes/World/DarkForestTrail.tscn"
 const FOREST_ARRIVAL := Vector2(720, 575)
 const FOREST_TRACE := "dark_forest_trace_found"
@@ -41,6 +43,8 @@ func _ready() -> void:
 	_add_waypoint("EastTrail", "forest", Vector2(799, 575))
 	_add_waypoint("TavernDoor", "tavern", Vector2(648, 660))
 	TimeManager.day_changed.connect(_on_day_changed)
+	get_viewport().size_changed.connect(_fit_report)
+	_fit_report()
 	_update_objective()
 
 func _add_waypoint(node_name: String, id: String, at: Vector2) -> void:
@@ -102,8 +106,20 @@ func _open_report() -> void:
 func _open_note(speaker: String, line: String) -> void:
 	$HUD/Report/Lines/Speaker.text = speaker
 	$HUD/Report/Lines/Body.text = line
+	_fit_report()
+	_set_field_hud_visible(false)
 	report.show()
 	player.set_world_text_open(true)
+
+func _fit_report() -> void:
+	var half_width := minf(REPORT_MAX_WIDTH, get_viewport_rect().size.x - REPORT_MARGIN * 2.0) * 0.5
+	report.offset_left = -half_width
+	report.offset_right = half_width
+	report.offset_top = -181.0
+
+func _set_field_hud_visible(show_hud: bool) -> void:
+	for node_name in ["Backdrop", "AreaName", "Controls", "Objective"]:
+		($HUD.get_node(node_name) as Control).visible = show_hud
 
 func _input(event: InputEvent) -> void:
 	if report == null or not report.visible or not event is InputEventKey:
@@ -111,6 +127,7 @@ func _input(event: InputEvent) -> void:
 	if event.pressed and not event.echo and event.physical_keycode in [KEY_Z, KEY_X, KEY_ESCAPE]:
 		get_viewport().set_input_as_handled()
 		report.hide()
+		_set_field_hud_visible(true)
 		player.set_world_text_open(false)
 
 func _update_objective() -> void:

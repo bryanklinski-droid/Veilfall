@@ -888,6 +888,28 @@ func _verify_freya_absence(title: Node) -> void:
 	await get_tree().scene_changed
 	_expect(get_tree().current_scene.scene_file_path == CAVES and GameState.party == ["Aria"], "The main route reaches Goblin Caves without Freya")
 
+func _verify_compact_watch_report(gatehouse: Node, report: PanelContainer) -> void:
+	var window := get_tree().root
+	var original := window.content_scale_size
+	var original_aspect := window.content_scale_aspect
+	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+	var objective := gatehouse.get_node("HUD/Objective") as Label
+	for extent in [Vector2i(480, 270), Vector2i(640, 360)]:
+		window.content_scale_size = extent
+		for _frame in range(4):
+			await get_tree().process_frame
+		var bounds := window.get_visible_rect()
+		var panel := report.get_global_rect()
+		var speaker := (report.get_node("Lines/Speaker") as Label).get_global_rect()
+		var body := (report.get_node("Lines/Body") as Label).get_global_rect()
+		var hint := (report.get_node("Lines/CloseHint") as Label).get_global_rect()
+		_expect(bounds.size == Vector2(extent) and bounds.encloses(panel) and report.visible, "The watch dialogue fits inside %s" % extent)
+		_expect(panel.encloses(speaker) and panel.encloses(body) and panel.encloses(hint) and not speaker.intersects(body) and not hint.intersects(body), "The watch dialogue text and close hint do not overlap at %s" % extent)
+		_expect(not objective.visible, "The field objective does not compete with the watch dialogue at %s" % extent)
+	window.content_scale_size = original
+	window.content_scale_aspect = original_aspect
+	await get_tree().process_frame
+
 func _verify_briefing(title: Node) -> void:
 	(title.get("continue_button") as Button).pressed.emit()
 	await get_tree().scene_changed
@@ -1056,8 +1078,10 @@ func _verify_forest_return(title: Node) -> void:
 	_expect(GameState.world_progress.completed_events.count(TRACE_REPORTED) == 1, "Reporting the finding completes the investigation")
 	var body := gatehouse.get_node("HUD/Report/Lines/Body") as Label
 	_expect("east trail" in body.text and "Dark Forest" in body.text and "east fork" in body.text and "Goblin Caves" in body.text, "Blake tells the player which exit and which forest fork to use")
+	await _verify_compact_watch_report(gatehouse, gatehouse.get_node("HUD/Report"))
 	_tap_key(KEY_Z)
 	var objective := gatehouse.get_node("HUD/Objective") as Label
+	_expect(objective.visible, "Closing the watch report restores the field objective")
 	_expect(objective.text.begins_with("East trail to the Dark Forest") and "\nThen: east fork to Goblin Caves." in objective.text and objective.get_line_count() == 2, "The directions remain readable in two lines after closing the briefing")
 	_tap_key(KEY_Z)
 	_expect(GameState.world_progress.completed_events.count(TRACE_REPORTED) == 1, "Blake cannot repeat the same turn-in")
