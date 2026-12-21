@@ -338,7 +338,7 @@ func update_battle_display() -> void:
 	_layout_status()
 	_stage.refresh()
 
-func show_action_menu(unit: CombatUnit, focus_rescue := false) -> void:
+func show_action_menu(unit: CombatUnit, focus_action := "") -> void:
 	if unit == null or battle_manager == null or battle_manager.battle_over:
 		return
 	waiting_for_input = true
@@ -353,15 +353,19 @@ func show_action_menu(unit: CombatUnit, focus_rescue := false) -> void:
 		return
 	show_message(("%s's turn." if _short_screen else "%s's turn — choose an action.") % battle_manager.get_combat_name(unit))
 	_add_choice("Attack", Callable(self, "_choose_action").bind("attack"))
-	_add_choice("Skill", Callable(self, "_choose_action").bind("skill"))
-	_add_choice("Item", Callable(self, "_choose_action").bind("item"))
+	var skill := _add_choice("Skill", Callable(self, "_choose_action").bind("skill"))
+	var item := _add_choice("Item", Callable(self, "_choose_action").bind("item"))
+	if focus_action == "skill":
+		skill.grab_focus()
+	elif focus_action == "item":
+		item.grab_focus()
 	_add_choice("Defend", Callable(self, "_choose_action").bind("defend"))
 	for ally in battle_manager.party_units:
 		if ally.is_restrained and not ally.is_defeated():
 			var rescue := _add_choice("Rescue ally", Callable(self, "_choose_action").bind("rescue"))
 			_showing_rescue_action = true
 			_fit_primary_actions()
-			if focus_rescue:
+			if focus_action == "rescue":
 				rescue.grab_focus()
 			break
 
@@ -413,7 +417,7 @@ func _show_skills(focus_skill: SkillData = null) -> void:
 	var menu_hint := "Choose a skill."
 	if not can_cast:
 		menu_hint = "Not enough MP. %d MP available." % caster.current_mp if choices.get_child_count() > 0 else "No learned skills."
-	_add_back(_show_actions, menu_hint)
+	_add_back(_show_actions.bind("skill"), menu_hint)
 	if preferred != null:
 		preferred.grab_focus()
 
@@ -452,7 +456,7 @@ func _show_items(focus_item_id := "") -> void:
 			if item_id == focus_item_id:
 				preferred = choice
 	var menu_hint := "Choose an item." if choices.get_child_count() > 0 else "No usable consumables in your inventory."
-	_add_back(_show_actions, menu_hint)
+	_add_back(_show_actions.bind("item"), menu_hint)
 	if preferred != null:
 		preferred.grab_focus()
 
@@ -491,7 +495,7 @@ func _choose_target(action: String, targets: Array[CombatUnit]) -> void:
 	if action == "skill":
 		previous = _show_skills.bind(selected_skill)
 	elif action == "rescue":
-		previous = _show_actions.bind(true)
+		previous = _show_actions.bind("rescue")
 	if targets.is_empty():
 		show_message("No allies to free." if action == "rescue" else "No valid targets.")
 	else:
@@ -528,8 +532,8 @@ func _confirm_target(action: String, target: CombatUnit) -> void:
 	_clear_choices()
 	action_selected.emit(action, target)
 
-func _show_actions(focus_rescue := false) -> void:
-	show_action_menu(battle_manager.current_unit, focus_rescue)
+func _show_actions(focus_action := "") -> void:
+	show_action_menu(battle_manager.current_unit, focus_action)
 
 func _add_choice(text_value: String, callback: Callable, focus_message := "") -> Button:
 	var button := Button.new()
