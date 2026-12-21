@@ -34,7 +34,12 @@ func _ready() -> void:
 	for chest in [$Gameplay/RoadsideChest, $Gameplay/RuinChest]:
 		chest.looted.connect(_on_chest_looted.bind(chest))
 	_update_objective()
-	get_viewport().size_changed.connect(_fit_observation_panel)
+	var camera := $Gameplay/Player/Camera2D as Camera2D
+	camera.position.y = -62.0
+	camera.reset_smoothing()
+	camera.force_update_scroll()
+	_fit_field_hud()
+	get_viewport().size_changed.connect(_fit_field_hud)
 	SaveManager.save_game()
 
 func _prepare_reference_composition() -> void:
@@ -260,8 +265,6 @@ func _show_observation(message: String) -> void:
 		$HUD.add_child(observation_panel)
 		observation_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 		_fit_observation_panel()
-		observation_panel.offset_top = -106
-		observation_panel.offset_bottom = -32
 		observation_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var style := StyleBoxFlat.new()
 		style.bg_color = Color(0.055, 0.049, 0.044, 0.94)
@@ -277,6 +280,7 @@ func _show_observation(message: String) -> void:
 		observation_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		observation_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		observation_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		observation_label.add_theme_font_size_override("font_size", 14)
 		observation_label.add_theme_color_override("font_color", Color(0.97, 0.89, 0.74))
 		observation_panel.add_child(observation_label)
 		observation_timer = Timer.new()
@@ -287,12 +291,22 @@ func _show_observation(message: String) -> void:
 	observation_panel.show()
 	observation_timer.start(6.0)
 
+func _fit_field_hud() -> void:
+	var right := minf(555.0, get_viewport_rect().size.x - 18.0)
+	$HUD/Backdrop.offset_right = right
+	for label: Label in [$HUD/AreaName, $HUD/Subtitle, $HUD/Controls, objective_label]:
+		label.offset_right = right - 16.0
+	_fit_observation_panel()
+
 func _fit_observation_panel() -> void:
 	if observation_panel == null:
 		return
 	var half_width := minf(300.0, get_viewport_rect().size.x * 0.5 - 16.0)
 	observation_panel.offset_left = -half_width
 	observation_panel.offset_right = half_width
+	var compact := get_viewport_rect().size.y <= 360.0
+	observation_panel.offset_top = -76.0 if compact else -106.0
+	observation_panel.offset_bottom = -16.0 if compact else -32.0
 
 func _update_objective() -> void:
 	var hud := get_node_or_null("HUD")
@@ -300,8 +314,8 @@ func _update_objective() -> void:
 		return
 	if objective_label == null:
 		objective_label = Label.new()
-		objective_label.position = Vector2(39, 124)
-		objective_label.add_theme_font_size_override("font_size", 16)
+		objective_label.position = Vector2(39, 91)
+		objective_label.add_theme_font_size_override("font_size", 14)
 		objective_label.add_theme_color_override("font_color", Color(0.95, 0.85, 0.65))
 		hud.add_child(objective_label)
 	if not GameState.world_progress.completed_events.has(CHAPEL_SURVEY):

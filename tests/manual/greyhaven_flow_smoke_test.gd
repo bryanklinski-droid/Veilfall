@@ -243,6 +243,7 @@ func _play(title: Node) -> void:
 	var player := world.get_node_or_null("Gameplay/Player") as CharacterBody2D
 	var chest := world.get_node_or_null(CHEST) as Area2D
 	_expect_no_enemies(world, "New Game spawns no enemy encounters")
+	await _verify_compact_outskirts_hud(world, player)
 	await _verify_waypoint(world, player, NORTH_EXIT, "Survey the ruined chapel")
 	player.global_position = Vector2(990, 930)
 	await _wait_for_physics()
@@ -506,6 +507,34 @@ func _verify_crossroads_sign(world: Node, player: CharacterBody2D) -> void:
 	_expect(box.visible, "The sign can be read a second time")
 	_tap_key(KEY_X)
 	_expect(not box.visible and not bool(player.get("menu_open")), "X closes the directions without opening the menu")
+
+func _verify_compact_outskirts_hud(world: Node, player: CharacterBody2D) -> void:
+	var window := get_tree().root
+	var original := window.content_scale_size
+	var original_aspect := window.content_scale_aspect
+	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+	var camera := player.get_node("Camera2D") as Camera2D
+	var sprite := player.get_node("Sprite2D") as AnimatedSprite2D
+	var texture_size := sprite.sprite_frames.get_frame_texture(sprite.animation, sprite.frame).get_size()
+	for extent in [Vector2i(480, 270), Vector2i(640, 360)]:
+		window.content_scale_size = extent
+		await get_tree().process_frame
+		camera.reset_smoothing()
+		camera.force_update_scroll()
+		await get_tree().process_frame
+		var bounds := window.get_visible_rect()
+		var panel := (world.get_node("HUD/Backdrop") as Control).get_global_rect()
+		var player_area := sprite.get_global_transform_with_canvas() * Rect2(-texture_size / 2.0, texture_size)
+		_expect(bounds.size == Vector2(extent) and bounds.encloses(panel), "Outskirts field HUD fits at %s" % extent)
+		_expect(bounds.encloses(player_area) and not panel.intersects(player_area), "Outskirts field HUD leaves Aria visible at %s" % extent)
+		var previous := Rect2()
+		for label: Label in [world.get_node("HUD/AreaName"), world.get_node("HUD/Subtitle"), world.get_node("HUD/Controls"), world.get("objective_label")]:
+			var rect := label.get_global_rect()
+			_expect(panel.encloses(rect) and not rect.intersects(previous) and label.size.x >= label.get_combined_minimum_size().x, "Outskirts %s fits without overlap at %s" % [label.text, extent])
+			previous = rect
+	window.content_scale_size = original
+	window.content_scale_aspect = original_aspect
+	await get_tree().process_frame
 
 func _verify_compact_outskirts_message(panel: PanelContainer, heading: Control, is_modal: bool) -> void:
 	var window := get_tree().root
