@@ -3593,6 +3593,7 @@ func _verify_full_party_battle_layout() -> void:
 		for _frame in range(6):
 			await get_tree().process_frame
 		_check_six_party_battle_bounds(ui, "initial " + str(extent))
+	await _check_full_party_item_targets(ui, manager)
 	_tap_key(KEY_Z)
 	_tap_key(KEY_Z)
 	for _frame in range(6):
@@ -3646,3 +3647,39 @@ func _check_six_party_battle_bounds(ui: BattleUI, context: String) -> void:
 		var button := node as Button
 		if button != null:
 			_expect(bounds.intersection(scroll.get_global_rect()).encloses(button.get_global_rect()), "%s: %s fits %s inside %s" % [context, button.text, button.get_global_rect(), scroll.get_global_rect()])
+
+func _check_full_party_item_targets(ui: BattleUI, manager: BattleManager) -> void:
+	var window := get_tree().root
+	window.content_scale_size = Vector2i(480, 270)
+	for _frame in range(6):
+		await get_tree().process_frame
+	for member in manager.party_units:
+		member.current_hp -= 1
+	InventoryManager.items.clear()
+	InventoryManager.add_item(POTION, 1)
+	_tap_key(KEY_DOWN)
+	_tap_key(KEY_DOWN)
+	_tap_key(KEY_Z)
+	_tap_key(KEY_Z)
+	var scroll := ui.choices.get_parent() as ScrollContainer
+	_expect(ui.choices.get_child_count() == 7, "The potion lists all six hurt allies and Back")
+	for index in range(7):
+		for _frame in range(4):
+			await get_tree().process_frame
+		var button := window.gui_get_focus_owner() as Button
+		if button != null:
+			var font := button.get_theme_font("font")
+			var style_padding := button.get_theme_stylebox("normal").get_minimum_size()
+			var font_size := button.get_theme_font_size("font_size")
+			var one_line := font.get_string_size(button.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
+			var usable := button.size - style_padding
+			var wrapped := font.get_multiline_string_size(button.text, HORIZONTAL_ALIGNMENT_LEFT, usable.x, font_size)
+			_expect(scroll.get_global_rect().grow(0.5).encloses(button.get_global_rect()), "Focused target scrolls into view: " + button.text)
+			_expect(one_line.x <= usable.x or (button.autowrap_mode != TextServer.AUTOWRAP_OFF and wrapped.y <= usable.y + 0.5), "Focused target label is readable: %s (%s available, %s needed)" % [button.text, usable, wrapped])
+		if index < 6:
+			_tap_key(KEY_DOWN)
+	_tap_key(KEY_X)
+	_tap_key(KEY_X)
+	_expect(_battle_focus_text() == "Item" and InventoryManager.get_item_count(POTION) == 1, "Backing out does not use the potion")
+	_tap_key(KEY_UP)
+	_tap_key(KEY_UP)

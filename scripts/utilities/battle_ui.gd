@@ -455,7 +455,7 @@ func _choose_skill(skill: SkillData) -> void:
 		if healing <= 0:
 			continue
 		var label := "%s  %d/%d HP  (+%d HP)" % [battle_manager.get_combat_name(ally), ally.current_hp, ally.character_data.max_hp, healing]
-		_add_choice(label, Callable(self, "_confirm_target").bind("skill", ally))
+		_add_recovery_choice(label, Callable(self, "_confirm_target").bind("skill", ally))
 	show_message("Choose who to heal." if choices.get_child_count() > 0 else "No one needs healing.")
 	_add_back(_show_skills.bind(skill))
 
@@ -496,7 +496,7 @@ func _choose_item(item_id: String) -> void:
 		if recovery.y > 0:
 			stats.append("%d/%d MP" % [unit.current_mp, unit.character_data.max_mp])
 		var label := "%s  %s  (%s)" % [battle_manager.get_combat_name(unit), ", ".join(stats), BattleManager.format_recovery(recovery)]
-		_add_choice(label, Callable(self, "_confirm_target").bind("item", unit))
+		_add_recovery_choice(label, Callable(self, "_confirm_target").bind("item", unit))
 	show_message("Choose a target." if choices.get_child_count() > 0 else _no_item_target_message(item))
 	_add_back(_show_items.bind(item_id))
 
@@ -578,6 +578,12 @@ func _add_choice(text_value: String, callback: Callable, focus_message := "") ->
 	if not button.disabled and (focused == null or focused.get_parent() != choices):
 		button.grab_focus()
 	return button
+
+func _add_recovery_choice(label: String, callback: Callable) -> void:
+	var button := _add_choice(label, callback)
+	# Keep current vitals and the gain readable when a compact party narrows the picker.
+	button.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 func _add_back(callback: Callable, focus_message := "") -> Button:
 	_go_back = callback
