@@ -1237,6 +1237,7 @@ func _verify_cave_fight(title: Node) -> void:
 	_tap_key(KEY_Z)
 	await get_tree().process_frame
 	_expect(caves.get_node_or_null("DungeonTutorial") == null and not bool(player.get("world_text_open")), "Dismissal releases movement and stays acknowledged")
+	await _verify_compact_road_hud(caves, player, caves.get_node("Gameplay/BackToForest"), [])
 	var patrols := caves.get_node("Gameplay").get_children().filter(func(node: Node): return node is Area2D and str(node.name).begins_with("Encounter_"))
 	_expect(patrols.size() == 24, "The cave starts with 24 separate patrol encounters")
 	var lookup := caves.get_node("Gameplay/Encounter_goblin_caves_lookout_02") as Area2D
@@ -1579,8 +1580,10 @@ func _verify_cave_retreat() -> void:
 	_expect("South exit (Z)" in objective.text and "Patrols optional" in objective.text and "(1/3)" in objective.text and objective.get_line_count() == 2, "Before the vault opens, the cave names the south exit and preserves the patrol/elite directions in two lines")
 
 	var player := cave.get_node("Gameplay/Player") as CharacterBody2D
+	await _verify_compact_road_hud(cave, player, cave.get_node("Gameplay/BackToForest"), [])
 	await _walk_rescue_return(player, KEY_DOWN, 1145.0, 40)
 	_expect(player.position.y >= 1145.0, "Arrows reach the exit from the cave entrance")
+	await _verify_compact_road_hud(cave, player, cave.get_node("Gameplay/BackToForest"), [cave.get_node("EntryLantern")])
 	_tap_key(KEY_Z)
 	await get_tree().scene_changed
 	if not _expect(get_tree().current_scene.scene_file_path == FOREST, "Z leaves the cave before the vault opens"):

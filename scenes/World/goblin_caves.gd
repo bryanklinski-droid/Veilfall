@@ -78,8 +78,23 @@ func _ready() -> void:
 		_add_vault()
 		_add_rescue()
 	else:
+		_compact_patrol_hud()
 		$HUD/Objective.text = "South exit (Z). Patrols optional.\nNorth vault: defeat the elites (%d/3)." % elites_defeated
 	TUTORIAL.show_if_unseen(self, $Gameplay/Player)
+
+func _compact_patrol_hud() -> void:
+	# The vault and capture sequence have separate HUD layouts.
+	$HUD/Backdrop.offset_bottom = 117
+	$HUD/AreaName.offset_top = 20
+	$HUD/AreaName.add_theme_font_size_override("font_size", 22)
+	$HUD/Controls.offset_top = 46
+	$HUD/Controls.add_theme_font_size_override("font_size", 15)
+	$HUD/Objective.offset_top = 69
+	$HUD/Objective.add_theme_font_size_override("font_size", 15)
+	var camera := $Gameplay/Player/Camera2D as Camera2D
+	camera.offset.y = -39
+	camera.reset_smoothing()
+	camera.force_update_scroll()
 
 func _on_cave_clock_changed(_hour: int, _minute: int) -> void:
 	if get_tree().current_scene == self and not PATROL_STATE.rescued():
