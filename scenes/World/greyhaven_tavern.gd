@@ -5,6 +5,8 @@ const FREYA := preload("res://scenes/World/greyhaven_freya.gd")
 const FreyaStatus := GameState.FreyaTavernStatus
 const WAYPOINT := preload("res://scenes/World/greyhaven_waypoint.gd")
 const CHECKPOINT := Vector2(720, 431)
+const REPORT_MAX_WIDTH := 700.0
+const REPORT_MARGIN := 16.0
 const ANSWERS := [
 	"It's a job. I'll pay you later.",
 	"I saw violet veins in the chapel. Help me find out what's spreading.",
@@ -23,6 +25,8 @@ var choosing := false
 var option := 0
 
 func _ready() -> void:
+	get_viewport().size_changed.connect(_fit_report)
+	_fit_report()
 	selected_choice_style.bg_color = Color(0.29, 0.18, 0.081)
 	selected_choice_style.border_color = Color(0.91, 0.68, 0.34)
 	GameState.world_progress.current_scene = scene_file_path
@@ -78,8 +82,21 @@ func _offer() -> void:
 		body.text = "No more road talk tonight. I've had more than enough."
 		choices.hide()
 		hint.text = "Z / X  Close"
+	_set_field_hud_visible(false)
 	panel.show()
+	_fit_report()
 	player.set_world_text_open(true)
+
+func _fit_report() -> void:
+	var half_width := minf(REPORT_MAX_WIDTH, get_viewport_rect().size.x - REPORT_MARGIN * 2.0) * 0.5
+	panel.offset_left = -half_width
+	panel.offset_right = half_width
+	# Grow upward from the bottom margin using the wrapped content height.
+	panel.offset_top = panel.offset_bottom
+
+func _set_field_hud_visible(show_hud: bool) -> void:
+	for node_name in ["Backdrop", "AreaName", "Controls", "Objective"]:
+		($HUD.get_node(node_name) as Control).visible = show_hud
 
 func _draw_choice() -> void:
 	for i in range(ANSWERS.size()):
@@ -123,10 +140,13 @@ func _input(event: InputEvent) -> void:
 					SaveManager.save_game()
 					_update_objective()
 
+			_fit_report()
+
 func _close() -> void:
 	choosing = false
 	choices.hide()
 	panel.hide()
+	_set_field_hud_visible(true)
 	player.set_world_text_open(false)
 
 func _leave(_key: String) -> void:

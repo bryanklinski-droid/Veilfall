@@ -757,6 +757,7 @@ func _verify_tavern(title: Node) -> void:
 	var choices := panel.get_node_or_null("Lines/Choices") as VBoxContainer
 	if not _expect(choices != null and choices.visible, "Freya’s answers appear as separate rows"):
 		return
+	await _verify_compact_tavern_dialogue(tavern, panel, choices)
 	var first := choices.get_node("First") as PanelContainer
 	var second := choices.get_node("Second") as PanelContainer
 	var selected_style := first.get_theme_stylebox("panel")
@@ -774,6 +775,39 @@ func _verify_tavern(title: Node) -> void:
 	_tap_key(KEY_DOWN)
 	_tap_key(KEY_Z)
 	_expect(GameState.party.count("Freya") == 1 and not choices.visible, "Explaining the chapel clue convinces Freya to join")
+
+	await _verify_compact_tavern_dialogue(tavern, panel, choices)
+	_tap_key(KEY_Z)
+	_expect(not panel.visible and (tavern.get_node("HUD/Objective") as Label).visible, "Closing the response restores the tavern objective")
+
+func _verify_compact_tavern_dialogue(tavern: Node, panel: PanelContainer, choices: VBoxContainer) -> void:
+	var window := get_tree().root
+	var original := window.content_scale_size
+	var original_aspect := window.content_scale_aspect
+	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+	var labels: Array[Label] = [panel.get_node("Lines/Speaker"), panel.get_node("Lines/Body")]
+	var mode := "choices" if choices.visible else "response"
+	if choices.visible:
+		for row in choices.get_children():
+			labels.append(row.get_node("Text") as Label)
+	labels.append(panel.get_node("Lines/CloseHint") as Label)
+	for extent in [Vector2i(480, 270), Vector2i(640, 360)]:
+		window.content_scale_size = extent
+		for _frame in range(6):
+			await get_tree().process_frame
+		var viewport := window.get_visible_rect()
+		var bounds := panel.get_global_rect()
+		_expect(viewport.size == Vector2(extent) and viewport.encloses(bounds) and panel.visible, "Freya’s %s fit at %s (panel: %s)" % [mode, extent, bounds])
+		var previous_bottom := bounds.position.y
+		for label in labels:
+			var rect := label.get_global_rect()
+			_expect(bounds.encloses(rect) and rect.position.y >= previous_bottom and rect.size.y >= label.get_minimum_size().y, "%s fits without overlap at %s" % [label.get_path(), extent])
+			previous_bottom = rect.end.y
+		_expect(not (tavern.get_node("HUD/Objective") as Label).visible, "The tavern objective is hidden during %s at %s" % [mode, extent])
+	window.content_scale_size = original
+	window.content_scale_aspect = original_aspect
+	for _frame in range(4):
+		await get_tree().process_frame
 
 func _verify_tavern_save(title: Node) -> void:
 	(title.get("continue_button") as Button).pressed.emit()

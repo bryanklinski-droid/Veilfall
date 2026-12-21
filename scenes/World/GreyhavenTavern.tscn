@@ -17,16 +17,16 @@ border_width_left = 2
 border_width_top = 2
 border_width_right = 2
 border_width_bottom = 2
-content_margin_left = 20.0
-content_margin_right = 20.0
-content_margin_top = 12.0
-content_margin_bottom = 12.0
+content_margin_left = 12.0
+content_margin_right = 12.0
+content_margin_top = 6.0
+content_margin_bottom = 6.0
 
 [sub_resource type="StyleBoxFlat" id="choice"]
-content_margin_left = 12.0
-content_margin_top = 4.0
-content_margin_right = 12.0
-content_margin_bottom = 4.0
+content_margin_left = 8.0
+content_margin_top = 2.0
+content_margin_right = 8.0
+content_margin_bottom = 2.0
 bg_color = Color(0.084, 0.065, 0.047, 1)
 border_width_left = 1
 border_width_top = 1
@@ -122,7 +122,7 @@ anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
 offset_left = -350.0
-offset_top = -228.0
+offset_top = -18.0
 offset_right = 350.0
 offset_bottom = -18.0
 grow_horizontal = 2
@@ -131,23 +131,24 @@ theme_override_styles/panel = SubResource("report")
 
 [node name="Lines" type="VBoxContainer" parent="HUD/Report"]
 layout_mode = 2
-theme_override_constants/separation = 6
+theme_override_constants/separation = 4
 
 [node name="Speaker" type="Label" parent="HUD/Report/Lines"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.95,0.83,0.61,1)
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 19
 
 [node name="Body" type="Label" parent="HUD/Report/Lines"]
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_font_sizes/font_size = 20
+theme_override_font_sizes/font_size = 16
+theme_override_constants/line_spacing = 0
 autowrap_mode = 3
 
 [node name="Choices" type="VBoxContainer" parent="HUD/Report/Lines"]
 visible = false
 layout_mode = 2
-theme_override_constants/separation = 4
+theme_override_constants/separation = 3
 
 [node name="First" type="PanelContainer" parent="HUD/Report/Lines/Choices"]
 layout_mode = 2
@@ -155,7 +156,8 @@ theme_override_styles/panel = SubResource("choice")
 
 [node name="Text" type="Label" parent="HUD/Report/Lines/Choices/First"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 20
+theme_override_font_sizes/font_size = 16
+theme_override_constants/line_spacing = 0
 autowrap_mode = 3
 
 [node name="Second" type="PanelContainer" parent="HUD/Report/Lines/Choices"]
@@ -164,7 +166,8 @@ theme_override_styles/panel = SubResource("choice")
 
 [node name="Text" type="Label" parent="HUD/Report/Lines/Choices/Second"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 20
+theme_override_font_sizes/font_size = 16
+theme_override_constants/line_spacing = 0
 autowrap_mode = 3
 
 [node name="Third" type="PanelContainer" parent="HUD/Report/Lines/Choices"]
@@ -173,11 +176,12 @@ theme_override_styles/panel = SubResource("choice")
 
 [node name="Text" type="Label" parent="HUD/Report/Lines/Choices/Third"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 20
+theme_override_font_sizes/font_size = 16
+theme_override_constants/line_spacing = 0
 autowrap_mode = 3
 
 [node name="CloseHint" type="Label" parent="HUD/Report/Lines"]
 layout_mode = 2
 horizontal_alignment = 2
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 16
 text = "Z: Close"
