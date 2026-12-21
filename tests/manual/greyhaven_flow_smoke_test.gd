@@ -1197,6 +1197,28 @@ func _verify_unread_dungeon_warning() -> void:
 	var save: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SaveManager.SAVE_PATH))
 	_expect("dungeon_tutorial_seen" not in save.world_progress.completed_events, "Closing with the warning open keeps it unread in the checkpoint")
 
+func _verify_compact_dungeon_tutorial(panel: PanelContainer, warning: Label, advance: Button) -> void:
+	var window := get_tree().root
+	var original := window.content_scale_size
+	var original_aspect := window.content_scale_aspect
+	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+	for extent in [Vector2i(480, 270), Vector2i(640, 360)]:
+		window.content_scale_size = extent
+		for _frame in range(6):
+			await get_tree().process_frame
+		var bounds := window.get_visible_rect()
+		var card := panel.get_global_rect()
+		var body := warning.get_global_rect()
+		var button := advance.get_global_rect()
+		var title := (warning.get_parent().get_child(0) as Label).get_global_rect()
+		var hint := (advance.get_parent().get_child(0) as Label).get_global_rect()
+		_expect(bounds.size == Vector2(extent) and bounds.grow(-12.0).encloses(card), "Dungeon tutorial fits at %s (panel: %s)" % [extent, card])
+		_expect(card.encloses(title) and card.encloses(body) and card.encloses(hint) and card.encloses(button) and not title.intersects(body) and not body.intersects(hint) and not body.intersects(button) and not hint.intersects(button) and body.size.y >= warning.get_minimum_size().y, "The capture warning and both controls are fully readable at %s" % extent)
+		_expect(window.gui_get_focus_owner() == advance, "Resizing the dungeon warning preserves Continue focus at %s" % extent)
+	window.content_scale_size = original
+	window.content_scale_aspect = original_aspect
+	await get_tree().process_frame
+
 func _verify_cave_fight(title: Node) -> void:
 	(title.get("continue_button") as Button).pressed.emit()
 	await get_tree().scene_changed
@@ -1211,6 +1233,7 @@ func _verify_cave_fight(title: Node) -> void:
 	_expect("dangerous" in warning.text and "captured" in warning.text, "The tutorial explains dungeon capture")
 	var advance := tutorial.find_child("ContinueButton", true, false) as Button
 	_expect(advance != null and advance.text == "Continue (Z)" and get_viewport().gui_get_focus_owner() == advance, "The tutorial has a visible, focused Continue button")
+	await _verify_compact_dungeon_tutorial(tutorial.get_node("Panel") as PanelContainer, warning, advance)
 	_tap_key(KEY_Z)
 	await get_tree().process_frame
 	_expect(caves.get_node_or_null("DungeonTutorial") == null and not bool(player.get("world_text_open")), "Dismissal releases movement and stays acknowledged")

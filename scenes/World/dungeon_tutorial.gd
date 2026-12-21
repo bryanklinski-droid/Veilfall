@@ -1,6 +1,8 @@
 extends CanvasLayer
 
 const SEEN := "dungeon_tutorial_seen"
+const CARD_MAX_WIDTH := 600.0
+const CARD_MARGIN := 16.0
 
 var player: Node
 var panel: PanelContainer
@@ -28,37 +30,37 @@ func _ready() -> void:
 	panel.name = "Panel"
 	add_child(panel)
 	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	panel.offset_left = -300.0
-	panel.offset_right = 300.0
-	panel.offset_top = -132.0
-	panel.offset_bottom = 132.0
+	panel.offset_top = -116.0
+	panel.offset_bottom = 116.0
+	get_viewport().size_changed.connect(_fit_card)
+	_fit_card()
 
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.055, 0.045, 0.07, 1.0)
 	style.border_color = Color(0.66, 0.51, 0.30, 1.0)
 	style.set_border_width_all(2)
 	style.set_corner_radius_all(8)
-	style.content_margin_left = 23.0
-	style.content_margin_right = 23.0
-	style.content_margin_top = 16.0
-	style.content_margin_bottom = 16.0
+	style.content_margin_left = 16.0
+	style.content_margin_right = 16.0
+	style.content_margin_top = 12.0
+	style.content_margin_bottom = 12.0
 	panel.add_theme_stylebox_override("panel", style)
 
 	var content := VBoxContainer.new()
 	content.name = "Content"
-	content.add_theme_constant_override("separation", 9)
+	content.add_theme_constant_override("separation", 6)
 	panel.add_child(content)
 
 	var title := Label.new()
 	title.text = "DUNGEON TUTORIAL"
-	title.add_theme_font_size_override("font_size", 25)
+	title.add_theme_font_size_override("font_size", 22)
 	title.add_theme_color_override("font_color", Color(0.96, 0.81, 0.57))
 	content.add_child(title)
 
 	var body := Label.new()
 	body.name = "Body"
-	body.text = "Dungeons are dangerous. If you're defeated in one, you'll be captured.\n\nPress X outside combat to check party HP, MP, and potions."
-	body.add_theme_font_size_override("font_size", 20)
+	body.text = "Dungeons are dangerous. If you're defeated in one, you'll be captured.\nPress X outside combat to check party HP, MP, and potions."
+	body.add_theme_font_size_override("font_size", 18)
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(body)
 
@@ -81,6 +83,11 @@ func _ready() -> void:
 	actions.add_child(advance)
 	advance.pressed.connect(_dismiss)
 	advance.grab_focus()
+
+func _fit_card() -> void:
+	var half_width := minf(CARD_MAX_WIDTH, get_viewport().get_visible_rect().size.x - CARD_MARGIN * 2.0) * 0.5
+	panel.offset_left = -half_width
+	panel.offset_right = half_width
 
 func _input(event: InputEvent) -> void:
 	if not event is InputEventKey:
