@@ -550,7 +550,7 @@ func _verify_survey_save(title: Node) -> void:
 	_expect(GameState.world_progress.current_scene == APPROACH, "Travel records the new playable scene")
 	_expect(GameState.party == ["Aria"], "Solo Aria can enter the Approach")
 
-func _verify_compact_approach_hud(approach: Node, player: CharacterBody2D, waypoint: Node2D, landmarks: Array[Node2D]) -> void:
+func _verify_compact_road_hud(road: Node, player: CharacterBody2D, waypoint: Node2D, landmarks: Array[Node2D]) -> void:
 	var window := get_tree().root
 	var original := window.content_scale_size
 	var original_aspect := window.content_scale_aspect
@@ -565,17 +565,17 @@ func _verify_compact_approach_hud(approach: Node, player: CharacterBody2D, waypo
 		camera.force_update_scroll()
 		await get_tree().process_frame
 		var bounds := window.get_visible_rect()
-		var panel := (approach.get_node("HUD/Backdrop") as Control).get_rect()
-		var controls := (approach.get_node("HUD/Controls") as Label).get_rect()
-		var objective := (approach.get_node("HUD/Objective") as Label).get_rect()
+		var panel := (road.get_node("HUD/Backdrop") as Control).get_rect()
+		var controls := (road.get_node("HUD/Controls") as Label).get_rect()
+		var objective := (road.get_node("HUD/Objective") as Label).get_rect()
 		var player_area := sprite.get_global_transform_with_canvas() * Rect2(-texture_size / 2.0, texture_size)
 		var marker := waypoint.get_global_transform_with_canvas().origin
-		_expect(bounds.size == Vector2(extent) and bounds.encloses(player_area) and not panel.intersects(player_area), "The approach HUD leaves Aria visible at %s" % extent)
+		_expect(bounds.size == Vector2(extent) and bounds.encloses(player_area) and not panel.intersects(player_area), "The road HUD leaves Aria visible at %s" % extent)
 		_expect(bounds.has_point(marker) and not panel.has_point(marker), "%s interaction stays visible at %s" % [waypoint.name, extent])
 		for landmark in landmarks:
 			var center := landmark.get_global_transform_with_canvas().origin
 			_expect(bounds.has_point(center) and not panel.has_point(center), "%s stays visible at %s" % [landmark.name, extent])
-		_expect(bounds.encloses(panel) and panel.encloses(objective) and not controls.intersects(objective), "The approach directions fit the panel at %s" % extent)
+		_expect(bounds.encloses(panel) and panel.encloses(objective) and not controls.intersects(objective), "The road directions fit the panel at %s" % extent)
 	window.content_scale_size = original
 	window.content_scale_aspect = original_aspect
 	await get_tree().process_frame
@@ -596,7 +596,7 @@ func _verify_approach_save(title: Node) -> void:
 	_expect(_has_no_overhead_text(gate), "The checkpoint has no floating interaction label")
 	player.position = gate.position + Vector2(0, 45)
 	await _wait_for_physics()
-	await _verify_compact_approach_hud(approach, player, gate, [approach.get_node("WestLantern"), approach.get_node("EastLantern")])
+	await _verify_compact_road_hud(approach, player, gate, [approach.get_node("WestLantern"), approach.get_node("EastLantern")])
 	_tap_key(KEY_Z)
 	_expect(GameState.world_progress.completed_events.count(CHECKPOINT_EVENT) == 1, "Checking the gate completes the new objective")
 	var objective := approach.get_node("HUD/Objective") as Label
@@ -622,7 +622,7 @@ func _verify_checkpoint_save(title: Node) -> void:
 		return
 	player.position = SCOUT_ENTRY
 	await _wait_for_physics()
-	await _verify_compact_approach_hud(approach, player, scout, [scout.get_node("GoblinSprite")])
+	await _verify_compact_road_hud(approach, player, scout, [scout.get_node("GoblinSprite")])
 	_tap_key(KEY_Z)
 	await get_tree().scene_changed
 	_expect(get_tree().current_scene.scene_file_path == BATTLE, "Z on the tracks enters the actual scout battle")
@@ -733,6 +733,7 @@ func _verify_gatehouse(title: Node) -> void:
 	_expect("North: report to Captain Blake" in objective.text and "West lantern: tavern (Freya, optional)" in objective.text and objective.get_line_count() == 2, "Greyhaven gives a separate direction for the watch door and optional tavern")
 	player.position = Vector2(695, 660)
 	await _wait_for_physics()
+	await _verify_compact_road_hud(gatehouse, player, gatehouse.get_node("Gameplay/TavernDoor"), [gatehouse.get_node("TavernLantern")])
 	_tap_key(KEY_Z)
 	await get_tree().scene_changed
 	_expect(get_tree().current_scene.scene_file_path == TAVERN, "The west lantern leads to the tavern")
@@ -932,6 +933,7 @@ func _verify_briefing(title: Node) -> void:
 	_tap_key(KEY_Z)
 	player.position = Vector2(720, 410)
 	await _wait_for_physics()
+	await _verify_compact_road_hud(gatehouse, player, gatehouse.get_node("Gameplay/WatchDoor"), [gatehouse.get_node("WestLantern"), gatehouse.get_node("EastLantern")])
 	_check_early_report_save_failure(gatehouse, REPORT_EVENT)
 	_tap_key(KEY_Z)
 	_expect(report.visible and (report.get_node("Lines/Speaker") as Label).text == "Captain Blake", "Z opens Captain Blake's dialogue")
