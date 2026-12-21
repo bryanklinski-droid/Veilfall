@@ -2604,6 +2604,7 @@ func _verify_reward_retry(title: Node) -> void:
 		return
 	_expect("+8 XP total (+4 each)" in ui.message_label.text, "The XP split stays visible alongside the save warning")
 	_expect("Level up: Elara Lv. 2" in ui.message_label.text, "A level-up stays visible alongside a failed checkpoint warning")
+	await _verify_compact_reward_retry(ui)
 	_tap_key(KEY_DOWN)
 	_expect(_battle_focus_text() == "Continue Unsaved", "The unsaved path requires a separate choice")
 	_tap_key(KEY_UP)
@@ -2619,6 +2620,29 @@ func _verify_reward_retry(title: Node) -> void:
 	_tap_key(KEY_Z)
 	await get_tree().scene_changed
 	_expect(not get_tree().current_scene.has_node("Gameplay/Encounter_" + REWARD_PATROL), "The retried patrol only pays once and remains defeated")
+
+func _verify_compact_reward_retry(ui: BattleUI) -> void:
+	var window := get_tree().root
+	var original := window.content_scale_size
+	var original_aspect := window.content_scale_aspect
+	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+	var retry := ui.choices.get_child(0) as Button
+	var unsaved := ui.choices.get_child(1) as Button
+	var scroll := ui.choices.get_parent() as ScrollContainer
+	for extent in [Vector2i(480, 270), Vector2i(640, 360)]:
+		window.content_scale_size = extent
+		for _frame in range(6):
+			await get_tree().process_frame
+		var bounds := window.get_visible_rect()
+		var message := ui.message_label.get_global_rect()
+		var retry_rect := retry.get_global_rect()
+		var unsaved_rect := unsaved.get_global_rect()
+		var visible_choices := bounds.intersection(scroll.get_global_rect())
+		_expect(bounds.size == Vector2(extent) and bounds.encloses(message) and message.size.y >= ui.message_label.get_minimum_size().y, "Reward, level-up, and save warning fit at %s (%s)" % [extent, message])
+		_expect(visible_choices.encloses(retry_rect) and visible_choices.encloses(unsaved_rect) and not message.intersects(retry_rect) and not retry_rect.intersects(unsaved_rect) and window.gui_get_focus_owner() == retry, "Both save choices are visible with Retry focused at %s (%s, %s)" % [extent, retry_rect, unsaved_rect])
+	window.content_scale_size = original
+	window.content_scale_aspect = original_aspect
+	await get_tree().process_frame
 
 func _start_reward_patrol() -> BattleManager:
 	var manager := await _enter_cave_patrol()
