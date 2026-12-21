@@ -27,11 +27,12 @@ func _ready() -> void:
 	for point in [CHECKPOINT, Vector2(720, 529), CRYPT_FORK]:
 		if saved == [point.x, point.y]:
 			player.position = point
-			# Restored trail positions should be visible without a pan from the entrance.
-			var camera := player.get_node("Camera2D") as Camera2D
-			camera.reset_smoothing()
-			camera.force_update_scroll()
 			break
+	# Keep trail landmarks and Aria below the compact directions panel.
+	var camera := player.get_node("Camera2D") as Camera2D
+	camera.position.y = -68.0
+	camera.reset_smoothing()
+	camera.force_update_scroll()
 	if TRACE not in GameState.world_progress.completed_events:
 		_add_waypoint("OldTrailStone", "trace", Vector2(743, 377))
 	_add_waypoint("BackToGatehouse", "return", Vector2(720, 814))

@@ -933,6 +933,36 @@ func _verify_reported_save(title: Node) -> void:
 	_expect(forest.scene_file_path == FOREST, "The briefing opens the east trail to the Dark Forest")
 	_expect((forest.get_node("Gameplay/Player") as Node2D).position == Vector2(720, 742), "Arrival starts at the trail entrance")
 
+func _verify_compact_trail_hud(forest: Node, player: CharacterBody2D, waypoint: Node2D, landmark: Node2D) -> void:
+	var window := get_tree().root
+	var original := window.content_scale_size
+	var original_aspect := window.content_scale_aspect
+	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+	var camera := player.get_node("Camera2D") as Camera2D
+	var sprite := player.get_node("Sprite2D") as AnimatedSprite2D
+	var texture_size := sprite.sprite_frames.get_frame_texture(sprite.animation, sprite.frame).get_size()
+	for extent in [Vector2i(480, 270), Vector2i(640, 360)]:
+		window.content_scale_size = extent
+		await get_tree().process_frame
+		camera.reset_smoothing()
+		camera.force_update_scroll()
+		await get_tree().process_frame
+		var bounds := window.get_visible_rect()
+		var panel := (forest.get_node("HUD/Backdrop") as Control).get_rect()
+		var controls := (forest.get_node("HUD/Controls") as Label).get_rect()
+		var objective := (forest.get_node("HUD/Objective") as Label).get_rect()
+		var player_area := sprite.get_global_transform_with_canvas() * Rect2(-texture_size / 2.0, texture_size)
+		var marker := waypoint.get_global_transform_with_canvas().origin
+		_expect(bounds.size == Vector2(extent) and bounds.encloses(player_area) and not panel.intersects(player_area), "The trail HUD leaves Aria visible at %s" % extent)
+		var landmark_center := landmark.get_global_transform_with_canvas().origin
+		_expect(bounds.has_point(marker) and not panel.has_point(marker) and bounds.has_point(landmark_center) and not panel.has_point(landmark_center), "%s is visible next to Aria at %s" % [waypoint.name, extent])
+		_expect(bounds.encloses(panel) and panel.encloses(objective) and not controls.intersects(objective), "The trail directions fit the panel at %s" % extent)
+	window.content_scale_size = original
+	window.content_scale_aspect = original_aspect
+	await get_tree().process_frame
+	camera.reset_smoothing()
+	camera.force_update_scroll()
+
 func _verify_forest(title: Node) -> void:
 	(title.get("continue_button") as Button).pressed.emit()
 	await get_tree().scene_changed
@@ -947,6 +977,7 @@ func _verify_forest(title: Node) -> void:
 	_expect(_has_no_overhead_text(stone), "No floating prompt appears at the trail stone")
 	player.position = Vector2(720, 422)
 	await _wait_for_physics()
+	await _verify_compact_trail_hud(forest, player, stone, forest.get_node("TrailStone"))
 	_check_milestone_save_failure(forest, TRACE, "Trail finding not saved")
 	_tap_key(KEY_Z)
 	var objective := forest.get_node("HUD/Objective") as Label
@@ -1025,6 +1056,7 @@ func _verify_cave_trail(title: Node) -> void:
 	var player := forest.get_node("Gameplay/Player") as CharacterBody2D
 	player.position = Vector2(745, 529)
 	await _wait_for_physics()
+	await _verify_compact_trail_hud(forest, player, entrance, forest.get_node("CaveLantern"))
 	_tap_key(KEY_Z)
 	await get_tree().scene_changed
 	var caves := get_tree().current_scene
@@ -1630,6 +1662,7 @@ func _verify_crypt_trail(title: Node) -> void:
 	await _wait_for_physics()
 	var reach := player.get_node("InteractionArea") as Area2D
 	_expect(exit in reach.get_overlapping_areas(), "The northwest approach is inside the Crypt entrance range")
+	await _verify_compact_trail_hud(forest, player, exit, forest.get_node("CryptLantern"))
 	_tap_key(KEY_Z)
 	for _frame in range(10):
 		if get_tree().current_scene != forest and get_tree().current_scene != null:

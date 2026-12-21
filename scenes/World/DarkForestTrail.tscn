@@ -79,26 +79,27 @@ position = Vector2(720, 742)
 offset_left = 18.0
 offset_top = 18.0
 offset_right = 389.0
-offset_bottom = 155.0
+offset_bottom = 126.0
 color = Color(0.025, 0.023, 0.034, 0.87)
 mouse_filter = 2
 
 [node name="AreaName" type="Label" parent="HUD"]
 offset_left = 38.0
-offset_top = 29.0
+offset_top = 21.0
 offset_right = 372.0
-theme_override_font_sizes/font_size = 25
+theme_override_font_sizes/font_size = 22
 text = "DARK FOREST TRAIL"
 
 [node name="Controls" type="Label" parent="HUD"]
 offset_left = 39.0
-offset_top = 69.0
-theme_override_font_sizes/font_size = 12
+offset_top = 53.0
+theme_override_font_sizes/font_size = 15
 text = "ARROWS Move     Z Interact     X Menu"
 
 [node name="Objective" type="Label" parent="HUD"]
 offset_left = 39.0
-offset_top = 101.0
+offset_top = 75.0
 offset_right = 372.0
 theme_override_colors/font_color = Color(0.95,0.85,0.65,1)
+theme_override_font_sizes/font_size = 16
 autowrap_mode = 3
