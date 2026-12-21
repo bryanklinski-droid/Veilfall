@@ -380,7 +380,17 @@ func _verify_controls(player: CharacterBody2D, chest: Area2D) -> void:
 	var instructions := menu.get_node("Instructions") as Label
 	_expect("Battle supplies (up to)\nSmall Potion x0 · 50 HP\nLarge Potion x0 · 80 HP\nMana Potion x0 · 50 MP" in instructions.text, "The field menu distinguishes the three battle supplies, counts, and recovery limits")
 	var vitals_column := menu.get_node("PartyVitals") as Label
-	_expect(instructions.position.x + instructions.get_minimum_size().x + 4.0 <= vitals_column.position.x and instructions.get_minimum_size().y <= instructions.size.y, "The expanded supply labels fit without touching party vitals (%s inside %s)" % [instructions.get_minimum_size(), instructions.size])
+	_expect(vitals_column.visible and not instructions.visible, "The field menu opens to party status")
+	_tap_key(KEY_DOWN)
+	_tap_key(KEY_Z)
+	_expect(instructions.visible and not vitals_column.visible and instructions.get_minimum_size().y <= instructions.size.y, "Items opens a separate, fully visible supply page")
+	_tap_key(KEY_DOWN)
+	_tap_key(KEY_Z)
+	var skills := menu.get_node("SkillList") as Label
+	_expect(skills.visible and not instructions.visible and "Arcane Strike" in skills.text, "Skills shows Aria's learned starting skill")
+	_tap_key(KEY_UP)
+	_tap_key(KEY_Z)
+	_expect(instructions.visible and not skills.visible, "Keyboard can return directly to Items")
 	var original_minute := TimeManager.get_game_minute()
 	_expect(instructions.text.contains("Day %d, %s" % [TimeManager.current_day, TimeManager.get_time_string()]) and not instructions.text.contains("Days Remaining"), "The menu shows the real day and time instead of an inactive countdown")
 	TimeManager.set_time(14, 37)
