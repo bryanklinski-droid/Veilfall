@@ -53,6 +53,7 @@ const EXPECTED_GOLD := "user://greyhaven_flow_expected_gold.txt"
 const EXPECTED_POTIONS := "user://greyhaven_flow_expected_potions.txt"
 
 var failures := 0
+var _inspect_victory := false
 
 func _ready() -> void:
 	await get_tree().process_frame
@@ -74,7 +75,7 @@ func _ready() -> void:
 	reparent(tree.root)
 	# Most phases check the destination, not the result UI. Clear their
 	# results with the same input a player uses once synchronous assertions run.
-	if mode[0] not in ["reward_settlement", "reward_retry", "capture_result_quit", "battle_grab_choices"]:
+	if mode[0] not in ["reward_settlement", "reward_retry", "capture_result_quit", "battle_grab_choices", "level_earned"]:
 		tree.scene_changed.connect(_connect_result_for_flow)
 	tree.create_timer(100.0 if mode[0] == "cave_cell" else (26.0 if mode[0] in ["no_grind_route", "solo_route"] else 18.0)).timeout.connect(func() -> void:
 		push_error("Greyhaven flow timed out waiting for a scene.")
@@ -219,7 +220,8 @@ func _connect_result_for_flow() -> void:
 		return
 	var manager := battle.get_node("BattleManager") as BattleManager
 	manager.battle_ended.connect(func(_victory: bool, _rewards: Dictionary) -> void:
-		_continue_battle_for_flow.call_deferred(battle)
+		if not _inspect_victory:
+			_continue_battle_for_flow.call_deferred(battle)
 	, CONNECT_ONE_SHOT)
 
 func _continue_battle_for_flow(battle: Node) -> void:
@@ -2839,11 +2841,19 @@ func _verify_no_grind_route(solo: bool) -> void:
 					and previous_outcome.get_theme_font_size("font_size") >= ui.enemy_status_label.get_theme_font_size("font_size")
 				)
 		)
+	if not solo:
+		# Let the test inspect the live result before confirming it.
+		_inspect_victory = true
 	_fight_normally(manager)
 	if not solo:
 		_expect(strike_stayed_readable[0], "Arcane Strike retains its damage and readable wrapping after the next action")
 	if not _expect(manager.battle_over, "Normal combat actions finish the Captain fight without grinding"):
 		return
+	if not solo:
+		var ui := get_tree().current_scene.get_node("BattleUI") as BattleUI
+		await _verify_compact_victory_result(ui, ui.get("_party_status") as Label)
+		_inspect_victory = false
+		_tap_key(KEY_Z)
 	await get_tree().scene_changed
 	if not _expect(get_tree().current_scene.scene_file_path == CRYPT and CAPTAIN_CLEARED in GameState.world_progress.completed_events and not GameState.hero_captured, "The no-grind party wins and returns to the captain's chamber"):
 		return
@@ -3068,12 +3078,38 @@ func _verify_level_earned(title: Node) -> void:
 	_expect(vitals in party_status.text, "Victory keeps the battle's HP and MP values rather than replacing them with level-up values")
 	_expect(result.begins_with("VICTORY!  +8 XP  +4 gold"), "A solo victory shows one XP amount without a party split")
 	_expect("Level up: Aria Lv. 3" in result and "New skill: Restore (Aria)" in result, "The victory shows the earned level and newly unlocked Restore")
+	await _verify_compact_victory_result(ui, party_status)
+	_tap_key(KEY_Z)
 	await get_tree().scene_changed
 	var saved: Variant = JSON.parse_string(FileAccess.get_file_as_string(SaveManager.SAVE_PATH))
 	_expect(saved is Dictionary and int(saved.character_states.Aria.level) == 3 and int(saved.character_states.Aria.max_hp) > old_max_hp, "Victory banks level three and the increased max HP")
 	_expect(GameState.get_party_member("Aria").level == 3 and GameState.player_stats.level == 3, "The level survives leaving the battle scene")
 	_expect(int(saved.character_states.Aria.experience) == 4 and int(saved.player_stats.experience) == 4, "Four XP above the threshold carry into level three")
 
+
+func _verify_compact_victory_result(ui: BattleUI, party_status: Label) -> void:
+	var window := get_tree().root
+	var original := window.content_scale_size
+	var original_aspect := window.content_scale_aspect
+	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+	var advance := ui.choices.get_child(0) as Button
+	var scroll := ui.choices.get_parent() as ScrollContainer
+	for extent in [Vector2i(480, 270), Vector2i(640, 360)]:
+		window.content_scale_size = extent
+		for _frame in range(6):
+			await get_tree().process_frame
+		var bounds := window.get_visible_rect()
+		var result := ui.message_label.get_global_rect()
+		var button := advance.get_global_rect()
+		var status := party_status.get_global_rect()
+		var panel := scroll.get_parent().get_parent().get_parent() as PanelContainer
+		_expect(bounds.encloses(panel.get_global_rect()), "The complete victory panel fits at %s (%s)" % [extent, panel.get_global_rect()])
+		_expect(bounds.size == Vector2(extent) and bounds.encloses(result) and result.size.y >= ui.message_label.get_minimum_size().y, "The victory details fit at %s (%s)" % [extent, result])
+		_expect(bounds.intersection(scroll.get_global_rect()).encloses(button) and not result.intersects(button) and window.gui_get_focus_owner() == advance, "Continue stays visible and focused at %s (%s)" % [extent, button])
+		_expect(party_status.is_visible_in_tree() and bounds.encloses(status) and not result.intersects(status) and not button.intersects(status), "Battle HP and MP stay visible next to the result at %s" % extent)
+	window.content_scale_size = original
+	window.content_scale_aspect = original_aspect
+	await get_tree().process_frame
 
 func _verify_level_continue() -> void:
 	TimeManager.pause_time()

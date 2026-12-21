@@ -41,6 +41,7 @@ var _details: VBoxContainer
 var _stage := BATTLE_STAGE.new()
 var _action_scroll: ScrollContainer
 var _showing_rescue_action := false
+var _showing_result := false
 var _showing_save_retry := false
 var _battle_heading: Label
 
@@ -261,12 +262,19 @@ func _layout_screen() -> void:
 	message_label.add_theme_font_size_override("font_size", 14 if _short_screen else (17 if _compact else 19))
 	message_label.custom_minimum_size.y = 22.0 if _compact else 29.0
 	_fit_primary_actions()
-	_sidebar.visible = not (_showing_save_retry and _compact)
+	_layout_result_sidebar()
 	_recent_title.add_theme_font_size_override("font_size", 13)
 	for row in _recent_rows:
 		row.add_theme_font_size_override("font_size", 17)
 	_layout_status()
 	_refresh_combat_history()
+
+func _layout_result_sidebar() -> void:
+	# On compact results, vitals matter more than the defeated enemy and action log.
+	var compact_result := _showing_result and _compact
+	_sidebar.visible = not (_showing_save_retry and _compact)
+	_sidebar.size_flags_stretch_ratio = 0.75 if compact_result else 1.4
+	(enemy_status_label.get_parent() as Control).visible = not compact_result
 
 func _layout_status() -> void:
 	# The information panel is next to the commands, never over the sprites.
@@ -564,8 +572,8 @@ func _add_back(callback: Callable, focus_message := "") -> Button:
 	return _add_choice("Back", callback, focus_message)
 
 func _fit_primary_actions() -> void:
-	if _showing_save_retry and _compact:
-		# The result has only two choices; leave the rest of the room for the warning and rewards.
+	if _showing_result and _compact:
+		# Results have fewer choices than the combat menu. Keep the entire panel on screen.
 		_action_scroll.custom_minimum_size.y = choices.get_combined_minimum_size().y
 		return
 	var standard_height := 113.0 if _short_screen else (150.0 if _compact else 151.0)
@@ -573,8 +581,11 @@ func _fit_primary_actions() -> void:
 	_action_scroll.custom_minimum_size.y = maxf(standard_height, choices.get_combined_minimum_size().y) if _showing_rescue_action else standard_height
 
 func _clear_choices() -> void:
-	_showing_save_retry = false
-	_sidebar.show()
+	if _showing_result:
+		_showing_result = false
+		_showing_save_retry = false
+		_layout_result_sidebar()
+		_refresh_combat_history()
 	_showing_rescue_action = false
 	_fit_primary_actions()
 	_focus_enemy(null)
@@ -606,7 +617,7 @@ func _refresh_combat_history() -> void:
 	var extent := _screen_extent()
 	var compact := extent.y < COMPACT_HEIGHT or extent.x < 840.0
 	var shown := mini(1 if _short_screen else (2 if compact else RECENT_LIMIT), _recent_combat.size())
-	_recent_panel.visible = shown > 0
+	_recent_panel.visible = shown > 0 and not (_showing_result and _compact)
 	for index in range(_recent_rows.size()):
 		var row := _recent_rows[index]
 		row.visible = index < shown
@@ -621,10 +632,11 @@ func show_result(message: String, save_failed := false) -> void:
 	if save_failed:
 		_add_choice("Retry Save (Z)", _confirm_result.bind(true))
 		_add_choice("Continue Unsaved", _confirm_result.bind(false))
-		_showing_save_retry = true
-		_layout_screen()
 	else:
 		_add_choice("Continue (Z)", _confirm_result.bind(false))
+	_showing_result = true
+	_showing_save_retry = save_failed
+	_layout_screen()
 
 func _confirm_result(retry_save: bool) -> void:
 	if not waiting_for_input:
