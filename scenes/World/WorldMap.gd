@@ -34,6 +34,7 @@ func _ready() -> void:
 	for chest in [$Gameplay/RoadsideChest, $Gameplay/RuinChest]:
 		chest.looted.connect(_on_chest_looted.bind(chest))
 	_update_objective()
+	get_viewport().size_changed.connect(_fit_observation_panel)
 	SaveManager.save_game()
 
 func _prepare_reference_composition() -> void:
@@ -189,12 +190,18 @@ func _show_crossroads_directions() -> void:
 		_build_crossroads_panel()
 	if observation_panel != null:
 		observation_panel.hide()
+	_set_field_hud_visible(false)
 	crossroads_panel.show()
 	$Gameplay/Player.set_world_text_open(true)
 
 func _close_crossroads_directions() -> void:
 	crossroads_panel.hide()
+	_set_field_hud_visible(true)
 	$Gameplay/Player.set_world_text_open(false)
+
+func _set_field_hud_visible(shown: bool) -> void:
+	for control: Control in [$HUD/Backdrop, $HUD/Accent, $HUD/AreaName, $HUD/Subtitle, $HUD/Controls, objective_label]:
+		control.visible = shown
 
 func _build_crossroads_panel() -> void:
 	crossroads_panel = PanelContainer.new()
@@ -252,8 +259,7 @@ func _show_observation(message: String) -> void:
 		observation_panel.name = "LandmarkObservation"
 		$HUD.add_child(observation_panel)
 		observation_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-		observation_panel.offset_left = -300
-		observation_panel.offset_right = 300
+		_fit_observation_panel()
 		observation_panel.offset_top = -106
 		observation_panel.offset_bottom = -32
 		observation_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -280,6 +286,13 @@ func _show_observation(message: String) -> void:
 	observation_label.text = message
 	observation_panel.show()
 	observation_timer.start(6.0)
+
+func _fit_observation_panel() -> void:
+	if observation_panel == null:
+		return
+	var half_width := minf(300.0, get_viewport_rect().size.x * 0.5 - 16.0)
+	observation_panel.offset_left = -half_width
+	observation_panel.offset_right = half_width
 
 func _update_objective() -> void:
 	var hud := get_node_or_null("HUD")

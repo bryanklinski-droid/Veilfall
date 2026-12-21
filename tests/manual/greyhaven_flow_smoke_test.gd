@@ -493,18 +493,40 @@ func _verify_crossroads_sign(world: Node, player: CharacterBody2D) -> void:
 		var direction: String = expected.get_slice(" ", 0)
 		var destination := box.get_node_or_null("Roads/" + direction) as Label
 		_expect(destination != null and destination.text == expected, "The sign reads: " + expected)
+	await _verify_compact_outskirts_message(box, world.get_node("HUD/Backdrop"), true)
 	var before := player.global_position
 	_send_key(KEY_RIGHT, true)
 	await _wait_for_physics()
 	_send_key(KEY_RIGHT, false)
 	_expect(before.is_equal_approx(player.global_position), "Aria waits while the directions box is open")
 	_tap_key(KEY_Z)
-	_expect(not box.visible, "Z closes the directions box")
+	_expect(not box.visible and world.get_node("HUD/Backdrop").visible, "Z closes the directions box and restores the field HUD")
 	await _verify_arrow(player, KEY_RIGHT, Vector2.RIGHT, "Aria can walk again after closing the directions")
 	_tap_key(KEY_Z)
 	_expect(box.visible, "The sign can be read a second time")
 	_tap_key(KEY_X)
 	_expect(not box.visible and not bool(player.get("menu_open")), "X closes the directions without opening the menu")
+
+func _verify_compact_outskirts_message(panel: PanelContainer, heading: Control, is_modal: bool) -> void:
+	var window := get_tree().root
+	var original := window.content_scale_size
+	var original_aspect := window.content_scale_aspect
+	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+	for extent in [Vector2i(480, 270), Vector2i(640, 360)]:
+		window.content_scale_size = extent
+		for frame in range(3):
+			await get_tree().process_frame
+		var bounds := window.get_visible_rect()
+		var card := panel.get_global_rect()
+		_expect(bounds.size == Vector2(extent) and bounds.grow(-12).encloses(card), "%s fits inside the window at %s" % [panel.name, extent])
+		_expect(not heading.visible or not heading.get_global_rect().intersects(card), "%s does not cover the active directions HUD at %s" % [panel.name, extent])
+		var content := panel.get_child(0) as Control
+		_expect(card.encloses(content.get_global_rect()) and content.size.y >= content.get_combined_minimum_size().y, "%s fits all text and controls at %s" % [panel.name, extent])
+		if is_modal:
+			_expect(not heading.visible, "The crossroads card is the only active directions panel at %s" % extent)
+	window.content_scale_size = original
+	window.content_scale_aspect = original_aspect
+	await get_tree().process_frame
 
 func _verify_waypoint(world: Node, player: CharacterBody2D, node_path: String, expected_text: String) -> void:
 	var point := world.get_node_or_null(node_path) as Area2D
@@ -517,6 +539,8 @@ func _verify_waypoint(world: Node, player: CharacterBody2D, node_path: String, e
 	var note := world.get("observation_label") as Label
 	_expect(note != null and expected_text in note.text, "Z reads %s" % point.name)
 	_expect(get_tree().current_scene == world, "Inspecting the landmark never enters combat")
+	if note != null and (node_path == "Gameplay/ChapelThreshold" or node_path == "Gameplay/WaysideWell"):
+		await _verify_compact_outskirts_message(note.get_parent(), world.get_node("HUD/Backdrop"), false)
 
 func _verify_survey_save(title: Node) -> void:
 	var continue_button := title.get("continue_button") as Button
