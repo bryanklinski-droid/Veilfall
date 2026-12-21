@@ -17,6 +17,11 @@ func _ready() -> void:
 	if "GreyhavenApproach" not in GameState.world_progress.visited_areas:
 		GameState.world_progress.visited_areas.append("GreyhavenApproach")
 	_restore_arrival()
+	# Keep the checkpoint lanterns and the nearby Scout clear of the HUD.
+	var camera := $Gameplay/Player/Camera2D as Camera2D
+	camera.position.y = -72.0
+	camera.reset_smoothing()
+	camera.force_update_scroll()
 	var pending: Variant = GameState.world_progress.get("pending_encounter")
 	# Continue resumes before a fight that was quit partway through.
 	if pending is Dictionary and pending.get("id") == SCOUT:
