@@ -20,6 +20,7 @@ var observation_panel: PanelContainer
 var observation_label: Label
 var observation_timer: Timer
 var crossroads_panel: PanelContainer
+var _north_road_hud := false
 
 func _ready() -> void:
 	GameState.world_progress.current_scene = "res://scenes/World/WorldMap.tscn"
@@ -38,6 +39,7 @@ func _ready() -> void:
 	camera.position.y = -62.0
 	camera.reset_smoothing()
 	camera.force_update_scroll()
+	_north_road_hud = _at_north_road()
 	_fit_field_hud()
 	get_viewport().size_changed.connect(_fit_field_hud)
 	SaveManager.save_game()
@@ -205,8 +207,10 @@ func _close_crossroads_directions() -> void:
 	$Gameplay/Player.set_world_text_open(false)
 
 func _set_field_hud_visible(shown: bool) -> void:
-	for control: Control in [$HUD/Backdrop, $HUD/Accent, $HUD/AreaName, $HUD/Subtitle, $HUD/Controls, objective_label]:
+	for control: Control in [$HUD/Backdrop, $HUD/Accent, $HUD/Controls, objective_label]:
 		control.visible = shown
+	$HUD/AreaName.visible = shown and not _north_road_hud
+	$HUD/Subtitle.visible = shown and not _north_road_hud
 
 func _build_crossroads_panel() -> void:
 	crossroads_panel = PanelContainer.new()
@@ -291,11 +295,37 @@ func _show_observation(message: String) -> void:
 	observation_panel.show()
 	observation_timer.start(6.0)
 
+func _at_north_road() -> bool:
+	var at: Vector2 = $Gameplay/Player.global_position
+	var south_edge := 232.0 if _north_road_hud else 218.0
+	return at.y <= south_edge and absf(at.x - NORTH_ROAD.x) <= 200.0
+
+func _process(_delta: float) -> void:
+	var near_north := _at_north_road()
+	if near_north != _north_road_hud:
+		_north_road_hud = near_north
+		_fit_field_hud()
+
 func _fit_field_hud() -> void:
-	var right := minf(555.0, get_viewport_rect().size.x - 18.0)
+	# The camera can't follow Aria past the north map edge. Keep controls and
+	# directions off the road there instead of letting the top banner hide her.
+	var right := minf(198.0 if _north_road_hud else 555.0, get_viewport_rect().size.x - 18.0)
+	var bottom := 146.0 if _north_road_hud else 115.0
 	$HUD/Backdrop.offset_right = right
-	for label: Label in [$HUD/AreaName, $HUD/Subtitle, $HUD/Controls, objective_label]:
-		label.offset_right = right - 16.0
+	$HUD/Backdrop.offset_bottom = bottom
+	$HUD/Accent.offset_bottom = bottom
+	var controls := $HUD/Controls as Label
+	controls.text = "ARROWS Move   Z Interact\nX Menu" if _north_road_hud else "ARROWS Move     Z Interact     X Menu"
+	controls.offset_left = 30.0 if _north_road_hud else 39.0
+	controls.offset_top = 26.0 if _north_road_hud else 72.0
+	controls.offset_bottom = 66.0 if _north_road_hud else 91.0
+	objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if _north_road_hud else TextServer.AUTOWRAP_OFF
+	objective_label.offset_left = 30.0 if _north_road_hud else 39.0
+	objective_label.offset_top = 70.0 if _north_road_hud else 91.0
+	objective_label.offset_bottom = 138.0 if _north_road_hud else 111.0
+	for label: Label in [$HUD/AreaName, $HUD/Subtitle, controls, objective_label]:
+		label.offset_right = right - 10.0 if _north_road_hud else right - 16.0
+	_set_field_hud_visible(crossroads_panel == null or not crossroads_panel.visible)
 	_fit_observation_panel()
 
 func _fit_observation_panel() -> void:
