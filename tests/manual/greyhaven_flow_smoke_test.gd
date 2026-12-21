@@ -1159,6 +1159,37 @@ func _resume_capture_result(title: Node) -> void:
 	_tap_key(KEY_Z)
 	_expect(int(capture.get("rope_cuts", 0)) == 1 and player.world_text_open, "The first Z after loading loosens only one knot")
 
+func _verify_compact_escape_hud(room: Node, player: CharacterBody2D) -> void:
+	var window := get_tree().root
+	var original := window.content_scale_size
+	var original_aspect := window.content_scale_aspect
+	# Headless has a square host window; use the requested logical aspect.
+	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+	var camera := player.get_node("Camera2D") as Camera2D
+	for extent in [Vector2i(480, 270), Vector2i(640, 360)]:
+		window.content_scale_size = extent
+		await get_tree().process_frame
+		camera.force_update_scroll()
+		await get_tree().process_frame
+		var bounds := window.get_visible_rect()
+		var backdrop := (room.get_node("HUD/Backdrop") as Control).get_rect()
+		var objective := (room.get_node("HUD/Objective") as Label).get_rect()
+		var countdown := (room.get_node("HUD/Rescue") as Label).get_rect()
+		var sprite := player.get_node("Sprite2D") as AnimatedSprite2D
+		var texture_size := sprite.sprite_frames.get_frame_texture(sprite.animation, sprite.frame).get_size()
+		var player_area := sprite.get_global_transform_with_canvas() * Rect2(-texture_size / 2.0, texture_size)
+		var hatch := room.get_node("HoldingRoom/HatchArt") as Polygon2D
+		var hatch_area := hatch.get_global_transform_with_canvas() * Rect2(1044, 247, 42, 29)
+		var title := (room.get_node("HUD/AreaName") as Label).get_rect()
+		var controls := (room.get_node("HUD/Controls") as Label).get_rect()
+		_expect(bounds.size == Vector2(extent) and bounds.encloses(backdrop) and bounds.encloses(player_area) and not backdrop.intersects(player_area), "Aria is visible below the escape HUD at %s" % extent)
+		_expect(hatch.visible and bounds.encloses(hatch_area) and not backdrop.intersects(hatch_area), "The hatch is visible below the escape HUD at %s" % extent)
+		_expect(backdrop.encloses(objective) and backdrop.encloses(countdown) and not objective.intersects(countdown) and not title.intersects(countdown) and not controls.intersects(objective), "Retry directions and countdown have room at %s" % extent)
+	window.content_scale_size = original
+	window.content_scale_aspect = original_aspect
+	await get_tree().process_frame
+	camera.force_update_scroll()
+
 func _verify_cave_cell(title: Node) -> void:
 	seed(1721)
 	(title.get("continue_button") as Button).pressed.emit()
@@ -1183,6 +1214,7 @@ func _verify_cave_cell(title: Node) -> void:
 	var countdown := room.get_node("HUD/Rescue") as Label
 	_expect(captivity.rope_cuts == 0 and prisoner.world_text_open and "caught you" in objective.text, "When goblins return, the escape attempt resets")
 	_expect("0 / 3" in objective.text and countdown.text == "Goblins return in 20s", "The reset HUD keeps the knot count and fresh timer separate")
+	await _verify_compact_escape_hud(room, prisoner)
 	for _attempt in range(3):
 		_tap_key(KEY_Z)
 	_expect(not prisoner.world_text_open and captivity.rope_cuts == 3, "Three Z presses free Aria to move")

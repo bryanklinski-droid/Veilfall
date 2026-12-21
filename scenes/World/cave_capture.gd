@@ -41,14 +41,22 @@ func begin(cave: Node, capture: Dictionary) -> void:
 	_cave.get_node("HoldingRoom/HatchArt").show()
 	# Reuse the cave HUD, keeping directions and the deadline on distinct lines.
 	var hud := _cave.get_node("HUD")
-	hud.get_node("Backdrop").offset_bottom = 223
+	hud.get_node("Backdrop").offset_bottom = 119
+	var title := hud.get_node("AreaName") as Label
+	title.add_theme_font_size_override("font_size", 18)
+	title.offset_top = 23
+	title.offset_right = 200
 	_controls = hud.get_node("Controls")
-	_controls.add_theme_font_size_override("font_size", 16)
+	_controls.offset_top = 48
+	_controls.add_theme_font_size_override("font_size", 13)
 	_objective = hud.get_node("Objective")
-	_objective.add_theme_font_size_override("font_size", 18)
+	_objective.offset_top = 70
+	_objective.add_theme_font_size_override("font_size", 15)
 	_countdown = hud.get_node("Rescue")
-	_countdown.offset_top = 174
-	_countdown.add_theme_font_size_override("font_size", 22)
+	_countdown.offset_left = 204
+	_countdown.offset_top = 23
+	_countdown.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_countdown.add_theme_font_size_override("font_size", 15)
 	_countdown.show()
 	_refresh()
 
@@ -56,6 +64,8 @@ func _place_player_at_start() -> void:
 	_player.position = START
 	# A capture or retry is a teleport, not normal camera tracking.
 	var camera := _player.get_node("Camera2D") as Camera2D
+	# Leave room above Aria and the hatch for the escape HUD on short windows.
+	camera.offset.y = -50
 	camera.reset_smoothing()
 	camera.force_update_scroll()
 
