@@ -13,6 +13,11 @@ func _ready() -> void:
 	_add_point("LooseLatch", "latch", Vector2(720, 380))
 	_add_point("EscapeDoor", "door", Vector2(720, 814))
 	_refresh()
+	# Keep Aria and both interaction points clear of the HUD in short windows.
+	var camera := $Gameplay/Player/Camera2D as Camera2D
+	camera.offset.y = -50
+	camera.reset_smoothing()
+	camera.force_update_scroll()
 
 func _add_point(node_name: String, key: String, at: Vector2) -> void:
 	var point := WAYPOINT.new()

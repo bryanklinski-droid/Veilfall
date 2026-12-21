@@ -1284,6 +1284,35 @@ func _verify_cave_cell(title: Node) -> void:
 	_expect(GameState.party_gold > gold and GameState.party_experience > xp, "Cave victories grant gold and experience")
 	_expect(CAVE_CLEARED in GameState.world_progress.completed_events, "Beating the third elite permanently unlocks the vault")
 
+func _verify_compact_cell_hud(cell: Node, player: CharacterBody2D, waypoint: Node2D) -> void:
+	var window := get_tree().root
+	var original := window.content_scale_size
+	var original_aspect := window.content_scale_aspect
+	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+	var camera := player.get_node("Camera2D") as Camera2D
+	var sprite := player.get_node("Sprite2D") as AnimatedSprite2D
+	var texture_size := sprite.sprite_frames.get_frame_texture(sprite.animation, sprite.frame).get_size()
+	for extent in [Vector2i(480, 270), Vector2i(640, 360)]:
+		window.content_scale_size = extent
+		await get_tree().process_frame
+		camera.reset_smoothing()
+		camera.force_update_scroll()
+		await get_tree().process_frame
+		var bounds := window.get_visible_rect()
+		var panel := (cell.get_node("HUD/Backdrop") as Control).get_rect()
+		var controls := (cell.get_node("HUD/Controls") as Label).get_rect()
+		var objective := (cell.get_node("HUD/Objective") as Label).get_rect()
+		var player_area := sprite.get_global_transform_with_canvas() * Rect2(-texture_size / 2.0, texture_size)
+		var marker := waypoint.get_global_transform_with_canvas().origin
+		_expect(bounds.size == Vector2(extent) and bounds.encloses(player_area) and not panel.intersects(player_area), "The cell HUD leaves Aria visible at %s" % extent)
+		_expect(bounds.has_point(marker) and not panel.has_point(marker), "%s is visible next to Aria at %s" % [waypoint.name, extent])
+		_expect(bounds.encloses(panel) and panel.encloses(objective) and not controls.intersects(objective), "The cell directions fit the panel at %s" % extent)
+	window.content_scale_size = original
+	window.content_scale_aspect = original_aspect
+	await get_tree().process_frame
+	camera.reset_smoothing()
+	camera.force_update_scroll()
+
 func _escape_cell(cell: Node, check_retry := false) -> void:
 	var player := cell.get_node("Gameplay/Player") as CharacterBody2D
 	player.position = Vector2(720, 774)
@@ -1291,10 +1320,14 @@ func _escape_cell(cell: Node, check_retry := false) -> void:
 	_tap_key(KEY_Z)
 	var objective := cell.get_node("HUD/Objective") as Label
 	_expect(get_tree().current_scene == cell and "Exit locked" in objective.text and "north" in objective.text, "The locked cell exit points the player back to the latch")
+	if not check_retry:
+		await _verify_compact_cell_hud(cell, player, cell.get_node("Gameplay/EscapeDoor") as Node2D)
 	player.position = Vector2(720, 420)
 	await _wait_for_physics()
 	_tap_key(KEY_Z)
 	_expect("Latch released" in objective.text and "south to the lantern" in objective.text, "Z opens the latch and points to the lit exit")
+	if not check_retry:
+		await _verify_compact_cell_hud(cell, player, cell.get_node("Gameplay/LooseLatch") as Node2D)
 	player.position = Vector2(720, 774)
 	await _wait_for_physics()
 	if check_retry and not _check_escape_save_failure(cell):
