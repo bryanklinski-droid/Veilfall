@@ -3570,6 +3570,7 @@ func _battle_focus_text() -> String:
 	return button.text if button != null else ""
 
 func _verify_full_party_battle_layout() -> void:
+	seed(2531)
 	TimeManager.pause_time()
 	SaveManager.delete_save()
 	GameState.reset_new_game()
@@ -3601,9 +3602,37 @@ func _verify_full_party_battle_layout() -> void:
 		for _frame in range(6):
 			await get_tree().process_frame
 		_check_six_party_battle_bounds(ui, "after attack " + str(extent))
+	# Use the patrol's actual grab, not a manually opened rescue menu.
+	for _turn in range(90):
+		if manager.battle_over or _battle_has_rescue(ui):
+			break
+		var action := "wait" if manager.current_unit.is_restrained else "defend"
+		if not manager.execute_action(action):
+			break
+	if _expect(_battle_has_rescue(ui), "A live patrol grab exposes Rescue ally in the full party"):
+		for extent in [Vector2i(480, 270), Vector2i(640, 360)]:
+			window.content_scale_size = extent
+			for _frame in range(6):
+				await get_tree().process_frame
+			_check_six_party_battle_bounds(ui, "with Rescue " + str(extent))
+		window.content_scale_size = Vector2i(480, 270)
+		for _frame in range(6):
+			await get_tree().process_frame
+		var rescuer := manager.current_unit
+		for _step in range(4):
+			_tap_key(KEY_DOWN)
+		_expect(_battle_focus_text() == "Rescue ally", "All five commands remain reachable by keyboard")
+		_tap_key(KEY_Z)
+		_expect("[GRABBED]" in _battle_focus_text(), "Rescue still opens the grabbed ally picker")
+		_tap_key(KEY_X)
+		_expect(_battle_focus_text() == "Rescue ally" and manager.current_unit == rescuer, "Cancel restores Rescue focus without spending a turn")
+
 	window.content_scale_size = original
 	window.content_scale_aspect = original_aspect
 	await get_tree().process_frame
+
+func _battle_has_rescue(ui: BattleUI) -> bool:
+	return ui.choices.get_child_count() == 5 and (ui.choices.get_child(-1) as Button).text == "Rescue ally"
 
 func _check_six_party_battle_bounds(ui: BattleUI, context: String) -> void:
 	var bounds := get_viewport().get_visible_rect()

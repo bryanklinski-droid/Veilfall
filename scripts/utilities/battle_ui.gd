@@ -253,16 +253,10 @@ func _layout_screen() -> void:
 	_details.add_theme_constant_override("separation", 4 if _compact else 7)
 	_battle_heading.add_theme_font_size_override("font_size", 18 if _compact else 22)
 	keyboard_hint.add_theme_font_size_override("font_size", 14 if _compact else 15)
-	_stage.custom_minimum_size.y = 48.0 if _short_screen else (78.0 if extent.y < 400.0 else (108.0 if _compact else 210.0))
 	scout_warning.add_theme_font_size_override("font_size", 14 if _short_screen else 16)
 	for label in [_party_status, _party_status_extra, enemy_status_label]:
 		label.add_theme_font_size_override("font_size", 14 if _short_screen else (16 if _compact else 17))
 		label.add_theme_constant_override("line_spacing", 0)
-	choices.add_theme_constant_override("separation", 3 if _compact else 5)
-	for child in choices.get_children():
-		child.custom_minimum_size.y = 24 if _short_screen else (26 if _compact else 34)
-		child.add_theme_font_size_override("font_size", 14 if _short_screen else 18)
-	message_label.add_theme_font_size_override("font_size", 14 if _short_screen else (17 if _compact else 19))
 	message_label.custom_minimum_size.y = 22.0 if _compact else 29.0
 	_fit_primary_actions()
 	_layout_result_sidebar()
@@ -356,7 +350,7 @@ func update_battle_display() -> void:
 			elif unit.is_defending:
 				tag += "  [DEFENDING]"
 		_party_lines.append("%s    HP %d/%d   MP %d/%d%s" % [battle_manager.get_combat_name(unit), unit.current_hp, unit.character_data.max_hp, unit.current_mp, unit.character_data.max_mp, tag])
-		var short_tag := tag.replace("  [KNOCKED OUT]", " [KO]").replace("  [DEFENDING]", " [Def]").replace("  [GRABBED]", " [Grab]")
+		var short_tag := ("  [GRABBED]" if unit.is_restrained and not unit.is_defeated() else tag).replace("  [KNOCKED OUT]", " [KO]").replace("  [DEFENDING]", " [Def]").replace("  [GRABBED]", " [Grab]")
 		_party_compact_lines.append("%s %d/%d · %d/%d%s" % [battle_manager.get_combat_name(unit), unit.current_hp, unit.character_data.max_hp, unit.current_mp, unit.character_data.max_mp, short_tag])
 	var enemy_lines := PackedStringArray()
 	for unit in battle_manager.enemy_units:
@@ -590,6 +584,14 @@ func _add_back(callback: Callable, focus_message := "") -> Button:
 	return _add_choice("Back", callback, focus_message)
 
 func _fit_primary_actions() -> void:
+	# A fifth command must fit in the viewport before the player can discover it.
+	var tight_rescue := _short_screen and _showing_rescue_action
+	choices.add_theme_constant_override("separation", 1 if tight_rescue else (3 if _compact else 5))
+	_stage.custom_minimum_size.y = (40.0 if tight_rescue else 48.0) if _short_screen else (78.0 if _screen_extent().y < 400.0 else (108.0 if _compact else 210.0))
+	message_label.add_theme_font_size_override("font_size", 12 if tight_rescue else (14 if _short_screen else (17 if _compact else 19)))
+	for child in choices.get_children():
+		child.custom_minimum_size.y = 22 if tight_rescue else (24 if _short_screen else (26 if _compact else 34))
+		child.add_theme_font_size_override("font_size", 12 if tight_rescue else (14 if _short_screen else 18))
 	if _showing_result and _compact:
 		# Results have fewer choices than the combat menu. Keep the entire panel on screen.
 		_action_scroll.custom_minimum_size.y = choices.get_combined_minimum_size().y
