@@ -25,6 +25,7 @@ var choosing := false
 var option := 0
 
 func _ready() -> void:
+	($Gameplay/Player/Camera2D as Camera2D).offset.y = -62.0
 	get_viewport().size_changed.connect(_fit_report)
 	_fit_report()
 	selected_choice_style.bg_color = Color(0.29, 0.18, 0.081)

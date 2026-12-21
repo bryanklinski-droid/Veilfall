@@ -752,6 +752,8 @@ func _verify_tavern(title: Node) -> void:
 	var panel := tavern.get_node("HUD/Report") as PanelContainer
 	player.position = Vector2(728, 418)
 	await _wait_for_physics()
+	await _verify_compact_road_hud(tavern, player, recruit, [])
+	await _verify_compact_freya_sprite(tavern, player, recruit.get_node("FreyaSprite") as Sprite2D)
 	_tap_key(KEY_Z)
 	_expect(panel.visible and not GameState.party.has("Freya"), "Talking does not automatically recruit Freya")
 	var choices := panel.get_node_or_null("Lines/Choices") as VBoxContainer
@@ -779,6 +781,27 @@ func _verify_tavern(title: Node) -> void:
 	await _verify_compact_tavern_dialogue(tavern, panel, choices)
 	_tap_key(KEY_Z)
 	_expect(not panel.visible and (tavern.get_node("HUD/Objective") as Label).visible, "Closing the response restores the tavern objective")
+
+func _verify_compact_freya_sprite(tavern: Node, player: CharacterBody2D, sprite: Sprite2D) -> void:
+	var window := get_tree().root
+	var original := window.content_scale_size
+	var original_aspect := window.content_scale_aspect
+	var camera := player.get_node("Camera2D") as Camera2D
+	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+	for extent in [Vector2i(480, 270), Vector2i(640, 360)]:
+		window.content_scale_size = extent
+		await get_tree().process_frame
+		camera.reset_smoothing()
+		camera.force_update_scroll()
+		await get_tree().process_frame
+		var screen_sprite := sprite.get_global_transform_with_canvas() * sprite.get_rect()
+		var panel := (tavern.get_node("HUD/Backdrop") as Control).get_rect()
+		_expect(window.get_visible_rect().encloses(screen_sprite) and not panel.intersects(screen_sprite), "Freya's sprite is fully visible at %s" % extent)
+	window.content_scale_size = original
+	window.content_scale_aspect = original_aspect
+	await get_tree().process_frame
+	camera.reset_smoothing()
+	camera.force_update_scroll()
 
 func _verify_compact_tavern_dialogue(tavern: Node, panel: PanelContainer, choices: VBoxContainer) -> void:
 	var window := get_tree().root
@@ -829,6 +852,7 @@ func _verify_tavern_save(title: Node) -> void:
 	_tap_key(KEY_X)
 	player.position = Vector2(720, 774)
 	await _wait_for_physics()
+	await _verify_compact_road_hud(tavern, player, tavern.get_node("Gameplay/ReturnDoor"), [])
 	_tap_key(KEY_Z)
 	await get_tree().scene_changed
 	_expect(get_tree().current_scene.scene_file_path == GATEHOUSE, "The tavern door returns to Greyhaven")
