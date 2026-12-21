@@ -1641,6 +1641,41 @@ func _verify_crypt_trail(title: Node) -> void:
 	_expect(crypt.scene_file_path == CRYPT, "Z at the forest's west lantern enters Shadow Crypt")
 	_expect((crypt.get_node("Gameplay/Player") as Node2D).position == Vector2(720, 805), "The party enters at the south end")
 
+func _verify_compact_ward_hud(crypt: Node, player: CharacterBody2D, waypoint: Node2D) -> void:
+	var window := get_tree().root
+	var original := window.content_scale_size
+	var original_aspect := window.content_scale_aspect
+	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+	var camera := player.get_node("Camera2D") as Camera2D
+	var sprite := player.get_node("Sprite2D") as AnimatedSprite2D
+	var texture_size := sprite.sprite_frames.get_frame_texture(sprite.animation, sprite.frame).get_size()
+	var landmark_name := "Gate" if waypoint.name == &"NorthSeal" else ("WestStone" if waypoint.name == &"WestWard" else "EastStone")
+	var landmark := crypt.get_node(landmark_name) as Node2D
+	for extent in [Vector2i(480, 270), Vector2i(640, 360)]:
+		window.content_scale_size = extent
+		await get_tree().process_frame
+		camera.reset_smoothing()
+		camera.force_update_scroll()
+		await get_tree().process_frame
+		var bounds := window.get_visible_rect()
+		var panel := (crypt.get_node("HUD/Backdrop") as Control).get_rect()
+		var controls := (crypt.get_node("HUD/Controls") as Label).get_rect()
+		var objective := (crypt.get_node("HUD/Objective") as Label).get_rect()
+		var player_area := sprite.get_global_transform_with_canvas() * Rect2(-texture_size / 2.0, texture_size)
+		var progress := crypt.get_node("HUD/WardProgress") as Label
+		var heading := (crypt.get_node("HUD/AreaName") as Label).get_rect()
+		var tracker_fits := not progress.visible or (panel.encloses(progress.get_rect()) and not progress.get_rect().intersects(heading) and not progress.get_rect().intersects(controls) and not progress.get_rect().intersects(objective))
+		var marker := waypoint.get_global_transform_with_canvas().origin
+		_expect(bounds.size == Vector2(extent) and bounds.encloses(player_area) and not panel.intersects(player_area), "The crypt HUD leaves Aria visible at %s" % extent)
+		var landmark_center := landmark.get_global_transform_with_canvas().origin
+		_expect(bounds.has_point(marker) and not panel.has_point(marker) and bounds.has_point(landmark_center) and not panel.has_point(landmark_center), "%s is visible next to Aria at %s" % [waypoint.name, extent])
+		_expect(bounds.encloses(panel) and panel.encloses(objective) and not heading.intersects(controls) and not controls.intersects(objective) and tracker_fits, "The crypt directions and ward counter fit without overlap at %s" % extent)
+	window.content_scale_size = original
+	window.content_scale_aspect = original_aspect
+	await get_tree().process_frame
+	camera.reset_smoothing()
+	camera.force_update_scroll()
+
 func _verify_crypt_west(title: Node) -> void:
 	(title.get("continue_button") as Button).pressed.emit()
 	await get_tree().scene_changed
@@ -1656,8 +1691,10 @@ func _verify_crypt_west(title: Node) -> void:
 	_tap_key(KEY_Z)
 	_expect(not CRYPT_OPEN in GameState.world_progress.completed_events, "Pressing Z before activating the wards cannot open the seal")
 	_expect("Seal still locked" in (crypt.get_node("HUD/Objective") as Label).text and "0 / 2" in (crypt.get_node("HUD/WardProgress") as Label).text, "The seal explains the lock and shows zero wards quiet")
+	await _verify_compact_ward_hud(crypt, player, crypt.get_node("Gameplay/NorthSeal"))
 	player.position = Vector2(478, 572)
 	await _wait_for_physics()
+	await _verify_compact_ward_hud(crypt, player, crypt.get_node("Gameplay/WestWard"))
 	_check_milestone_save_failure(crypt, WEST_WARD, "Checkpoint not saved")
 	_tap_key(KEY_Z)
 	_tap_key(KEY_Z)
@@ -1680,6 +1717,7 @@ func _verify_crypt_east(title: Node) -> void:
 	_expect("Seal still locked" in hud.text and "east ward" in hud.text, "The north seal points to the remaining ward")
 	player.position = Vector2(962, 572)
 	await _wait_for_physics()
+	await _verify_compact_ward_hud(crypt, player, crypt.get_node("Gameplay/EastWard"))
 	_check_milestone_save_failure(crypt, EAST_WARD, "Checkpoint not saved")
 	var saved := FileAccess.get_file_as_string(SaveManager.SAVE_PATH)
 	await _use_world_z(crypt, Vector2(478, 572))
@@ -1690,6 +1728,7 @@ func _verify_crypt_east(title: Node) -> void:
 	_expect("Both wards" in (crypt.get_node("HUD/Objective") as Label).text and "2 / 2" in (crypt.get_node("HUD/WardProgress") as Label).text, "Two wards point the player back to the seal and show full progress")
 	player.position = Vector2(720, 464)
 	await _wait_for_physics()
+	await _verify_compact_ward_hud(crypt, player, crypt.get_node("Gameplay/NorthSeal"))
 	_tap_key(KEY_Z)
 	await _wait_for_physics()
 	_expect(GameState.world_progress.completed_events.count(CRYPT_OPEN) == 1, "Both wards let Z open the seal")

@@ -27,7 +27,6 @@ func _ready() -> void:
 		GameState.world_progress.erase("pending_encounter")
 	var saved: Variant = GameState.world_progress.get("return_position", [])
 	var player := $Gameplay/Player as CharacterBody2D
-	var entrance := player.position
 	for point in [WEST_CHECKPOINT, EAST_CHECKPOINT, GATE_CHECKPOINT]:
 		if saved == [point.x, point.y]:
 			player.position = point
@@ -37,11 +36,11 @@ func _ready() -> void:
 			var at := Vector2(float(saved[0]), float(saved[1]))
 			if Rect2(635, 247, 170, 187).has_point(at):
 				player.position = at
-	if player.position != entrance:
-		# A restored checkpoint should be in frame before normal tracking resumes.
-		var camera := player.get_node("Camera2D") as Camera2D
-		camera.reset_smoothing()
-		camera.force_update_scroll()
+	# Leave the approach to the ward and the seal visible below the HUD.
+	var camera := player.get_node("Camera2D") as Camera2D
+	camera.position.y = -74.0
+	camera.reset_smoothing()
+	camera.force_update_scroll()
 	_add_point("WestWard", WEST, Vector2(478, 531))
 	_add_point("EastWard", EAST, Vector2(962, 531))
 	if OPEN not in GameState.world_progress.completed_events:
@@ -94,7 +93,6 @@ func _refresh() -> void:
 	$Gate.visible = OPEN not in events
 	progress.visible = OPEN not in events
 	progress.text = "Wards quiet: %d / 2" % (int(WEST in events) + int(EAST in events))
-	$HUD/Backdrop.offset_bottom = 194 if progress.visible else 174
 	$Bounds/Seal.set_deferred("disabled", OPEN in events)
 	if OPEN in events:
 		var seal := $Gameplay.get_node_or_null("NorthSeal")
