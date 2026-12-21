@@ -3435,6 +3435,7 @@ func _verify_battle_keyboard() -> void:
 	await get_tree().scene_changed
 	if _expect(get_tree().current_scene.scene_file_path == CAVES, "Keyboard combat returns to the normal cave checkpoint"):
 		await _verify_paired_battle_keyboard()
+		await _verify_full_party_battle_layout()
 
 func _verify_paired_battle_keyboard() -> void:
 	var manager := await _enter_cave_patrol("goblin_caves_lookout_02")
@@ -3567,3 +3568,52 @@ func _visible_battle_history(ui: BattleUI) -> Array[String]:
 func _battle_focus_text() -> String:
 	var button := get_viewport().gui_get_focus_owner() as Button
 	return button.text if button != null else ""
+
+func _verify_full_party_battle_layout() -> void:
+	TimeManager.pause_time()
+	SaveManager.delete_save()
+	GameState.reset_new_game()
+	for name in ["Elara", "Lyra", "Selene", "Vivienne", "Freya"]:
+		GameState.recruit_companion(name)
+	GameState.world_progress.completed_events.append("dungeon_tutorial_seen")
+	get_tree().change_scene_to_file(CAVES)
+	await get_tree().scene_changed
+	var manager := await _enter_cave_patrol("goblin_caves_lookout_02")
+	if manager == null:
+		return
+	_expect(manager.party_units.size() == 6, "The real battle has all six party members")
+	var ui := get_tree().current_scene.get_node("BattleUI") as BattleUI
+	var window := get_tree().root
+	var original := window.content_scale_size
+	var original_aspect := window.content_scale_aspect
+	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+	for extent in [Vector2i(480, 270), Vector2i(640, 360)]:
+		window.content_scale_size = extent
+		for _frame in range(6):
+			await get_tree().process_frame
+		_check_six_party_battle_bounds(ui, "initial " + str(extent))
+	_tap_key(KEY_Z)
+	_tap_key(KEY_Z)
+	for _frame in range(6):
+		await get_tree().process_frame
+	for extent in [Vector2i(480, 270), Vector2i(640, 360)]:
+		window.content_scale_size = extent
+		for _frame in range(6):
+			await get_tree().process_frame
+		_check_six_party_battle_bounds(ui, "after attack " + str(extent))
+	window.content_scale_size = original
+	window.content_scale_aspect = original_aspect
+	await get_tree().process_frame
+
+func _check_six_party_battle_bounds(ui: BattleUI, context: String) -> void:
+	var bounds := get_viewport().get_visible_rect()
+	for label in [ui.get("_party_status"), ui.get("_party_status_extra"), ui.enemy_status_label, ui.keyboard_hint, ui.message_label]:
+		if label.visible:
+			_expect(bounds.encloses(label.get_global_rect()), "%s: %s fits %s within %s" % [context, label.text.replace("\n", " / "), label.get_global_rect(), bounds])
+	var recent := ui.get("_recent_panel") as PanelContainer
+	_expect(not recent.visible or bounds.encloses(recent.get_global_rect()), "%s: recent combat remains on screen (%s)" % [context, recent.get_global_rect()])
+	var scroll := ui.choices.get_parent() as ScrollContainer
+	for node in ui.choices.get_children():
+		var button := node as Button
+		if button != null:
+			_expect(bounds.intersection(scroll.get_global_rect()).encloses(button.get_global_rect()), "%s: %s fits %s inside %s" % [context, button.text, button.get_global_rect(), scroll.get_global_rect()])

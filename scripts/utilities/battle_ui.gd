@@ -19,6 +19,8 @@ var _status_groups: BoxContainer
 var _party_status: Label
 var _party_status_extra: Label
 var _party_lines: Array[String] = []
+var _party_compact_lines: Array[String] = []
+var _party_heading: Label
 var _lane: HBoxContainer
 var _compact := false
 var message_label: Label
@@ -147,6 +149,7 @@ func _build_ui() -> void:
 	_sidebar.add_child(_status_groups)
 
 	var party_group := _add_status_group("PARTY")
+	_party_heading = party_group.get_child(0) as Label
 	var party_columns := HBoxContainer.new()
 	party_columns.add_theme_constant_override("separation", PARTY_COLUMN_GAP)
 	party_group.add_child(party_columns)
@@ -276,17 +279,29 @@ func _layout_result_sidebar() -> void:
 	_sidebar.size_flags_stretch_ratio = 0.75 if compact_result else 1.4
 	(enemy_status_label.get_parent() as Control).visible = not compact_result
 
+func _dense_party_status() -> bool:
+	return _party_lines.size() > 3 and get_viewport().get_visible_rect().size.y < 400.0
+
 func _layout_status() -> void:
 	# The information panel is next to the commands, never over the sprites.
 	var available := (get_viewport().get_visible_rect().size.x - (46 if _compact else 62)) * (1.4 / 2.4)
-	var split := _party_lines.size() > 3
-	var cut := ceili(_party_lines.size() / 2.0) if split else _party_lines.size()
-	_party_status.text = "\n".join(_party_lines.slice(0, cut))
-	_party_status_extra.text = "\n".join(_party_lines.slice(cut))
+	var dense := _dense_party_status()
+	var lines := _party_compact_lines if dense else _party_lines
+	_party_heading.text = "PARTY  |  HP · MP" if dense else "PARTY"
+	var columns := _party_status.get_parent() as HBoxContainer
+	columns.add_theme_constant_override("separation", 8 if dense else PARTY_COLUMN_GAP)
+	for label in [_party_status, _party_status_extra, enemy_status_label]:
+		label.add_theme_font_size_override("font_size", 12 if dense else (14 if _short_screen else (16 if _compact else 17)))
+	for heading in [_party_heading, enemy_status_label.get_parent().get_child(0) as Label]:
+		heading.add_theme_font_size_override("font_size", 12 if dense else 17)
+	var split := lines.size() > 3
+	var cut := ceili(lines.size() / 2.0) if split else lines.size()
+	_party_status.text = "\n".join(lines.slice(0, cut))
+	_party_status_extra.text = "\n".join(lines.slice(cut))
 	var enemy_width := enemy_status_label.get_minimum_size().x
 	var party_width := _party_status.get_minimum_size().x
-	var extra_width := _party_status_extra.get_minimum_size().x + PARTY_COLUMN_GAP
-	if split and party_width + extra_width > available:
+	var extra_width := _party_status_extra.get_minimum_size().x + (8 if dense else PARTY_COLUMN_GAP)
+	if split and not dense and party_width + extra_width > available:
 		split = false
 		_party_status.text = "\n".join(_party_lines)
 		party_width = _party_status.get_minimum_size().x
@@ -332,6 +347,7 @@ func update_battle_display() -> void:
 	scout_warning.visible = threatened != null and not threatened.is_defeated() and not battle_manager.battle_over
 	scout_warning.text = "Scout targets %s. Grab is unblockable." % battle_manager.get_combat_name(threatened) if scout_warning.visible else ""
 	_party_lines.clear()
+	_party_compact_lines.clear()
 	for unit in battle_manager.party_units:
 		var tag := "  [GRABBED]" if unit.is_restrained else ""
 		if not battle_manager.battle_over:
@@ -340,6 +356,8 @@ func update_battle_display() -> void:
 			elif unit.is_defending:
 				tag += "  [DEFENDING]"
 		_party_lines.append("%s    HP %d/%d   MP %d/%d%s" % [battle_manager.get_combat_name(unit), unit.current_hp, unit.character_data.max_hp, unit.current_mp, unit.character_data.max_mp, tag])
+		var short_tag := tag.replace("  [KNOCKED OUT]", " [KO]").replace("  [DEFENDING]", " [Def]").replace("  [GRABBED]", " [Grab]")
+		_party_compact_lines.append("%s %d/%d · %d/%d%s" % [battle_manager.get_combat_name(unit), unit.current_hp, unit.character_data.max_hp, unit.current_mp, unit.character_data.max_mp, short_tag])
 	var enemy_lines := PackedStringArray()
 	for unit in battle_manager.enemy_units:
 		var tag := " [DEFEATED]" if unit.is_defeated() else ""
@@ -361,7 +379,7 @@ func show_action_menu(unit: CombatUnit, focus_action := "") -> void:
 		_add_choice("Wait and see", Callable(self, "_choose_action").bind("wait"))
 		_add_choice("Give up", Callable(self, "_choose_action").bind("give_up"))
 		return
-	show_message(("%s's turn." if _short_screen else "%s's turn — choose an action.") % battle_manager.get_combat_name(unit))
+	show_message(("%s's turn." if _short_screen or _dense_party_status() else "%s's turn — choose an action.") % battle_manager.get_combat_name(unit))
 	_add_choice("Attack", Callable(self, "_choose_action").bind("attack"))
 	var skill := _add_choice("Skill", Callable(self, "_choose_action").bind("skill"))
 	var item := _add_choice("Item", Callable(self, "_choose_action").bind("item"))
@@ -576,7 +594,7 @@ func _fit_primary_actions() -> void:
 		# Results have fewer choices than the combat menu. Keep the entire panel on screen.
 		_action_scroll.custom_minimum_size.y = choices.get_combined_minimum_size().y
 		return
-	var standard_height := 113.0 if _short_screen else (150.0 if _compact else 151.0)
+	var standard_height := 121.0 if _short_screen and _dense_party_status() else (113.0 if _short_screen else (150.0 if _compact else 151.0))
 	# Rescue is situational; don't make players scroll to discover it.
 	_action_scroll.custom_minimum_size.y = maxf(standard_height, choices.get_combined_minimum_size().y) if _showing_rescue_action else standard_height
 
@@ -616,10 +634,17 @@ func _refresh_combat_history() -> void:
 		return
 	var extent := _screen_extent()
 	var compact := extent.y < COMPACT_HEIGHT or extent.x < 840.0
-	var shown := mini(1 if _short_screen else (2 if compact else RECENT_LIMIT), _recent_combat.size())
+	var dense := _dense_party_status()
+	var shown := mini(1 if _short_screen or dense else (2 if compact else RECENT_LIMIT), _recent_combat.size())
+	_recent_title.visible = not dense
+	var panel_style := _recent_panel.get_theme_stylebox("panel") as StyleBoxFlat
+	for side in [SIDE_TOP, SIDE_BOTTOM]:
+		panel_style.set_content_margin(side, 2.0 if dense else 6.0)
 	_recent_panel.visible = shown > 0 and not (_showing_result and _compact)
 	for index in range(_recent_rows.size()):
 		var row := _recent_rows[index]
+		row.max_lines_visible = 1 if dense else 2
+		row.add_theme_font_size_override("font_size", 12 if dense else 17)
 		row.visible = index < shown
 		row.text = _recent_combat[index] if index < shown else ""
 
