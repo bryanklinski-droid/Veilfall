@@ -84,7 +84,10 @@ func _on_battle_ended(victory: bool, rewards: Dictionary) -> void:
 	if victory:
 		result = _victory_summary(rewards, level_ups)
 	elif captured:
-		result = "CAPTURED. The goblins take you to the holding room." if origin == GOBLIN_CAVE else "CAPTURED. The dungeon guards take you to a holding cell."
+		if origin == GOBLIN_CAVE:
+			result = "CAPTURED. The goblins take you to the holding room.\nContinue to start the escape timer."
+		else:
+			result = "CAPTURED. The dungeon guards take you to a holding cell."
 
 	var had_save_error := not saved
 	while not saved:

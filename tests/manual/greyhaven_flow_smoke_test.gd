@@ -1309,12 +1309,35 @@ func _quit_on_capture_result() -> void:
 		return
 	var ui := battle.get_node("BattleUI") as BattleUI
 	_expect("CAPTURED" in ui.message_label.text and _battle_focus_text() == "Continue (Z)", "The capture result is waiting for the player")
+	_expect("Continue to start the escape timer." in ui.message_label.text, "The cave defeat screen explains when the escape timer starts")
+	var advance := get_viewport().gui_get_focus_owner() as Button
+	await _verify_compact_cave_result(ui.message_label, advance)
 	var settled := FileAccess.get_file_as_string(SaveManager.SAVE_PATH)
 	await get_tree().create_timer(2.1).timeout
 	_expect(get_tree().current_scene == battle and not GameState.world_progress.dungeon_capture.has("escape_remaining"), "Reading the capture result does not start the escape countdown")
 	# Simulate the normal close notification without skipping the test output.
 	SaveManager.notification(NOTIFICATION_WM_CLOSE_REQUEST)
 	_expect(FileAccess.get_file_as_string(SaveManager.SAVE_PATH) == settled, "Closing on the capture result preserves the settled checkpoint")
+
+func _verify_compact_cave_result(message: Label, advance: Button) -> void:
+	var window := get_tree().root
+	var original := window.content_scale_size
+	var original_aspect := window.content_scale_aspect
+	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+	for extent in [Vector2i(480, 270), Vector2i(640, 360)]:
+		window.content_scale_size = extent
+		for _frame in range(6):
+			await get_tree().process_frame
+		var bounds := window.get_visible_rect()
+		var result := message.get_global_rect()
+		var button := advance.get_global_rect()
+		var scroll := advance.get_parent().get_parent() as ScrollContainer
+		_expect(bounds.size == Vector2(extent) and bounds.encloses(result) and result.size.y >= message.get_minimum_size().y, "Cave defeat text is fully visible at %s (text: %s)" % [extent, result])
+		_expect(bounds.encloses(button) and scroll.get_global_rect().encloses(button) and not result.intersects(button) and window.gui_get_focus_owner() == advance, "Continue stays visible and focused at %s (button: %s)" % [extent, button])
+		_expect(not GameState.world_progress.dungeon_capture.has("escape_remaining"), "Resizing the defeat screen does not start the escape timer")
+	window.content_scale_size = original
+	window.content_scale_aspect = original_aspect
+	await get_tree().process_frame
 
 func _resume_capture_result(title: Node) -> void:
 	_tap_key(KEY_Z)
