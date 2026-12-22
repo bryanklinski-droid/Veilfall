@@ -1,10 +1,92 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=26 format=3]
 
 [ext_resource type="Script" path="res://scripts/player/player_controller.gd" id="1_player"]
 [ext_resource type="Texture2D" path="res://assets/art/characters/aria_front.png" id="2_front"]
 [ext_resource type="Texture2D" path="res://assets/art/characters/aria_back.png" id="3_back"]
 [ext_resource type="Texture2D" path="res://assets/art/characters/aria_left.png" id="4_left"]
 [ext_resource type="Texture2D" path="res://assets/art/characters/aria_right.png" id="5_right"]
+
+[ext_resource type="Texture2D" path="res://assets/art/characters/aria_walk_atlas.png" id="6_walk"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_walk_0"]
+atlas = ExtResource("6_walk")
+region = Rect2(0, 0, 384, 544)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_walk_1"]
+atlas = ExtResource("6_walk")
+region = Rect2(384, 0, 384, 544)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_walk_2"]
+atlas = ExtResource("6_walk")
+region = Rect2(768, 0, 384, 544)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_walk_3"]
+atlas = ExtResource("6_walk")
+region = Rect2(1152, 0, 384, 544)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_walk_4"]
+atlas = ExtResource("6_walk")
+region = Rect2(0, 544, 384, 544)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_walk_5"]
+atlas = ExtResource("6_walk")
+region = Rect2(384, 544, 384, 544)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_walk_6"]
+atlas = ExtResource("6_walk")
+region = Rect2(768, 544, 384, 544)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_walk_7"]
+atlas = ExtResource("6_walk")
+region = Rect2(1152, 544, 384, 544)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_walk_8"]
+atlas = ExtResource("6_walk")
+region = Rect2(0, 1088, 384, 544)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_walk_9"]
+atlas = ExtResource("6_walk")
+region = Rect2(384, 1088, 384, 544)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_walk_10"]
+atlas = ExtResource("6_walk")
+region = Rect2(768, 1088, 384, 544)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_walk_11"]
+atlas = ExtResource("6_walk")
+region = Rect2(1152, 1088, 384, 544)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_walk_12"]
+atlas = ExtResource("6_walk")
+region = Rect2(0, 1632, 384, 544)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_walk_13"]
+atlas = ExtResource("6_walk")
+region = Rect2(384, 1632, 384, 544)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_walk_14"]
+atlas = ExtResource("6_walk")
+region = Rect2(768, 1632, 384, 544)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_walk_15"]
+atlas = ExtResource("6_walk")
+region = Rect2(1152, 1632, 384, 544)
+filter_clip = true
 
 [sub_resource type="SpriteFrames" id="SpriteFrames_aria"]
 animations = [{
@@ -28,25 +110,25 @@ animations = [{
 "name": &"idle_right",
 "speed": 1.0
 }, {
-"frames": [{"duration": 1.0, "texture": ExtResource("2_front")}],
+"frames": [{"duration": 1.0, "texture": SubResource("AtlasTexture_walk_0")}, {"duration": 1.0, "texture": SubResource("AtlasTexture_walk_1")}, {"duration": 1.0, "texture": SubResource("AtlasTexture_walk_2")}, {"duration": 1.0, "texture": SubResource("AtlasTexture_walk_3")}],
 "loop": true,
 "name": &"walk_down",
-"speed": 1.0
+"speed": 8.0
 }, {
-"frames": [{"duration": 1.0, "texture": ExtResource("3_back")}],
+"frames": [{"duration": 1.0, "texture": SubResource("AtlasTexture_walk_4")}, {"duration": 1.0, "texture": SubResource("AtlasTexture_walk_5")}, {"duration": 1.0, "texture": SubResource("AtlasTexture_walk_6")}, {"duration": 1.0, "texture": SubResource("AtlasTexture_walk_7")}],
 "loop": true,
 "name": &"walk_up",
-"speed": 1.0
+"speed": 8.0
 }, {
-"frames": [{"duration": 1.0, "texture": ExtResource("4_left")}],
+"frames": [{"duration": 1.0, "texture": SubResource("AtlasTexture_walk_8")}, {"duration": 1.0, "texture": SubResource("AtlasTexture_walk_9")}, {"duration": 1.0, "texture": SubResource("AtlasTexture_walk_10")}, {"duration": 1.0, "texture": SubResource("AtlasTexture_walk_11")}],
 "loop": true,
 "name": &"walk_left",
-"speed": 1.0
+"speed": 8.0
 }, {
-"frames": [{"duration": 1.0, "texture": ExtResource("5_right")}],
+"frames": [{"duration": 1.0, "texture": SubResource("AtlasTexture_walk_12")}, {"duration": 1.0, "texture": SubResource("AtlasTexture_walk_13")}, {"duration": 1.0, "texture": SubResource("AtlasTexture_walk_14")}, {"duration": 1.0, "texture": SubResource("AtlasTexture_walk_15")}],
 "loop": true,
 "name": &"walk_right",
-"speed": 1.0
+"speed": 8.0
 }]
 
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_player"]

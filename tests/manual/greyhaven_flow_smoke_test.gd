@@ -362,7 +362,37 @@ func _expect_no_enemies(world: Node, message: String) -> void:
 			encounters += 1
 	_expect(encounters == 0, message)
 
+func _verify_aria_walk_cycle(player: CharacterBody2D) -> void:
+	var sprite := player.get_node("Sprite2D") as AnimatedSprite2D
+	var original := player.global_position
+	var keys := [KEY_DOWN, KEY_UP, KEY_LEFT, KEY_RIGHT]
+	var directions := ["down", "up", "left", "right"]
+	for i in range(keys.size()):
+		player.global_position = Vector2(1000, 750)
+		await _wait_for_physics()
+		var animation := StringName("walk_" + directions[i])
+		var idle := StringName("idle_" + directions[i])
+		var frames := sprite.sprite_frames
+		_expect(frames.get_frame_count(animation) == 4 and frames.get_animation_loop(animation) and is_equal_approx(frames.get_animation_speed(animation), 8.0), "%s has four looping frames at the slower pace" % animation)
+		for j in range(4):
+			var texture := frames.get_frame_texture(animation, j) as AtlasTexture
+			_expect(texture != null and texture.region == Rect2(j * 384, i * 544, 384, 544) and texture.get_size() == Vector2(384, 544), "%s frame %d is an isolated, fixed-size atlas region" % [animation, j])
+		var seen: Array[int] = []
+		_send_key(keys[i], true)
+		for f in range(40):
+			await get_tree().physics_frame
+			if sprite.animation == animation and sprite.frame not in seen:
+				seen.append(sprite.frame)
+		_send_key(keys[i], false)
+		await _wait_for_physics()
+		_expect(seen.size() == 4, "Arrow movement plays every %s pose" % animation)
+		_expect(sprite.animation == idle and frames.get_frame_count(idle) == 1, "Releasing the arrow returns to the existing %s sprite" % idle)
+		_expect(sprite.position == Vector2(0, -35) and sprite.scale == Vector2(0.15, 0.15), "The cycle does not move or scale Aria's visual anchor")
+	player.global_position = original
+	await _wait_for_physics()
+
 func _verify_controls(player: CharacterBody2D, chest: Area2D) -> void:
+	await _verify_aria_walk_cycle(player)
 	await _verify_arrow(player, KEY_RIGHT, Vector2.RIGHT, "Right arrow moves Aria east")
 	await _verify_arrow(player, KEY_LEFT, Vector2.LEFT, "Left arrow moves Aria west")
 	await _verify_arrow(player, KEY_UP, Vector2.UP, "Up arrow moves Aria north")
