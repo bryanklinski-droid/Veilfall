@@ -373,13 +373,13 @@ func _verify_aria_walk_cycle(player: CharacterBody2D) -> void:
 		var animation := StringName("walk_" + directions[i])
 		var idle := StringName("idle_" + directions[i])
 		var frames := sprite.sprite_frames
-		_expect(frames.get_frame_count(animation) == 4 and frames.get_animation_loop(animation) and is_equal_approx(frames.get_animation_speed(animation), 8.0), "%s has four looping frames at the slower pace" % animation)
+		_expect(frames.get_frame_count(animation) == 4 and frames.get_animation_loop(animation) and is_equal_approx(frames.get_animation_speed(animation), 7.0 if i < 2 else 6.0), "%s has four looping frames at its direction-specific pace" % animation)
 		for j in range(4):
 			var texture := frames.get_frame_texture(animation, j) as AtlasTexture
 			_expect(texture != null and texture.region == Rect2(j * 384, i * 544, 384, 544) and texture.get_size() == Vector2(384, 544), "%s frame %d is an isolated, fixed-size atlas region" % [animation, j])
 		var seen: Array[int] = []
 		_send_key(keys[i], true)
-		for f in range(40):
+		for f in range(46):
 			await get_tree().physics_frame
 			if sprite.animation == animation and sprite.frame not in seen:
 				seen.append(sprite.frame)
