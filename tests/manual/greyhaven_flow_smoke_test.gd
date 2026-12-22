@@ -3439,6 +3439,7 @@ func _verify_battle_keyboard() -> void:
 		await _verify_full_party_low_mp_labels()
 		await _verify_full_party_scout_layout()
 		await _verify_full_party_victory()
+		await _verify_full_party_victory(true)
 
 func _verify_paired_battle_keyboard() -> void:
 	var manager := await _enter_cave_patrol("goblin_caves_lookout_02")
@@ -3784,11 +3785,12 @@ func _verify_full_party_scout_layout() -> void:
 	await get_tree().process_frame
 
 
-func _verify_full_party_victory() -> void:
+func _verify_full_party_victory(fail_save := false) -> void:
 	seed(2531)
 	TimeManager.pause_time()
 	SaveManager.delete_save()
 	GameState.reset_new_game()
+	InventoryManager.items.clear()
 	for name in ["Elara", "Lyra", "Selene", "Vivienne", "Freya"]:
 		GameState.recruit_companion(name)
 	for name in GameState.party:
@@ -3803,6 +3805,10 @@ func _verify_full_party_victory() -> void:
 	var manager := await _start_reward_patrol()
 	if manager == null:
 		return
+	var primary := FileAccess.get_file_as_string(SaveManager.SAVE_PATH)
+	var backup := FileAccess.get_file_as_string(SaveManager.BACKUP_PATH)
+	if fail_save and not _expect(DirAccess.make_dir_absolute(SaveManager.SAVE_STAGE) == OK, "Block the full-party victory checkpoint"):
+		return
 	_inspect_victory = true
 	_fight_normally(manager)
 	if not _expect(manager.battle_over, "The full party defeats a live cave patrol"):
@@ -3811,6 +3817,20 @@ func _verify_full_party_victory() -> void:
 	_expect("New skill: Restore (Aria)" in ui.message_label.text and "Loot: Small Potion x1" in ui.message_label.text, "The victory includes actual loot and Restore")
 	for name in GameState.party:
 		_expect("%s Lv. 3" % name in ui.message_label.text, "The victory names %s's earned level" % name)
+	if fail_save:
+		_expect("Checkpoint not saved" in ui.message_label.text and _battle_focus_text() == "Retry Save (Z)", "Full-party victory offers Retry Save")
+		await _verify_compact_reward_retry(ui)
+		var battle := get_tree().current_scene
+		var paid_gold := GameState.party_gold
+		var paid_exp := GameState.party_experience
+		_tap_key(KEY_Z)
+		_expect(get_tree().current_scene == battle and _battle_focus_text() == "Retry Save (Z)", "Retry stays on result if still blocked")
+		_expect(FileAccess.get_file_as_string(SaveManager.SAVE_PATH) == primary and FileAccess.get_file_as_string(SaveManager.BACKUP_PATH) == backup, "Both checkpoints are unchanged after failed save")
+		_expect(InventoryManager.get_item_count(POTION) == 1 and GameState.party_gold == paid_gold and GameState.party_experience == paid_exp, "Failed retry never duplicates full-party loot or XP")
+		_expect(DirAccess.remove_absolute(SaveManager.SAVE_STAGE) == OK, "Unblock the checkpoint write")
+		_tap_key(KEY_Z)
+		_expect(get_tree().current_scene == battle and "Checkpoint saved" in ui.message_label.text and _battle_focus_text() == "Continue (Z)", "Successful retry keeps the victory result open")
+		_expect(InventoryManager.get_item_count(POTION) == 1 and GameState.party_gold == paid_gold and GameState.party_experience == paid_exp, "Successful retry never duplicates full-party loot or XP")
 	await _verify_compact_victory_result(ui, ui.get("_party_status") as Label)
 	var window := get_tree().root
 	var original := window.content_scale_size

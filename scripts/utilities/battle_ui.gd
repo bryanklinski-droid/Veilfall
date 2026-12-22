@@ -278,7 +278,11 @@ func _layout_result_sidebar() -> void:
 	_lane.vertical = stacked_result
 	_lane.add_theme_constant_override("separation", 6 if stacked_result else 18)
 	_lane.move_child(_sidebar, 0 if stacked_result else 1)
-	_stage.visible = not stacked_result
+	# At the shortest size, save warnings and retry choices also take
+	# priority over the inactive battlefield and location heading.
+	var short_full_result := compact_result and _short_screen and _dense_party_status()
+	_stage.visible = not short_full_result
+	_battle_heading.get_parent().visible = not short_full_result
 	_sidebar.visible = not (_showing_save_retry and _compact)
 	_sidebar.size_flags_stretch_ratio = 0.75 if compact_result else 1.4
 	(enemy_status_label.get_parent() as Control).visible = not compact_result
@@ -625,6 +629,8 @@ func _fit_primary_actions() -> void:
 	var tight_choices := _short_screen and (_showing_rescue_action or (_showing_skill_list and _dense_party_status()))
 	choices.add_theme_constant_override("separation", 1 if tight_choices else (3 if _compact else 5))
 	_stage.custom_minimum_size.y = (40.0 if tight_choices else 48.0) if _short_screen else (78.0 if _screen_extent().y < 400.0 else (108.0 if _compact else 210.0))
+	if _showing_result and _compact and _dense_party_status() and not _short_screen:
+		_stage.custom_minimum_size.y = minf(_stage.custom_minimum_size.y, 56.0)
 	message_label.add_theme_font_size_override("font_size", 12 if tight_choices or _stacked_result() else (14 if _short_screen else (17 if _compact else 19)))
 	for child in choices.get_children():
 		child.custom_minimum_size.y = 22 if tight_choices else (24 if _short_screen else (26 if _compact else 34))
