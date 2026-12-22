@@ -21,7 +21,7 @@ var _party_status_extra: Label
 var _party_lines: Array[String] = []
 var _party_compact_lines: Array[String] = []
 var _party_heading: Label
-var _lane: HBoxContainer
+var _lane: BoxContainer
 var _compact := false
 var message_label: Label
 var keyboard_hint: Label
@@ -134,7 +134,7 @@ func _build_ui() -> void:
 	menu_frame.add_theme_stylebox_override("panel", frame_style)
 	_column.add_child(menu_frame)
 
-	_lane = HBoxContainer.new()
+	_lane = BoxContainer.new()
 	_lane.add_theme_constant_override("separation", 18)
 	menu_frame.add_child(_lane)
 	_details = VBoxContainer.new()
@@ -271,9 +271,20 @@ func _layout_screen() -> void:
 func _layout_result_sidebar() -> void:
 	# On compact results, vitals matter more than the defeated enemy and action log.
 	var compact_result := _showing_result and _compact
+	# A six-member result needs the full width for reward and level-up text.
+	# The combat stage is no longer interactive, so reclaim its height only
+	# for the shortest full-party result. Keep vitals above the Continue row.
+	var stacked_result := _stacked_result()
+	_lane.vertical = stacked_result
+	_lane.add_theme_constant_override("separation", 6 if stacked_result else 18)
+	_lane.move_child(_sidebar, 0 if stacked_result else 1)
+	_stage.visible = not stacked_result
 	_sidebar.visible = not (_showing_save_retry and _compact)
 	_sidebar.size_flags_stretch_ratio = 0.75 if compact_result else 1.4
 	(enemy_status_label.get_parent() as Control).visible = not compact_result
+
+func _stacked_result() -> bool:
+	return _showing_result and _compact and _short_screen and _dense_party_status() and not _showing_save_retry
 
 func _dense_party_status() -> bool:
 	return _party_lines.size() > 3 and get_viewport().get_visible_rect().size.y < 400.0
@@ -614,7 +625,7 @@ func _fit_primary_actions() -> void:
 	var tight_choices := _short_screen and (_showing_rescue_action or (_showing_skill_list and _dense_party_status()))
 	choices.add_theme_constant_override("separation", 1 if tight_choices else (3 if _compact else 5))
 	_stage.custom_minimum_size.y = (40.0 if tight_choices else 48.0) if _short_screen else (78.0 if _screen_extent().y < 400.0 else (108.0 if _compact else 210.0))
-	message_label.add_theme_font_size_override("font_size", 12 if tight_choices else (14 if _short_screen else (17 if _compact else 19)))
+	message_label.add_theme_font_size_override("font_size", 12 if tight_choices or _stacked_result() else (14 if _short_screen else (17 if _compact else 19)))
 	for child in choices.get_children():
 		child.custom_minimum_size.y = 22 if tight_choices else (24 if _short_screen else (26 if _compact else 34))
 		child.add_theme_font_size_override("font_size", 12 if tight_choices else (14 if _short_screen else 18))

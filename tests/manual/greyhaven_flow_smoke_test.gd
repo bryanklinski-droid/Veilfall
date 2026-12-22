@@ -3438,6 +3438,7 @@ func _verify_battle_keyboard() -> void:
 		await _verify_full_party_battle_layout()
 		await _verify_full_party_low_mp_labels()
 		await _verify_full_party_scout_layout()
+		await _verify_full_party_victory()
 
 func _verify_paired_battle_keyboard() -> void:
 	var manager := await _enter_cave_patrol("goblin_caves_lookout_02")
@@ -3781,3 +3782,58 @@ func _verify_full_party_scout_layout() -> void:
 	window.content_scale_size = original
 	window.content_scale_aspect = original_aspect
 	await get_tree().process_frame
+
+
+func _verify_full_party_victory() -> void:
+	seed(2531)
+	TimeManager.pause_time()
+	SaveManager.delete_save()
+	GameState.reset_new_game()
+	for name in ["Elara", "Lyra", "Selene", "Vivienne", "Freya"]:
+		GameState.recruit_companion(name)
+	for name in GameState.party:
+		var member := GameState.get_party_member(name)
+		member.level = 2
+		member.experience = 199
+	GameState.player_stats["level"] = 2
+	GameState.player_stats["experience"] = 199
+	GameState.world_progress.completed_events.append("dungeon_tutorial_seen")
+	get_tree().change_scene_to_file(CAVES)
+	await get_tree().scene_changed
+	var manager := await _start_reward_patrol()
+	if manager == null:
+		return
+	_inspect_victory = true
+	_fight_normally(manager)
+	if not _expect(manager.battle_over, "The full party defeats a live cave patrol"):
+		return
+	var ui := get_tree().current_scene.get_node("BattleUI") as BattleUI
+	_expect("New skill: Restore (Aria)" in ui.message_label.text and "Loot: Small Potion x1" in ui.message_label.text, "The victory includes actual loot and Restore")
+	for name in GameState.party:
+		_expect("%s Lv. 3" % name in ui.message_label.text, "The victory names %s's earned level" % name)
+	await _verify_compact_victory_result(ui, ui.get("_party_status") as Label)
+	var window := get_tree().root
+	var original := window.content_scale_size
+	var original_aspect := window.content_scale_aspect
+	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+	for extent in [Vector2i(480, 270), Vector2i(640, 360)]:
+		window.content_scale_size = extent
+		for _frame in range(6):
+			await get_tree().process_frame
+		var first := ui.get("_party_status") as Label
+		var extra := ui.get("_party_status_extra") as Label
+		var bounds := window.get_visible_rect()
+		_expect(first.visible and extra.visible and bounds.encloses(first.get_global_rect()) and bounds.encloses(extra.get_global_rect()) and not first.get_global_rect().intersects(extra.get_global_rect()), "Both party status columns fit without overlap at %s" % extent)
+		var displayed := first.text + "\n" + extra.text
+		for unit in manager.party_units:
+			var row := "%s %d/%d · %d/%d" % [manager.get_combat_name(unit), unit.current_hp, unit.character_data.max_hp, unit.current_mp, unit.character_data.max_mp]
+			_expect(row in displayed, "Victory shows actual battle vitals for %s at %s" % [manager.get_combat_name(unit), extent])
+	window.content_scale_size = original
+	window.content_scale_aspect = original_aspect
+	await get_tree().process_frame
+	_tap_key(KEY_Z)
+	await get_tree().scene_changed
+	_expect(get_tree().current_scene.scene_file_path == CAVES and GameState.party.size() == 6, "Continue returns all six party members to the cave")
+	for name in GameState.party:
+		_expect(GameState.get_party_member(name).level == 3, "%s retains the actual earned level after Continue" % name)
+	_inspect_victory = false
