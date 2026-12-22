@@ -3437,6 +3437,7 @@ func _verify_battle_keyboard() -> void:
 		await _verify_paired_battle_keyboard()
 		await _verify_full_party_battle_layout()
 		await _verify_full_party_low_mp_labels()
+		await _verify_full_party_scout_layout()
 
 func _verify_paired_battle_keyboard() -> void:
 	var manager := await _enter_cave_patrol("goblin_caves_lookout_02")
@@ -3734,6 +3735,49 @@ func _verify_full_party_low_mp_labels() -> void:
 		_tap_key(KEY_X)
 		_expect(_battle_focus_text() == "Skill" and aria.current_mp == 14 and manager.current_unit == aria, "Cancel spends no MP or turn at %s" % extent)
 		_tap_key(KEY_UP)
+	window.content_scale_size = original
+	window.content_scale_aspect = original_aspect
+	await get_tree().process_frame
+
+
+func _verify_full_party_scout_layout() -> void:
+	seed(2531)
+	TimeManager.pause_time()
+	SaveManager.delete_save()
+	GameState.reset_new_game()
+	for name in ["Elara", "Lyra", "Selene", "Vivienne", "Freya"]:
+		GameState.recruit_companion(name)
+	GameState.world_progress.completed_events.append(CHECKPOINT_EVENT)
+	get_tree().change_scene_to_file(APPROACH)
+	await get_tree().scene_changed
+	var approach := get_tree().current_scene
+	if not _expect(approach.get_node_or_null(SCOUT) != null, "A real Approach Scout is available"):
+		return
+	(approach.get_node("Gameplay/Player") as Node2D).position = SCOUT_ENTRY
+	await _wait_for_physics()
+	_tap_key(KEY_Z)
+	await get_tree().scene_changed
+	var manager := get_tree().current_scene.get_node("BattleManager") as BattleManager
+	var ui := get_tree().current_scene.get_node("BattleUI") as BattleUI
+	for _turn in range(12):
+		if manager.scout_grab_target != null or not manager.execute_action("defend"):
+			break
+	if not _expect(manager.scout_grab_target != null and ui.scout_warning.visible, "The real Scout warning is active in the full party"):
+		return
+	var window := get_tree().root
+	var original := window.content_scale_size
+	var original_aspect := window.content_scale_aspect
+	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+	for extent in [Vector2i(480, 270), Vector2i(640, 360)]:
+		window.content_scale_size = extent
+		for _frame in range(6):
+			await get_tree().process_frame
+		_check_six_party_battle_bounds(ui, "with Scout warning " + str(extent))
+		var heading := ui.get("_battle_heading") as Label
+		_expect(window.get_visible_rect().encloses(heading.get_global_rect()) and not heading.get_global_rect().intersects(ui.keyboard_hint.get_global_rect()), "The heading and key legend fit without overlap at %s" % extent)
+		_expect(_battle_focus_text() == "Attack" and ui.message_label.text == "%s's turn." % manager.get_combat_name(manager.current_unit), "Resize preserves action focus and shortens the current-turn prompt")
+		var cue := ui.scout_warning
+		_expect(window.get_visible_rect().encloses(cue.get_global_rect()) and cue.size.y >= cue.get_minimum_size().y and manager.get_combat_name(manager.scout_grab_target) in cue.text and "unblockable" in cue.text, "The whole warning remains readable at %s (%s)" % [extent, cue.get_global_rect()])
 	window.content_scale_size = original
 	window.content_scale_aspect = original_aspect
 	await get_tree().process_frame

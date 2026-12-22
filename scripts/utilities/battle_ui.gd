@@ -253,7 +253,7 @@ func _layout_screen() -> void:
 	_column.add_theme_constant_override("separation", 5 if _compact else 9)
 	_details.add_theme_constant_override("separation", 4 if _compact else 7)
 	_battle_heading.add_theme_font_size_override("font_size", 18 if _compact else 22)
-	keyboard_hint.add_theme_font_size_override("font_size", 14 if _compact else 15)
+	keyboard_hint.add_theme_font_size_override("font_size", 12 if _short_screen else (14 if _compact else 15))
 	scout_warning.add_theme_font_size_override("font_size", 14 if _short_screen else 16)
 	for label in [_party_status, _party_status_extra, enemy_status_label]:
 		label.add_theme_font_size_override("font_size", 14 if _short_screen else (16 if _compact else 17))
@@ -265,6 +265,7 @@ func _layout_screen() -> void:
 	for row in _recent_rows:
 		row.add_theme_font_size_override("font_size", 17)
 	_layout_status()
+	_refresh_turn_prompt()
 	_refresh_combat_history()
 
 func _layout_result_sidebar() -> void:
@@ -281,6 +282,7 @@ func _layout_status() -> void:
 	# The information panel is next to the commands, never over the sprites.
 	var available := (get_viewport().get_visible_rect().size.x - (46 if _compact else 62)) * (1.4 / 2.4)
 	var dense := _dense_party_status()
+	_sidebar.add_theme_constant_override("separation", 3 if dense and _short_screen and scout_warning.visible else 6)
 	var lines := _party_compact_lines if dense else _party_lines
 	_party_heading.text = "PARTY  |  HP · MP" if dense else "PARTY"
 	var columns := _party_status.get_parent() as HBoxContainer
@@ -361,6 +363,18 @@ func update_battle_display() -> void:
 	_layout_status()
 	_stage.refresh()
 
+func _turn_prompt(unit: CombatUnit) -> String:
+	return ("%s's turn." if _short_screen or _dense_party_status() else "%s's turn — choose an action.") % battle_manager.get_combat_name(unit)
+
+func _refresh_turn_prompt() -> void:
+	# Resizing during an action menu must not keep the longer, wider turn prompt.
+	# Leave targeting, item descriptions and other messages unchanged.
+	if battle_manager == null or battle_manager.current_unit == null:
+		return
+	var name := battle_manager.get_combat_name(battle_manager.current_unit)
+	if message_label.text in ["%s's turn." % name, "%s's turn — choose an action." % name]:
+		show_message(_turn_prompt(battle_manager.current_unit))
+
 func show_action_menu(unit: CombatUnit, focus_action := "") -> void:
 	if unit == null or battle_manager == null or battle_manager.battle_over:
 		return
@@ -374,7 +388,7 @@ func show_action_menu(unit: CombatUnit, focus_action := "") -> void:
 		_add_choice("Wait and see", Callable(self, "_choose_action").bind("wait"))
 		_add_choice("Give up", Callable(self, "_choose_action").bind("give_up"))
 		return
-	show_message(("%s's turn." if _short_screen or _dense_party_status() else "%s's turn — choose an action.") % battle_manager.get_combat_name(unit))
+	show_message(_turn_prompt(unit))
 	_add_choice("Attack", Callable(self, "_choose_action").bind("attack"))
 	var skill := _add_choice("Skill", Callable(self, "_choose_action").bind("skill"))
 	var item := _add_choice("Item", Callable(self, "_choose_action").bind("item"))
