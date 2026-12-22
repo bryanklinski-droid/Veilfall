@@ -3436,6 +3436,7 @@ func _verify_battle_keyboard() -> void:
 	if _expect(get_tree().current_scene.scene_file_path == CAVES, "Keyboard combat returns to the normal cave checkpoint"):
 		await _verify_paired_battle_keyboard()
 		await _verify_full_party_battle_layout()
+		await _verify_full_party_low_mp_labels()
 
 func _verify_paired_battle_keyboard() -> void:
 	var manager := await _enter_cave_patrol("goblin_caves_lookout_02")
@@ -3683,3 +3684,56 @@ func _check_full_party_item_targets(ui: BattleUI, manager: BattleManager) -> voi
 	_expect(_battle_focus_text() == "Item" and InventoryManager.get_item_count(POTION) == 1, "Backing out does not use the potion")
 	_tap_key(KEY_UP)
 	_tap_key(KEY_UP)
+
+
+func _verify_full_party_low_mp_labels() -> void:
+	seed(2531)
+	TimeManager.pause_time()
+	SaveManager.delete_save()
+	GameState.reset_new_game()
+	GameState.get_party_member("Aria").level = 3
+	GameState.player_stats["level"] = 3
+	for name in ["Elara", "Lyra", "Selene", "Vivienne", "Freya"]:
+		GameState.recruit_companion(name)
+	GameState.world_progress.completed_events.append("dungeon_tutorial_seen")
+	get_tree().change_scene_to_file(CAVES)
+	await get_tree().scene_changed
+	var manager := await _enter_cave_patrol("goblin_caves_lookout_02")
+	if manager == null:
+		return
+	var aria := manager.party_units[0]
+	for _turn in range(12):
+		if manager.current_unit == aria or not manager.execute_action("defend"):
+			break
+	if not _expect(manager.current_unit == aria and not aria.is_restrained, "Aria reaches her turn in a full-party patrol fight"):
+		return
+	var ui := get_tree().current_scene.get_node("BattleUI") as BattleUI
+	var window := get_tree().root
+	var original := window.content_scale_size
+	var original_aspect := window.content_scale_aspect
+	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+	for extent in [Vector2i(480, 270), Vector2i(640, 360)]:
+		window.content_scale_size = extent
+		for _frame in range(6):
+			await get_tree().process_frame
+		aria.current_mp = 14
+		_tap_key(KEY_DOWN)
+		_tap_key(KEY_Z)
+		for _frame in range(6):
+			await get_tree().process_frame
+		_expect(ui.choices.get_child_count() == 3 and _battle_focus_text() == "Back", "Keyboard skips both unaffordable skills at %s" % extent)
+		for index in range(2):
+			var button := ui.choices.get_child(index) as Button
+			var font := button.get_theme_font("font")
+			var font_size := button.get_theme_font_size("font_size")
+			var usable := button.size - button.get_theme_stylebox("disabled").get_minimum_size()
+			var wrapped := font.get_multiline_string_size(button.text, HORIZONTAL_ALIGNMENT_LEFT, usable.x, font_size)
+			var visible_choices := (ui.choices.get_parent() as ScrollContainer).get_global_rect().intersection(window.get_visible_rect())
+			_expect(button.disabled and button.text.ends_with("[LOW MP]") and wrapped.y <= usable.y + 0.5 and button.autowrap_mode != TextServer.AUTOWRAP_OFF, "%s: %s is fully readable (%s available; %s needed)" % [extent, button.text, usable, wrapped])
+			_expect(visible_choices.grow(0.5).encloses(button.get_global_rect()), "The disabled spell is fully on screen at %s: %s in %s" % [extent, button.get_global_rect(), visible_choices])
+		_tap_key(KEY_X)
+		_expect(_battle_focus_text() == "Skill" and aria.current_mp == 14 and manager.current_unit == aria, "Cancel spends no MP or turn at %s" % extent)
+		_tap_key(KEY_UP)
+	window.content_scale_size = original
+	window.content_scale_aspect = original_aspect
+	await get_tree().process_frame

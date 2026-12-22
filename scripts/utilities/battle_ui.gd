@@ -43,6 +43,7 @@ var _details: VBoxContainer
 var _stage := BATTLE_STAGE.new()
 var _action_scroll: ScrollContainer
 var _showing_rescue_action := false
+var _showing_skill_list := false
 var _showing_result := false
 var _showing_save_retry := false
 var _battle_heading: Label
@@ -421,6 +422,7 @@ func _show_give_up_confirmation() -> void:
 
 func _show_skills(focus_skill: SkillData = null) -> void:
 	_clear_choices()
+	_showing_skill_list = true
 	var caster := battle_manager.current_unit
 	var can_cast := false
 	var preferred: Button
@@ -430,9 +432,10 @@ func _show_skills(focus_skill: SkillData = null) -> void:
 		var label := "%s (%d MP)" % [skill.skill_name, skill.mp_cost]
 		var description := skill.description.strip_edges()
 		if caster.current_mp < skill.mp_cost:
-			_add_choice(label + "  [LOW MP]", Callable(), description)
+			_wrap_choice(_add_choice(label + "  [LOW MP]", Callable(), description))
 		else:
 			var choice := _add_choice(label, _choose_skill.bind(skill), description if not description.is_empty() else "Choose a skill.")
+			_wrap_choice(choice)
 			if skill == focus_skill:
 				preferred = choice
 			can_cast = true
@@ -440,6 +443,7 @@ func _show_skills(focus_skill: SkillData = null) -> void:
 	if not can_cast:
 		menu_hint = "Not enough MP. %d MP available." % caster.current_mp if choices.get_child_count() > 0 else "No learned skills."
 	_add_back(_show_actions.bind("skill"), menu_hint)
+	_fit_primary_actions()
 	if preferred != null:
 		preferred.grab_focus()
 
@@ -580,8 +584,10 @@ func _add_choice(text_value: String, callback: Callable, focus_message := "") ->
 	return button
 
 func _add_recovery_choice(label: String, callback: Callable) -> void:
-	var button := _add_choice(label, callback)
-	# Keep current vitals and the gain readable when a compact party narrows the picker.
+	_wrap_choice(_add_choice(label, callback))
+
+func _wrap_choice(button: Button) -> void:
+	# Keep important stats readable when a compact party narrows the picker.
 	button.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
@@ -590,14 +596,14 @@ func _add_back(callback: Callable, focus_message := "") -> Button:
 	return _add_choice("Back", callback, focus_message)
 
 func _fit_primary_actions() -> void:
-	# A fifth command must fit in the viewport before the player can discover it.
-	var tight_rescue := _short_screen and _showing_rescue_action
-	choices.add_theme_constant_override("separation", 1 if tight_rescue else (3 if _compact else 5))
-	_stage.custom_minimum_size.y = (40.0 if tight_rescue else 48.0) if _short_screen else (78.0 if _screen_extent().y < 400.0 else (108.0 if _compact else 210.0))
-	message_label.add_theme_font_size_override("font_size", 12 if tight_rescue else (14 if _short_screen else (17 if _compact else 19)))
+	# Fit the fifth command or wrapped skill rows in short battle windows.
+	var tight_choices := _short_screen and (_showing_rescue_action or (_showing_skill_list and _dense_party_status()))
+	choices.add_theme_constant_override("separation", 1 if tight_choices else (3 if _compact else 5))
+	_stage.custom_minimum_size.y = (40.0 if tight_choices else 48.0) if _short_screen else (78.0 if _screen_extent().y < 400.0 else (108.0 if _compact else 210.0))
+	message_label.add_theme_font_size_override("font_size", 12 if tight_choices else (14 if _short_screen else (17 if _compact else 19)))
 	for child in choices.get_children():
-		child.custom_minimum_size.y = 22 if tight_rescue else (24 if _short_screen else (26 if _compact else 34))
-		child.add_theme_font_size_override("font_size", 12 if tight_rescue else (14 if _short_screen else 18))
+		child.custom_minimum_size.y = 22 if tight_choices else (24 if _short_screen else (26 if _compact else 34))
+		child.add_theme_font_size_override("font_size", 12 if tight_choices else (14 if _short_screen else 18))
 	if _showing_result and _compact:
 		# Results have fewer choices than the combat menu. Keep the entire panel on screen.
 		_action_scroll.custom_minimum_size.y = choices.get_combined_minimum_size().y
@@ -613,6 +619,7 @@ func _clear_choices() -> void:
 		_layout_result_sidebar()
 		_refresh_combat_history()
 	_showing_rescue_action = false
+	_showing_skill_list = false
 	_fit_primary_actions()
 	_focus_enemy(null)
 	_go_back = Callable()
