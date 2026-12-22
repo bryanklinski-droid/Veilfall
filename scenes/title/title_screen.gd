@@ -4,6 +4,10 @@ const WORLD_SCENE := "res://scenes/World/WorldMap.tscn"
 const MENU_CONTROLS := "UP / DOWN  Select    Z  Confirm"
 const REPLACEMENT_CONTROLS := MENU_CONTROLS + "    X  Cancel"
 
+var root_box: VBoxContainer
+var seal: TextureRect
+var spacer: Control
+var replacement_warning: Label
 var title_label: Label
 var subtitle_label: Label
 var menu_panel: PanelContainer
@@ -21,6 +25,8 @@ var busy := false
 
 func _ready() -> void:
 	_setup_ui()
+	get_viewport().size_changed.connect(_layout_title)
+	_layout_title()
 	_refresh_save_state()
 	_play_intro_animation()
 	_focus_start_action()
@@ -65,7 +71,7 @@ func _setup_ui() -> void:
 	add_child(shade)
 
 	# Centered vertical composition.
-	var root_box := VBoxContainer.new()
+	root_box = VBoxContainer.new()
 	root_box.anchor_left = 0.5
 	root_box.anchor_top = 0.5
 	root_box.anchor_right = 0.5
@@ -78,7 +84,7 @@ func _setup_ui() -> void:
 	root_box.add_theme_constant_override("separation", 10)
 	add_child(root_box)
 
-	var seal := TextureRect.new()
+	seal = TextureRect.new()
 	seal.texture = load("res://assets/ui/seal_icon.svg")
 	seal.custom_minimum_size = Vector2(112, 112)
 	seal.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -103,7 +109,7 @@ func _setup_ui() -> void:
 	subtitle_label.add_theme_color_override("font_color", Color(0.66, 0.56, 0.78))
 	root_box.add_child(subtitle_label)
 
-	var spacer := Control.new()
+	spacer = Control.new()
 	spacer.custom_minimum_size.y = 24
 	root_box.add_child(spacer)
 
@@ -160,16 +166,53 @@ func _setup_ui() -> void:
 	transition_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(transition_overlay)
 
+# Keep the complete menu and save warning within the actual viewport.
+# Only presentation changes: focus, button signals and save paths stay intact.
+func _layout_title() -> void:
+	var extent := get_viewport_rect().size
+	var compact := extent.y < 680 or extent.x < 660
+	var short := extent.y < 330
+	var width := minf(620.0, maxf(1.0, extent.x - 32.0))
+	var height := minf(660.0, maxf(1.0, extent.y - 16.0))
+	root_box.add_theme_constant_override("separation", 3 if short else (5 if compact else 10))
+	seal.visible = not short
+	var seal_size := 42.0 if compact else 112.0
+	seal.custom_minimum_size = Vector2(seal_size, seal_size)
+	spacer.visible = not short
+	spacer.custom_minimum_size.y = 4 if compact else 24
+	title_label.add_theme_font_size_override("font_size", 30 if short else (34 if compact else 66))
+	subtitle_label.add_theme_font_size_override("font_size", 14 if compact else 20)
+	status_label.add_theme_font_size_override("font_size", 13 if compact else 14)
+	controls_label.add_theme_font_size_override("font_size", 14 if compact else 18)
+	replacement_warning.add_theme_font_size_override("font_size", 14 if compact else 16)
+	for label: Label in [subtitle_label, status_label, controls_label, replacement_warning]:
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	menu_panel.custom_minimum_size = Vector2(minf(410.0, width), 0 if compact else 250)
+	var panel_style := menu_panel.get_theme_stylebox("panel") as StyleBoxFlat
+	panel_style.content_margin_left = 12 if compact else 32
+	panel_style.content_margin_right = 12 if compact else 32
+	panel_style.content_margin_top = 8 if compact else 26
+	panel_style.content_margin_bottom = 8 if compact else 26
+	buttons_container.add_theme_constant_override("separation", 5 if compact else 14)
+	replacement_options.add_theme_constant_override("separation", 5 if compact else 12)
+	for button: Button in [new_game_button, continue_button, quit_button, keep_save_button, replace_save_button]:
+		button.custom_minimum_size = Vector2(minf(340.0, maxf(1.0, width - 28.0)), 30 if compact else 52)
+		button.add_theme_font_size_override("font_size", 17 if compact else 21)
+	root_box.offset_left = -width / 2.0
+	root_box.offset_right = width / 2.0
+	root_box.offset_top = -height / 2.0
+	root_box.offset_bottom = height / 2.0
+
 func _build_replacement_options() -> void:
 	replacement_options = VBoxContainer.new()
 	replacement_options.add_theme_constant_override("separation", 12)
 	replacement_options.alignment = BoxContainer.ALIGNMENT_CENTER
 	menu_panel.add_child(replacement_options)
 
-	var warning := Label.new()
-	warning.text = "Starting a new game replaces your\ncurrent save and its backup."
-	warning.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	replacement_options.add_child(warning)
+	replacement_warning = Label.new()
+	replacement_warning.text = "Starting a new game replaces your\ncurrent save and its backup."
+	replacement_warning.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	replacement_options.add_child(replacement_warning)
 
 	keep_save_button = _make_menu_button("KEEP SAVE")
 	keep_save_button.pressed.connect(_cancel_save_replacement)

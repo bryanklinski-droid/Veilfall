@@ -229,6 +229,7 @@ func _continue_battle_for_flow(battle: Node) -> void:
 		_tap_key(KEY_Z)
 
 func _play(title: Node) -> void:
+	await _verify_compact_title(title, false)
 	var continue_button := title.get("continue_button") as Button
 	_expect(continue_button.disabled, "A fresh profile has no Continue option")
 	var new_game_button := title.get("new_game_button") as Button
@@ -2484,8 +2485,55 @@ func _prepare_interrupted_save() -> void:
 	_write_save_fixture(SaveManager.SAVE_STAGE, "{unfinished")
 	_write_save_fixture(SaveManager.BACKUP_STAGE, "{unfinished backup")
 
+func _verify_compact_title(title: Node, has_save: bool) -> void:
+	var window := get_tree().root
+	var original := window.content_scale_size
+	var original_aspect := window.content_scale_aspect
+	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+	var new_game := title.get("new_game_button") as Button
+	var continue_game := title.get("continue_button") as Button
+	var quit := title.get("quit_button") as Button
+	var keep := title.get("keep_save_button") as Button
+	var replace := title.get("replace_save_button") as Button
+	var primary_before := FileAccess.get_file_as_string(SaveManager.SAVE_PATH) if has_save else ""
+	var backup_before := FileAccess.get_file_as_string(SaveManager.BACKUP_PATH) if has_save else ""
+	for extent in [Vector2i(480, 270), Vector2i(640, 360), Vector2i(1280, 720)]:
+		window.content_scale_size = extent
+		for frame in range(4):
+			await get_tree().process_frame
+		var bounds := window.get_visible_rect()
+		_expect(bounds.size == Vector2(extent), "Title viewport matches %s" % extent)
+		var last := Rect2()
+		for control: Control in [title.title_label, title.subtitle_label, new_game, continue_game, quit, title.status_label, title.controls_label]:
+			var rect := control.get_global_rect()
+			_expect(bounds.encloses(rect) and not rect.intersects(last), "Title %s fits at %s without overlap" % [control.text, extent])
+			last = rect
+		_expect(get_viewport().gui_get_focus_owner() == (continue_game if has_save else new_game), "Resizing keeps safe default focus at %s" % extent)
+		if has_save:
+			_tap_key(KEY_UP)
+			_tap_key(KEY_Z)
+			for frame in range(4):
+				await get_tree().process_frame
+			_expect(title.replacement_options.visible and get_viewport().gui_get_focus_owner() == keep, "Replacement opens with safe focus at %s" % extent)
+			last = Rect2()
+			for control: Control in [title.title_label, title.subtitle_label, title.replacement_options.get_child(0), keep, replace, title.status_label, title.controls_label]:
+				var rect := control.get_global_rect()
+				_expect(bounds.encloses(rect) and not rect.intersects(last), "Replacement %s fits at %s" % [control.text, extent])
+				last = rect
+			_tap_key(KEY_DOWN)
+			_expect(get_viewport().gui_get_focus_owner() == replace, "Replacement keyboard selection works at %s" % extent)
+			_tap_key(KEY_X)
+			_expect(not title.replacement_options.visible and get_viewport().gui_get_focus_owner() == continue_game, "Cancel restores Continue at %s" % extent)
+	if has_save:
+		_expect(FileAccess.get_file_as_string(SaveManager.SAVE_PATH) == primary_before and FileAccess.get_file_as_string(SaveManager.BACKUP_PATH) == backup_before, "Resizing and cancellation leave both saves untouched")
+	window.content_scale_size = original
+	window.content_scale_aspect = original_aspect
+	for frame in range(4):
+		await get_tree().process_frame
+
 func _verify_primary_continue(title: Node) -> void:
 	TimeManager.pause_time()
+	await _verify_compact_title(title, true)
 	# Default arrow navigation uses the buttons' laid-out positions.
 	for frame in range(3):
 		await get_tree().process_frame
